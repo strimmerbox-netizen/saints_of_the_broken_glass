@@ -1,0 +1,251 @@
+// Simple bots for balance testing (doc: "Prototype plan and balance testing").
+// A fight bot turns the fight state into input; a strategy makes the run choices.
+import { PANES, ROUNDELS } from './data.js';
+import * as R from './run.js';
+import { Fight } from './fight.js';
+import { traceBeam } from '../beam.js';
+import { LIGHT } from './data.js';
+
+// Fight bot: charge in shafts, kite the crowd, beam the nearest threat, dash through danger.
+export function botInput (f, mem)
+{
+    const p = f.player;
+    const live = f.enemies.filter(e => !e.dead && e.spawnT <= 0);
+    let mx = 0;
+    let my = 0;
+    let target = null;
+    let bd = Infinity;
+    for (const e of live)
+    {
+        const d = Math.hypot(e.x - p.x, e.y - p.y) - (e.boss ? 200 : 0) + (e.type === 'wraith' || e.elite ? -120 : 0);
+        if (d < bd) { bd = d; target = e; }
+    }
+
+    // Light: refill in a shaft when low, unless a crowd is sitting in it.
+    let shaft = null;
+    let sdist = Infinity;
+    for (const sh of f.shafts)
+    {
+        if (sh.dousedT > 0 || (sh.lens && p.integrity < 60)) { continue; }
+        const d = Math.hypot(sh.x + sh.w / 2 - p.x, sh.y + sh.h / 2 - p.y) + (sh.lens ? 150 : 0);
+        if (d < sdist) { sdist = d; shaft = sh; }
+    }
+    const needLight = p.ardor < 18 || (mem.charging && p.ardor < 85);
+    mem.charging = needLight;
+    if (needLight && shaft)
+    {
+        const sx = shaft.x + shaft.w / 2 - p.x;
+        const sy = shaft.y + shaft.h / 2 - p.y;
+        const sd = Math.hypot(sx, sy);
+        if (sd > 12) { mx += sx / sd; my += sy / sd; }
+    }
+
+    // Kite: push away from close enemies, harder from the dangerous ones.
+    let danger = false;
+    for (const e of live)
+    {
+        const dx = p.x - e.x;
+        const dy = p.y - e.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const reach = e.boss ? 0 : e.r + 90;
+        if (d < reach) { const k = (reach - d) / reach * (e.state === 'windup' ? 2.5 : 1.2); mx += dx / d * k; my += dy / d * k; }
+        if ((e.state === 'windup' && d < 90) || (e.state === 'charge' && d < 140)) { danger = true; }
+    }
+    for (const z of f.zones)
+    {
+        if (z.kind === 'thorns') { continue; }
+        const dx = p.x - z.x;
+        const dy = p.y - z.y;
+        const d = Math.hypot(dx, dy) || 1;
+        if (d < z.r + 40) { mx += dx / d * 1.5; my += dy / d * 1.5; }
+    }
+    for (const h of f.hostile)
+    {
+        const hx = h.kind === 'glob' ? h.tx : h.x;
+        const hy = h.kind === 'glob' ? h.ty : h.y;
+        const d = Math.hypot(p.x - hx, p.y - hy);
+        const lim = h.kind === 'glob' ? h.r + 30 : 60;
+        if (d < lim) { mx += (p.x - hx) / (d || 1) * 2; my += (p.y - hy) / (d || 1) * 2; if (h.kind === 'orb' && d < 40) { danger = true; } if (h.kind === 'glob' && h.t > h.total - 0.2) { danger = true; } }
+    }
+    for (const w of f.waves)
+    {
+        const d = Math.hypot(p.x - w.x, p.y - w.y);
+        const gap = d - w.r;
+        if (gap > 0 && gap < 50 + w.speed * 0.08) { danger = true; mem.through = { x: w.x, y: w.y, t: f.time }; }
+    }
+    for (const e of live)
+    {
+        if (!e.ropes) { continue; }
+        for (const a of e.ropes)
+        {
+            const ex = Math.cos(a);
+            const ey = Math.sin(a);
+            const along = (p.x - e.x) * ex + (p.y - e.y) * ey;
+            const off = (p.x - e.x) * ey - (p.y - e.y) * ex;
+            if (along > 0 && along < 640 && Math.abs(off) < 26) { danger = true; mem.cross = { x: -ey * Math.sign(off || 1), y: ex * Math.sign(off || 1), t: f.time }; }
+            if (along > 0 && along < 640 && Math.abs(off) < 70) { const k = (70 - Math.abs(off)) / 70 * 3 * Math.sign(off || 1); mx += ey * k; my -= ex * k; }
+        }
+    }
+    // Drift back toward the middle so the bot doesn't pin itself in a corner.
+    if (!mem.unseen || mem.unseen < 1.5) { mx += (640 - p.x) / 900; my += (380 - p.y) / 700; }
+    // Aim at the nearest enemy the beam can actually reach; walk toward one if none.
+    let aim = p.aim;
+    let beam = false;
+    const sorted = live.slice().sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+    if (target && (target.elite || target.type === 'wraith' || target.boss)) { sorted.unshift(target); }
+    const world = f.beamWorld();
+    let seen = null;
+    for (const e of sorted.slice(0, 6))
+    {
+        const a = Math.atan2(e.y - p.y, e.x - p.x);
+        const tr = traceBeam(world, p.x, p.y, a, LIGHT.beam);
+        if (tr.hits.some(h => h.id === e.id)) { seen = e; aim = a; break; }
+    }
+    mem.unseen = seen ? 0 : (mem.unseen || 0) + 1 / 60;
+    if (seen) { beam = !needLight && Math.hypot(seen.x - p.x, seen.y - p.y) < 700; }
+    else if (sorted.length && !needLight)
+    {
+        const e = sorted[0];
+        const d = Math.hypot(e.x - p.x, e.y - p.y) || 1;
+        aim = Math.atan2(e.y - p.y, e.x - p.x);
+        if (e.type === 'effigy' && d < 260)
+        {
+            // Flank the shield: circle around it.
+            const side = (mem.side = mem.side || 1);
+            mx += -(e.y - p.y) / d * side; my += (e.x - p.x) / d * side;
+        }
+        else if (d > 160) { const k = mem.unseen > 1.5 ? 2 : 0.8; mx += (e.x - p.x) / d * k; my += (e.y - p.y) / d * k; }
+    }
+    [ mx, my ] = f.steer(p, mx, my);
+    const ml = Math.hypot(mx, my);
+    if (ml > 1) { mx /= ml; my /= ml; }
+    const close = live.filter(e => Math.hypot(e.x - p.x, e.y - p.y) < 110).length;
+    const flare = p.flareCd <= 0 && (close >= 5 || (danger && p.ardor > 30));
+    let dash = danger && p.dashCd <= 0;
+    if (dash && mem.through && mem.through.t === f.time)
+    {
+        // Dash through the ring, toward its center.
+        const dx = mem.through.x - p.x;
+        const dy = mem.through.y - p.y;
+        const d = Math.hypot(dx, dy) || 1;
+        mx = dx / d; my = dy / d;
+    }
+    else if (dash && mem.cross && mem.cross.t === f.time) { mx = mem.cross.x; my = mem.cross.y; }
+    return { mx, my, aim, beam, dash, flare };
+}
+
+export function playFight (fight, maxTime = 400)
+{
+    const mem = {};
+    const dt = 1 / 60;
+    while (!fight.over && fight.time < maxTime) { fight.step(dt, botInput(fight, mem)); }
+    if (!fight.over) { fight.over = 'shattered'; fight.stats.lastHitBy = 'timeout'; }
+}
+
+// ---------------------------------------------------------------------- run strategies
+
+const SCORE = {
+    // greedy: value raw damage pieces
+    greedy: (id) => ({ heraldsGilt: 3, prismPride: 4, bronzePeal: 3, sunburst: 2, greatBell: 3, gildedPride: 3, carillon: 2 }[id] || 1),
+    random: () => 1
+};
+
+export const STRATEGIES = {
+    random: { door: (opts, rng) => rng.pick(opts), pane: (o, rng) => rng.pick(o), roundel: (o, rng) => rng.pick(o) },
+    greedy: { door: (opts, rng) => rng.pick(opts), pane: (o, rng) => best(o, SCORE.greedy, rng), roundel: (o, rng) => rng.pick(o) },
+    aurel: { saint: 'aurel', pane: (o, rng) => rng.pick(o), roundel: (o, rng) => rng.pick(o) },
+    cendre: { saint: 'cendre', pane: (o, rng) => rng.pick(o), roundel: (o, rng) => rng.pick(o) },
+    defensive: { door: (opts, rng) => rng.pick(opts), pane: (o, rng) => best(o, (id) => ({ deafEar: 4, traceryHalo: 4, proclamation: 2, bellRope: 2 }[id] || 1), rng), roundel: (o) => o.includes('candle') ? 'candle' : o[0], heals: true },
+    noUpgrade: { door: (opts, rng) => rng.pick(opts), skip: true }
+};
+
+function best (opts, score, rng)
+{
+    let top = -1;
+    let pick = opts[0];
+    for (const o of opts) { const s = score(o) + rng.next() * 0.5; if (s > top) { top = s; pick = o; } }
+    return pick;
+}
+
+const TYPE_PREF = { fight: 3, elite: 1, shop: 2, rest: 2, event: 1, boss: 9 };
+
+export function playRun (seed, tool, strategyName)
+{
+    const S = STRATEGIES[strategyName];
+    const run = R.newRun(seed, tool);
+    const rng = R.rngFor(run, 'bot', strategyName);
+    const log = { held: new Set(), roundels: {}, toolShare: 0, depth: 0 };
+    while (!run.result)
+    {
+        const opts = R.reachable(run);
+        const nodes = opts.map(i => ({ i, nd: run.map[run.row + 1][i] }));
+        let pick;
+        if (S.saint)
+        {
+            const want = nodes.find(n => n.nd.reward === S.saint);
+            pick = want || nodes.find(n => n.nd.type === 'fight') || nodes[0];
+        }
+        else
+        {
+            const lowHp = run.integrity < run.maxIntegrity * 0.45;
+            nodes.sort((a, b) => score(b.nd, lowHp) - score(a.nd, lowHp) + rng.next() - 0.5);
+            pick = nodes[0];
+        }
+        const nd = R.enter(run, pick.i);
+        log.depth = run.row + 1;
+        if (nd.type === 'fight' || nd.type === 'elite' || nd.type === 'boss')
+        {
+            const fight = new Fight(R.fightOptions(run));
+            playFight(fight);
+            const reward = R.finishFight(run, fight);
+            if (reward && !S.skip)
+            {
+                if (reward.type === 'pane') { R.takePane(run, S.pane(reward.options, rng)); }
+                else { R.takeRoundel(run, S.roundel(reward.options, rng)); }
+            }
+        }
+        else if (nd.type === 'shop')
+        {
+            for (const item of R.shopStock(run))
+            {
+                if (S.skip && item.kind === 'roundel') { continue; }
+                if (item.kind === 'repair' && run.integrity > run.maxIntegrity - 20) { continue; }
+                R.buy(run, item);
+            }
+        }
+        else if (nd.type === 'rest')
+        {
+            const o = R.restOptions(run);
+            const temper = o.find(x => x.kind === 'temper');
+            R.rest(run, (run.integrity < run.maxIntegrity * 0.6 || S.skip || !temper) ? o[0] : temper);
+        }
+        else if (nd.type === 'event')
+        {
+            const ev = R.eventFor(run);
+            const i = run.integrity < 40 ? (ev.id === 'votive' ? 0 : 1) : rng.int(0, ev.options.length - 1);
+            if (!(ev.id === 'reliquary' && run.integrity < 30 && i === 0)) { R.resolveEvent(run, ev, i); }
+        }
+    }
+    for (const id of run.panes) { log.held.add(id); }
+    for (const id of run.tempers) { log.held.add('t:' + id); }
+    log.roundels = { ...run.roundels };
+    const total = Object.values(run.stats.damageBy).reduce((a, b) => a + b, 0) || 1;
+    log.toolShare = (run.stats.damageBy.tool || 0) / total;
+    log.won = run.result === 'won';
+    log.time = run.clock;
+    log.lastHitBy = run.lastHitBy;
+    log.stats = run.stats;
+    return log;
+
+    function score (nd, lowHp)
+    {
+        let s = TYPE_PREF[nd.type] || 1;
+        if (lowHp && (nd.type === 'rest' || nd.type === 'shop')) { s += 3; }
+        if (lowHp && nd.type === 'elite') { s -= 3; }
+        if (S.heals && nd.type === 'rest') { s += 1; }
+        if (nd.type === 'fight' && nd.reward === 'roundel' && !S.skip) { s += 0.3; }
+        return s;
+    }
+}
+
+export { PANES, ROUNDELS };

@@ -1,0 +1,19 @@
+import Phaser from 'phaser';
+import { W, H } from '../sim/data.js';
+import { TitleScene, MapScene, ChoiceScene } from './screens.js';
+import { FightScene } from './FightScene.js';
+
+const game = new Phaser.Game({
+    type: Phaser.AUTO,
+    parent: 'game',
+    width: W,
+    height: H,
+    backgroundColor: '#0d0e11',
+    input: { gamepad: true, activePointers: 4 },
+    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, fullscreenTarget: 'wrap' },
+    scene: [ TitleScene, MapScene, ChoiceScene, FightScene ]
+});
+
+// Touch devices get the touch layout from the first tap on any screen.
+window.addEventListener('touchstart', () => game.registry.set('touch', true), { once: true, passive: true });
+window.__game = game;

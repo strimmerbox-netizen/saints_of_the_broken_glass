@@ -1,0 +1,191 @@
+// Systems prototype data: Act 1, two saints (Aurel and Cendre, 16 Panes), two tools
+// (Shardcast and Kiln Embers), four Roundels, enemies, arenas and the difficulty clock.
+// Every number is a starting value to tune. Values from the design doc say "doc".
+
+export const W = 1280;
+export const H = 720;
+export const WALL = 24;
+
+export const PLAYER = {
+    radius: 13, speed: 230, accel: 3200, decel: 3800,
+    integrity: 100, hurtInvuln: 0.6,
+    dash: { speed: 880, duration: 0.16, cooldown: 0.9, invulnExtra: 0.05, buffer: 0.15 }
+};
+
+export const LIGHT = {
+    maxArdor: 100, startArdor: 30, shaftFill: 40, beamDrain: 20,
+    moteValue: 3, moteValueInShaft: 10, motePickupRadius: 70, moteLife: 6,
+    beam: { dps: 48, maxLen: 1920, bendDeg: 25, maxGlassBends: 4, maxTotal: 6 },
+    litter: { life: 4, max: 30, length: 30, toolLife: 2 },
+    flare: { cooldown: 10, baseRadius: 70, radiusPerArdor: 1.6, baseDamage: 6, damagePerArdor: 0.9, knockback: 520, emptyShove: 260 },
+    lensFill: 80, lensCrack: 4,                      // doc: twice as fast; crack rate is a guess
+    shardlingChaseMin: 0.85, shardlingChaseMax: 1.3
+};
+
+export const STATUS = {
+    glare: { time: 4, windupMul: 1.5, beamBonus: 0.25 },                 // doc
+    toll: { radius: 90, knock: 460, impact: 14, impactWindow: 0.4 },     // impact is a guess
+    resist: { reset: 10 }                                                // doc: bosses and elites
+};
+
+export const SAINTS = {
+    aurel: { name: 'Aurel', title: 'the Gilded Herald', color: 0xf2c94c, css: '#f2c94c', shape: 'sun', status: 'Glare' },
+    cendre: { name: 'Cendre', title: 'the Ember Bellringer', color: 0xff9a3c, css: '#ff9a3c', shape: 'bell', status: 'Toll' }
+};
+
+// slot: beam, flare, dash, tool, passive. req: what must be held first (doc, "When Panes unlock").
+export const PANES = {
+    heraldsGilt: { saint: 'aurel', slot: 'beam', name: "Herald's Gilt", text: 'The beam turns gold and Glares every enemy it bends through.' },
+    proclamation: { saint: 'aurel', slot: 'dash', name: 'Proclamation', text: 'Dashing leaves a flash of light that Glares nearby enemies.' },
+    sunburst: { saint: 'aurel', slot: 'flare', name: 'Sunburst', text: 'The Flare Glares everything it reaches.' },
+    giltEdge: { saint: 'aurel', slot: 'tool', name: 'Gilt Edge', text: 'Tool hits Glare.' },
+    prismPride: { saint: 'aurel', slot: 'passive', name: 'Prism Pride', text: "The beam's 3rd and 4th bends deal double damage.", req: { panes: [ 'heraldsGilt' ] } },
+    mirrorOfVanity: { saint: 'aurel', slot: 'passive', name: 'Mirror of Vanity', text: 'Each reflection flashes a small Glare.', req: { anySlot: 1 } },
+    gildedPride: { saint: 'aurel', slot: 'passive', name: 'Gilded Pride', text: 'Glared enemies take 10% more damage, +5% for each other Aurel Pane.', req: { anySlot: 1 } },
+    traceryHalo: { saint: 'aurel', slot: 'passive', name: 'Tracery Halo', text: 'When hit, a flash Glares attackers (every 8 s).', req: { panes: [ 'proclamation' ] } },
+
+    bronzePeal: { saint: 'cendre', slot: 'beam', name: 'Bronze Peal', text: 'The beam turns amber and pulses once a second; each pulse rings a small Toll where it ends.' },
+    bellRope: { saint: 'cendre', slot: 'dash', name: 'Bell Rope', text: 'The dash ends in a Toll ring.' },
+    greatBell: { saint: 'cendre', slot: 'flare', name: 'Great Bell', text: 'The Flare drops a bronze bell that tolls three times.' },
+    bellClapper: { saint: 'cendre', slot: 'tool', name: 'Bell Clapper', text: 'Every 4th tool hit rings a small Toll.' },
+    tollingPulse: { saint: 'cendre', slot: 'passive', name: 'Tolling Pulse', text: 'Letting go of the beam after a full second rings a Toll where it ended.', req: { panes: [ 'bronzePeal' ] } },
+    pealOnTheHour: { saint: 'cendre', slot: 'passive', name: 'Peal on the Hour', text: 'A Flare at a full gauge rings three Tolls in a row.', req: { panes: [ 'greatBell' ] } },
+    carillon: { saint: 'cendre', slot: 'passive', name: 'Carillon', text: 'Each Toll within 2 s of the last one is 25% larger.', req: { anySlot: 2 } },
+    deafEar: { saint: 'cendre', slot: 'passive', name: 'Deaf Ear', text: 'Knockback and stagger against you are reduced by 60%.', req: { anySlot: 1 } },
+
+    gildedCarillon: { saint: 'tracery', slot: 'passive', name: 'Gilded Carillon', text: 'Every Toll also Glares; Glared enemies slammed into each other take double impact damage.', req: { tracery: [ 'aurel', 'cendre' ] } }
+};
+
+export const TOOLS = {
+    shardcast: { name: 'Shardcast', text: 'Auto-fires a clear shard at the nearest enemy every 1.2 s. Misses leave shard litter.', interval: 1.2, damage: 6, speed: 620, range: 520 },
+    embers: { name: 'Kiln Embers', text: 'Embers orbit you and burn what they touch. Their firelight trickles 5 Ardor a second while the beam is off.', count: 2, orbit: 46, spin: 3.2, damage: 9, hitGap: 0.45, trickle: 5 }
+};
+
+export const TEMPERS = {
+    shardcast: [
+        { id: 'splinter', name: 'Splinter', text: 'Shards split on hit into two pieces of shard litter.' },
+        { id: 'keen', name: 'Keen', text: 'Shards pierce one enemy.' }
+    ],
+    embers: [
+        { id: 'stoked', name: 'Stoked', text: 'One more ember.' },
+        { id: 'banked', name: 'Banked Fire', text: 'Firelight trickles 8 Ardor a second instead of 5.' }
+    ]
+};
+
+export const ROUNDELS = {
+    pilgrim: { name: "Pilgrim's Roundel", text: '+6% movement speed per stack (up to 5).', max: 5, price: 70 },
+    mason: { name: "Mason's Roundel", text: '+8% damage per stack to enemies near a wall or pillar.', price: 100 },
+    candle: { name: 'Candle Roundel', text: 'Every 15th kill drops a candle that heals 8; each extra stack needs 3 fewer kills (at least 6).', price: 90 },
+    lantern: { name: 'Lantern Roundel', text: 'Every 8th beam hit fires a mote that jumps to 2 more enemies; each extra stack adds a jump.', price: 110 }
+};
+
+export const ECONOMY = {
+    clearJewels: 25, fastBonus: 15, fastTime: 55, eliteJewels: 60, bossJewels: 100,
+    repairPrice: 50, repairAmount: 30, rerollPrice: 30,
+    restHeal: 0.3, actRepair: 0.5
+};
+
+// Difficulty clock (Risk of Rain style): rises with total run time, not only depth.
+export const CLOCK = {
+    hpPerMin: 0.06, countPerMin: 0.04, speedPerMin: 0.012,
+    names: [ 'Dawn', 'First hour', 'Second hour', 'Third hour', 'Fourth hour', 'Noon that never comes' ],
+    minutesPerName: 3
+};
+export function clockLevel (seconds)
+{
+    const m = seconds / 60;
+    return {
+        hp: 1 + CLOCK.hpPerMin * m,
+        count: 1 + CLOCK.countPerMin * m,
+        speed: 1 + CLOCK.speedPerMin * m,
+        name: CLOCK.names[Math.min(CLOCK.names.length - 1, Math.floor(m / CLOCK.minutesPerName))]
+    };
+}
+
+// mat: glass bends the beam; stone, lead and bronze stop it and take full damage.
+export const ENEMIES = {
+    shardling: { name: 'Shardling', mat: 'glass', weight: 3, radius: 7, hp: 5, speed: 150, contact: 5, knock: 1.4, cost: 0.5 },
+    hollow: { name: 'Hollow', mat: 'glass', weight: 3, radius: 16, hp: 40, speed: 48, grab: 12, grabRange: 34, grabReach: 42, windup: 0.55, cd: 1.4, slow: 0.45, slowTime: 0.6, knock: 0.6, shaftSeek: 280, cost: 2 },
+    leadspout: { name: 'Leadspout', mat: 'lead', weight: 1.2, radius: 15, hp: 45, speed: 0, spitEvery: 2.8, windup: 0.8, flight: 0.9, splash: 34, damage: 12, knock: 0, cost: 4 },
+    censer: { name: 'Censer Bearer', mat: 'glass', weight: 1.2, radius: 14, hp: 55, speed: 70, range: 300, windup: 0.9, chargeSpeed: 560, chargeTime: 0.5, contact: 14, cd: 2.2, knock: 0.7, cost: 4 },
+    effigy: { name: 'Tomb Effigy', mat: 'stone', weight: 0.8, radius: 18, hp: 110, speed: 38, contact: 10, shieldArc: 1.2, knock: 0.35, stagger: 1.5, cost: 6 },
+    wraith: { name: 'Choir Wraith', mat: 'glass', weight: 0.6, radius: 13, hp: 50, speed: 70, keep: 330, aura: 190, buff: 1.35, pulse: 2, knock: 0.8, cost: 5 },
+    acolyte: { name: "Vesper's Acolyte", mat: 'stone', radius: 20, hp: 420, speed: 60, elite: true, ring: 150, drain: 10, teleEvery: 5, flicker: 0.7, pool: 70, poolLife: 6, poolSlow: 0.6, orbEvery: 1.8, orbDamage: 10, knock: 0.2, cost: 30 },
+    fallen: { name: 'The Fallen Effigy', mat: 'stone', radius: 32, hp: 650, speed: 30, elite: true, slamEvery: 4, dust: 1, wave: 260, waveSpeed: 320, waveDamage: 16, summonEvery: 12, contact: 12, knock: 0.05, cost: 30 },
+    carillon: { name: 'The Carillon', mat: 'bronze', radius: 46, hp: 1300, boss: true, knock: 0, cost: 0 }
+};
+
+// Arenas: real parts of a cathedral, each with its own layout and hazard (Act 1 tab).
+export const ARENAS = {
+    nave: {
+        name: 'The Nave', hazard: 'glassfall',
+        pillars: [ { x: 330, y: 200, r: 22 }, { x: 950, y: 200, r: 22 }, { x: 330, y: 520, r: 22 }, { x: 950, y: 520, r: 22 } ],
+        lead: [ { ax: 560, ay: 250, bx: 720, by: 250 }, { ax: 560, ay: 470, bx: 720, by: 470 } ],
+        pews: [ { x: 450, y: 330, w: 70, h: 14 }, { x: 760, y: 330, w: 70, h: 14 }, { x: 450, y: 390, w: 70, h: 14 }, { x: 760, y: 390, w: 70, h: 14 } ],
+        shafts: [ { x: 160, y: 100, w: 110, h: 130 }, { x: 1010, y: 490, w: 110, h: 130 }, { x: 590, y: 300, w: 100, h: 120 } ]
+    },
+    chapel: {
+        name: 'Side Chapel', hazard: 'fire', meet: 'aurel',
+        pillars: [ { x: 420, y: 250, r: 26 }, { x: 860, y: 250, r: 26 }, { x: 420, y: 470, r: 26 }, { x: 860, y: 470, r: 26 } ],
+        lead: [ { ax: 600, ay: 110, bx: 680, by: 110 }, { ax: 180, ay: 330, bx: 180, by: 390 }, { ax: 1100, ay: 330, bx: 1100, by: 390 } ],
+        pews: [ { x: 590, y: 340, w: 100, h: 40 } ],
+        shafts: [ { x: 230, y: 90, w: 110, h: 130 }, { x: 940, y: 500, w: 110, h: 130 } ],
+        tight: 0.8
+    },
+    cloister: {
+        name: 'The Cloister', hazard: 'thorns',
+        pillars: [ { x: 640, y: 360, r: 46 }, { x: 260, y: 160, r: 18 }, { x: 1020, y: 160, r: 18 }, { x: 260, y: 560, r: 18 }, { x: 1020, y: 560, r: 18 } ],
+        lead: [ { ax: 520, ay: 180, bx: 520, by: 260 }, { ax: 760, ay: 460, bx: 760, by: 540 } ],
+        pews: [],
+        shafts: [ { x: 120, y: 300, w: 110, h: 120 }, { x: 1050, y: 300, w: 110, h: 120 }, { x: 585, y: 90, w: 110, h: 100 } ]
+    },
+    belfry: {
+        name: 'Belfry Stair', hazard: 'stairs', meet: 'cendre',
+        pillars: [ { x: 640, y: 360, r: 120 } ],
+        lead: [ { ax: 140, ay: 120, bx: 220, by: 120 }, { ax: 1060, ay: 600, bx: 1140, by: 600 }, { ax: 1100, ay: 120, bx: 1160, by: 180 } ],
+        pews: [],
+        shafts: [ { x: 120, y: 470, w: 120, h: 130 }, { x: 1040, y: 130, w: 120, h: 120 }, { x: 590, y: 70, w: 100, h: 90 } ]
+    },
+    gallery: {
+        name: 'Rose Window Gallery', hazard: 'lens',
+        pillars: [ { x: 300, y: 360, r: 24 }, { x: 980, y: 360, r: 24 } ],
+        lead: [ { ax: 600, ay: 600, bx: 680, by: 600 }, { ax: 140, ay: 180, bx: 140, by: 260 }, { ax: 1140, ay: 460, bx: 1140, by: 540 } ],
+        pews: [ { x: 470, y: 470, w: 80, h: 14 }, { x: 730, y: 250, w: 80, h: 14 } ],
+        shafts: [ { x: 160, y: 470, w: 110, h: 120 }, { x: 1010, y: 130, w: 110, h: 120 }, { x: 580, y: 300, w: 120, h: 120, lens: true } ]
+    },
+    tower: {
+        name: 'The Bell Tower', hazard: 'none',
+        pillars: [ { x: 200, y: 360, r: 22 }, { x: 1080, y: 360, r: 22 } ],
+        lead: [ { ax: 600, ay: 650, bx: 680, by: 650 } ],
+        pews: [],
+        shafts: [ { x: 120, y: 520, w: 120, h: 130 }, { x: 1040, y: 520, w: 120, h: 130 }, { x: 590, y: 430, w: 100, h: 90 } ]
+    }
+};
+
+// New enemies arrive one depth at a time (Act 1 tab, "Pacing").
+export const DEPTH_POOL = [
+    null,
+    [ 'shardling', 'hollow' ],
+    [ 'shardling', 'hollow', 'leadspout' ],
+    [ 'shardling', 'hollow', 'leadspout', 'censer' ],
+    [ 'shardling', 'hollow', 'leadspout', 'censer' ],
+    [ 'shardling', 'hollow', 'leadspout', 'censer', 'effigy' ],
+    [ 'shardling', 'hollow', 'leadspout', 'censer', 'effigy', 'wraith' ],
+    [ 'shardling', 'hollow', 'leadspout', 'censer', 'effigy', 'wraith' ],
+    [ 'shardling', 'hollow', 'leadspout', 'censer', 'effigy', 'wraith' ]
+];
+
+export const FIGHT = {
+    spawnWarning: 0.9, maxAlive: 40,
+    length: (depth) => 38 + depth * 4,      // seconds of spawning; shorter early in the act
+    budget: (depth) => 40 + depth * 9,      // enemy cost spread over the fight
+    groupSize: { shardling: [ 5, 9 ], hollow: [ 3, 5 ], leadspout: [ 1, 2 ], censer: [ 1, 2 ], effigy: [ 1, 1 ], wraith: [ 1, 1 ] }
+};
+
+export const ACT = { depths: 8, nodesPerRow: [ 2, 3, 3, 3, 3, 3, 3, 1 ] };
+
+export const LINES = {
+    aurel: [ 'Look at me when you shine, little window.', 'Bend it wider. They should see it from the sea.', 'Gold suits you. Of course it does.' ],
+    cendre: [ 'Ring it on the beat, glass. The hour is waiting.', 'Let go at the right moment. That is all bells are.', 'Hear that? No. Neither do I. Swing anyway.' ],
+    carillon: [ 'Those were my bells.', 'Mind the ring. Go through it, not away.', 'It is cracking. There is gold inside. That is not ours.', 'Someone carried the light out through this tower.' ]
+};

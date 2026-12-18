@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
-import { TUNING } from './tuning.js';
-import { makeRng } from './rng.js';
-import { traceBeam } from './beam.js';
-import { pushCircleFromCircle, pushCircleFromSegment } from './geom.js';
-import { Sfx } from './audio.js';
+import { TUNING } from '../tuning.js';
+import { makeRng } from '../rng.js';
+import { traceBeam } from '../beam.js';
+import { pushCircleFromCircle, pushCircleFromSegment } from '../geom.js';
+import { Sfx } from '../audio.js';
 
 const STEP = 1 / 60;
 
