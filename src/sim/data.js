@@ -186,6 +186,6 @@ export const ACT = { depths: 8, nodesPerRow: [ 2, 3, 3, 3, 3, 3, 3, 1 ] };
 
 export const LINES = {
     aurel: [ 'Look at me when you shine, little window.', 'Bend it wider. They should see it from the sea.', 'Gold suits you. Of course it does.' ],
-    cendre: [ 'Ring it on the beat, glass. The hour is waiting.', 'Let go at the right moment. That is all bells are.', 'Hear that? No. Neither do I. Swing anyway.' ],
-    carillon: [ 'Those were my bells.', 'Mind the ring. Go through it, not away.', 'It is cracking. There is gold inside. That is not ours.', 'Someone carried the light out through this tower.' ]
+    cendre: [ 'Ring it on the beat, glass. The hour is waiting.', 'Let go when the bell tells you to.', 'Hear that? No. Neither do I. Swing anyway.' ],
+    carillon: [ 'Those were my bells.', 'Mind the ring. Dash through it.', 'It is cracking. There is gold inside. That is not ours.', 'Someone carried the light out through this tower.' ]
 };
