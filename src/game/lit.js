@@ -5,11 +5,16 @@ import Phaser from 'phaser';
 export const LIT = new URLSearchParams(location.search).get('look') !== 'flat';
 const VIEWS = [ 'front', 'back', 'side' ];
 const SPRITE_H = 100;
+// Hero art: ?hero=aurel shows the old painted Aurel cutouts. Default is Carre's
+// walk loop, cut from an image-to-video clip (one facing, mirrored for the other side).
+export const HERO = new URLSearchParams(location.search).get('hero') === 'aurel' ? 'aurel' : 'carre';
+const CARRE = { key: 'carre_walk', url: 'art/carre_walk_SW.png', fw: 90, fh: 160, frames: 49, fps: 24 };
 
 export function preloadLit (scene)
 {
     if (!LIT) { return; }
     for (const v of VIEWS) { if (!scene.textures.exists(`aurel_${v}`)) { scene.load.image(`aurel_${v}`, `art/aurel_${v}.png`); } }
+    if (HERO === 'carre' && !scene.textures.exists(CARRE.key)) { scene.load.spritesheet(CARRE.key, CARRE.url, { frameWidth: CARRE.fw, frameHeight: CARRE.fh }); }
 }
 
 function makeGlow (scene)
@@ -47,7 +52,10 @@ export class Lit
         }
         scene.add.image(0, 0, 'vignette').setOrigin(0).setDisplaySize(scene.scale.width, scene.scale.height).setDepth(1.6);
         this.shadow = scene.add.image(0, 0, 'glow').setTint(0x000000).setAlpha(0.7).setDepth(1.5);
-        this.sprite = scene.add.image(0, 0, 'aurel_front').setOrigin(0.5, 0.95).setDepth(3);
+        this.sprite = HERO === 'carre'
+            ? scene.add.image(0, 0, CARRE.key, 0).setOrigin(0.5, 0.97).setDepth(3)
+            : scene.add.image(0, 0, 'aurel_front').setOrigin(0.5, 0.95).setDepth(3);
+        this.walkT = 0; this.faceLeft = true;
         Phaser.Actions.AddEffectBloom(scene.cameras.main, { threshold: 0.7, blurRadius: 3, blurSteps: 3, blurQuality: 1, blendAmount: 0.9 });
     }
 
@@ -85,7 +93,7 @@ export class Lit
         const k = p.ardor / ctx.maxArdor;
         this.pool(p.x, p.y + 6, 190 + 110 * k, 0xffd98a, 0.45 + 0.4 * k);
         const top = p.y + p.r - 0.95 * SPRITE_H;
-        this.glow(p.x, top + 14, 46 + 20 * k, 0xffe7a8, 0.25 + 0.3 * k);
+        this.glow(p.x, top + (HERO === 'carre' ? 0.38 * SPRITE_H : 14), 46 + 20 * k, 0xffe7a8, 0.25 + 0.3 * k);
 
         if (f.beamTrace)
         {
@@ -133,9 +141,24 @@ export class Lit
         const moving = Math.hypot(p.vx || 0, p.vy || 0) > 20;
         const bob = moving ? -Math.abs(Math.sin(t * 11)) * 3 : Math.sin(t * 2) * 0.6;
         const im = this.sprite;
-        im.setTexture(`aurel_${view}`).setFlipX(view === 'side' && sx < 0);
-        im.setScale(SPRITE_H / im.height).setPosition(p.x, p.y + p.r + bob);
-        im.setRotation(moving ? Math.sin(t * 11) * 0.03 : 0);
+        if (HERO === 'carre')
+        {
+            // Walk loop plays while moving, at a rate tied to speed; standing holds the first frame.
+            const spd = Math.hypot(p.vx || 0, p.vy || 0);
+            if (moving) { this.walkT += dt * CARRE.fps * Math.min(1.6, Math.max(0.6, spd / 160)); }
+            else { this.walkT = 0; }
+            const hx = moving ? (p.vx || 0) : sx;
+            if (Math.abs(hx) > 1e-3) { this.faceLeft = hx < 0; }
+            im.setFrame(Math.floor(this.walkT) % CARRE.frames).setFlipX(!this.faceLeft);
+            im.setScale(SPRITE_H / CARRE.fh).setPosition(p.x, p.y + p.r + (moving ? 0 : Math.sin(t * 2) * 0.8));
+            im.setRotation(0);
+        }
+        else
+        {
+            im.setTexture(`aurel_${view}`).setFlipX(view === 'side' && sx < 0);
+            im.setScale(SPRITE_H / im.height).setPosition(p.x, p.y + p.r + bob);
+            im.setRotation(moving ? Math.sin(t * 11) * 0.03 : 0);
+        }
         const blink = p.invuln > 0 && p.dashT <= 0 && Math.floor(t * 20) % 2 === 0;
         im.setAlpha(blink ? 0.35 : p.dashT > 0 ? 0.75 : 1);
         if (p.hurtFlash > 0) { im.setTintMode(Phaser.TintModes.FILL).setTint(0xff9a8a); }
