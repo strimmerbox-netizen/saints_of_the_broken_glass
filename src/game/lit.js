@@ -6,7 +6,7 @@ export const LIT = new URLSearchParams(location.search).get('look') !== 'flat';
 const VIEWS = [ 'front', 'back', 'side' ];
 const SPRITE_H = 100;
 // Hero art: ?hero=aurel shows the old painted Aurel cutouts. Default is Carre's
-// walk loop, cut from an image-to-video clip (one facing, mirrored for the other side).
+// walk loop, cut from an image-to-video clip (faces right in the art, mirrored for left).
 export const HERO = new URLSearchParams(location.search).get('hero') === 'aurel' ? 'aurel' : 'carre';
 const CARRE = { key: 'carre_walk', url: 'art/carre_walk_SW.png', fw: 90, fh: 160, frames: 49, fps: 24 };
 
@@ -149,7 +149,7 @@ export class Lit
             else { this.walkT = 0; }
             const hx = moving ? (p.vx || 0) : sx;
             if (Math.abs(hx) > 1e-3) { this.faceLeft = hx < 0; }
-            im.setFrame(Math.floor(this.walkT) % CARRE.frames).setFlipX(!this.faceLeft);
+            im.setFrame(Math.floor(this.walkT) % CARRE.frames).setFlipX(this.faceLeft);
             im.setScale(SPRITE_H / CARRE.fh).setPosition(p.x, p.y + p.r + (moving ? 0 : Math.sin(t * 2) * 0.8));
             im.setRotation(0);
         }
