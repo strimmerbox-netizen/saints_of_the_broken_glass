@@ -1,0 +1,145 @@
+// Lit look: painted saint sprite, additive light pools, bloom and flashes.
+// Turn it off with ?look=flat to compare against the grey-box look.
+import Phaser from 'phaser';
+
+export const LIT = new URLSearchParams(location.search).get('look') !== 'flat';
+const VIEWS = [ 'front', 'back', 'side' ];
+const SPRITE_H = 100;
+
+export function preloadLit (scene)
+{
+    if (!LIT) { return; }
+    for (const v of VIEWS) { if (!scene.textures.exists(`aurel_${v}`)) { scene.load.image(`aurel_${v}`, `art/aurel_${v}.png`); } }
+}
+
+function makeGlow (scene)
+{
+    if (scene.textures.exists('glow')) { return; }
+    const s = 128;
+    const tex = scene.textures.createCanvas('glow', s, s);
+    const ctx = tex.getContext();
+    const grd = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    grd.addColorStop(0, 'rgba(255,255,255,1)');
+    grd.addColorStop(0.25, 'rgba(255,255,255,0.55)');
+    grd.addColorStop(0.6, 'rgba(255,255,255,0.15)');
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grd; ctx.fillRect(0, 0, s, s);
+    tex.refresh();
+}
+
+export class Lit
+{
+    constructor (scene)
+    {
+        this.scene = scene;
+        makeGlow(scene);
+        this.floor = [];   // light pooled on the floor, under everything that stands
+        this.air = [];     // glow in the air, over everything but the HUD
+        this.nFloor = 0; this.nAir = 0;
+        this.flashes = [];
+        if (!scene.textures.exists('vignette'))
+        {
+            const v = scene.textures.createCanvas('vignette', 640, 360);
+            const c = v.getContext();
+            const grd = c.createRadialGradient(320, 180, 90, 320, 180, 380);
+            grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(0,0,0,0.85)');
+            c.fillStyle = grd; c.fillRect(0, 0, 640, 360); v.refresh();
+        }
+        scene.add.image(0, 0, 'vignette').setOrigin(0).setDisplaySize(scene.scale.width, scene.scale.height).setDepth(1.6);
+        this.shadow = scene.add.image(0, 0, 'glow').setTint(0x000000).setAlpha(0.7).setDepth(1.5);
+        this.sprite = scene.add.image(0, 0, 'aurel_front').setOrigin(0.5, 0.95).setDepth(3);
+        Phaser.Actions.AddEffectBloom(scene.cameras.main, { threshold: 0.7, blurRadius: 3, blurSteps: 3, blurQuality: 1, blendAmount: 0.9 });
+    }
+
+    light (list, depth, x, y, size, color, alpha)
+    {
+        const n = list === this.floor ? this.nFloor++ : this.nAir++;
+        let im = list[n];
+        if (!im) { im = this.scene.add.image(0, 0, 'glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(depth); list.push(im); }
+        im.setVisible(true).setPosition(x, y).setDisplaySize(size, size * 0.8).setTint(color).setAlpha(Math.min(1, alpha));
+        return im;
+    }
+
+    pool (x, y, size, color, alpha) { return this.light(this.floor, 1, x, y, size, color, alpha); }
+    glow (x, y, size, color, alpha) { return this.light(this.air, 4, x, y, size, color, alpha); }
+
+    flash (x, y, size, color, life = 0.25) { this.flashes.push({ x, y, size, color, t: life, total: life }); }
+
+    draw (f, ctx, dt)
+    {
+        this.nFloor = 0; this.nAir = 0;
+        const t = f.time;
+        const p = f.player;
+
+        for (const s of f.shafts)
+        {
+            const lit = s.dousedT <= 0;
+            const col = s.lens ? 0xfff3c0 : ctx.shaft;
+            const sz = Math.max(s.w, s.h) * 1.6;
+            this.pool(s.x + s.w / 2, s.y + s.h / 2, sz, col, lit ? 0.7 + 0.08 * Math.sin(t * 2 + s.x) : 0.06);
+            if (lit) { this.pool(s.x + s.w / 2, s.y + s.h / 2, sz * 2.2, col, 0.18); }
+            if (lit) { this.glow(s.x + s.w / 2, s.y + s.h / 2, sz * 0.5, col, 0.12); }
+        }
+
+        // The saint carries his own light; more Ardor, brighter.
+        const k = p.ardor / ctx.maxArdor;
+        this.pool(p.x, p.y + 6, 190 + 110 * k, 0xffd98a, 0.45 + 0.4 * k);
+        const top = p.y + p.r - 0.95 * SPRITE_H;
+        this.glow(p.x, top + 14, 46 + 20 * k, 0xffe7a8, 0.25 + 0.3 * k);
+
+        if (f.beamTrace)
+        {
+            const pts = f.beamTrace.points;
+            for (let i = 0; i < pts.length - 1; i++)
+            {
+                const len = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+                for (let d = 0; d < len; d += 34)
+                {
+                    const x = pts[i].x + (pts[i + 1].x - pts[i].x) * d / len;
+                    const y = pts[i].y + (pts[i + 1].y - pts[i].y) * d / len;
+                    this.pool(x, y, 110, ctx.beamCol, 0.22);
+                    this.glow(x, y, 34, ctx.beamCol, 0.35);
+                }
+            }
+            const end = pts[pts.length - 1];
+            const fl = 0.8 + 0.2 * Math.sin(t * 40);
+            this.glow(end.x, end.y, 120 * fl, ctx.beamCol, 0.7);
+            this.pool(end.x, end.y, 200, ctx.beamCol, 0.4);
+            if (Math.random() < 0.6) { ctx.spark(end.x, end.y, ctx.beamCol); }
+        }
+
+        for (const m of f.motes) { this.glow(m.x, m.y, m.big ? 60 : 38, 0xffe08a, 0.45 * Math.min(1, m.life)); }
+        if (f.embers) { for (const em of f.embers) { this.glow(em.x, em.y, 70, 0xff8a30, 0.55); this.pool(em.x, em.y, 120, 0xff7a20, 0.25); } }
+        for (const z of f.zones) { if (z.kind === 'fire') { this.pool(z.x, z.y, z.r * 3, 0xff6a20, 0.3); } }
+        for (const e of f.enemies) { if (e.flash > 0) { this.glow(e.x, e.y, e.r * 5, 0xffffff, 0.6); } }
+
+        for (let i = this.flashes.length - 1; i >= 0; i--)
+        {
+            const q = this.flashes[i];
+            q.t -= dt;
+            if (q.t <= 0) { this.flashes.splice(i, 1); continue; }
+            const a = q.t / q.total;
+            this.glow(q.x, q.y, q.size * (1.4 - 0.4 * a), q.color, a);
+            this.pool(q.x, q.y, q.size * 2, q.color, 0.5 * a);
+        }
+
+        for (let i = this.nFloor; i < this.floor.length; i++) { this.floor[i].setVisible(false); }
+        for (let i = this.nAir; i < this.air.length; i++) { this.air[i].setVisible(false); }
+
+        // Painted sprite: picks a view from the aim, bobs while walking.
+        const sy = Math.sin(p.aim);
+        const sx = Math.cos(p.aim);
+        const view = sy > 0.6 ? 'front' : sy < -0.6 ? 'back' : 'side';
+        const moving = Math.hypot(p.vx || 0, p.vy || 0) > 20;
+        const bob = moving ? -Math.abs(Math.sin(t * 11)) * 3 : Math.sin(t * 2) * 0.6;
+        const im = this.sprite;
+        im.setTexture(`aurel_${view}`).setFlipX(view === 'side' && sx < 0);
+        im.setScale(SPRITE_H / im.height).setPosition(p.x, p.y + p.r + bob);
+        im.setRotation(moving ? Math.sin(t * 11) * 0.03 : 0);
+        const blink = p.invuln > 0 && p.dashT <= 0 && Math.floor(t * 20) % 2 === 0;
+        im.setAlpha(blink ? 0.35 : p.dashT > 0 ? 0.75 : 1);
+        if (p.hurtFlash > 0) { im.setTintMode(Phaser.TintModes.FILL).setTint(0xff9a8a); }
+        else { im.setTintMode(Phaser.TintModes.MULTIPLY).setTint(0xffffff); }
+        this.shadow.setPosition(p.x, p.y + p.r).setDisplaySize(64, 20);
+    }
+}

@@ -4,6 +4,7 @@ import { Fight, STEP, shieldSeg } from '../sim/fight.js';
 import { W, H, WALL, PLAYER, LIGHT, ENEMIES, ARENAS, SAINTS, PANES, ROUNDELS, TOOLS, clockLevel } from '../sim/data.js';
 import { traceBeam } from '../beam.js';
 import * as R from '../sim/run.js';
+import { LIT, Lit, preloadLit } from './lit.js';
 import { Menu, sfxOf, bar, fmtTime, drawShape, FONT, UI_FONT, INK, DIM } from './ui.js';
 
 const C = {
@@ -18,6 +19,8 @@ const SETTINGS_KEY = 'sobg-settings';
 export class FightScene extends Phaser.Scene
 {
     constructor () { super('Fight'); }
+
+    preload () { preloadLit(this); }
 
     create ()
     {
@@ -38,9 +41,11 @@ export class FightScene extends Phaser.Scene
         this.arena = ARENAS[this.f.arenaId];
 
         this.gStatic = this.add.graphics();
-        this.gDyn = this.add.graphics();
+        this.gDyn = this.add.graphics().setDepth(2);
         this.gHud = this.add.graphics().setDepth(10);
         this.drawStatic();
+        this.lit = LIT ? new Lit(this) : null;
+        this.litDt = 0;
 
         const font = { fontFamily: UI_FONT, fontSize: '15px', color: '#c9ced8' };
         this.txtTop = this.add.text(W / 2, 8, '', { ...font, fontSize: '16px', align: 'center' }).setOrigin(0.5, 0).setDepth(11);
@@ -275,6 +280,7 @@ export class FightScene extends Phaser.Scene
         }
         if (!this.f.beamFiring || f.over) { this.sfx.setHum(false); }
         this.updateParticles(delta / 1000);
+        this.litDt = delta / 1000;
         this.render();
     }
 
@@ -312,10 +318,10 @@ export class FightScene extends Phaser.Scene
             case 'mote': s.mote(); break;
             case 'chime': s.flockChime(); break;
             case 'grasp': s.graspCue(); break;
-            case 'hurt': s.hurt(); this.hitStop = Math.max(this.hitStop, 0.08); this.shake(140, 0.006); break;
-            case 'flare': s.flare(d.power); if (d.hit) { this.hitStop = Math.max(this.hitStop, 0.06); } this.shake(160, 0.002 + 0.004 * d.power / 100); break;
+            case 'hurt': if (this.lit) { const p = this.f.player; this.lit.flash(p.x, p.y, 140, 0xff5a4a, 0.3); } s.hurt(); this.hitStop = Math.max(this.hitStop, 0.08); this.shake(140, 0.006); break;
+            case 'flare': if (this.lit) { const p = this.f.player; this.lit.flash(p.x, p.y, 260 + 2 * d.power, 0xffe7a8, 0.45); } s.flare(d.power); if (d.hit) { this.hitStop = Math.max(this.hitStop, 0.06); } this.shake(160, 0.002 + 0.004 * d.power / 100); break;
             case 'toll': if (s.gate('toll', 0.08)) { s.tone(196 * (d.k < 1 ? 1.5 : 1), 0.5, 'sine', 0.16, 180); s.tone(587, 0.35, 'triangle', 0.05); } break;
-            case 'impact': if (s.gate('impact', 0.05)) { s.noise(0.1, 700, 0.25); } this.hitStop = Math.max(this.hitStop, 0.03); this.burst(d.x, d.y, 0xff9a3c, 5); break;
+            case 'impact': if (s.gate('impact', 0.05)) { s.noise(0.1, 700, 0.25); } this.hitStop = Math.max(this.hitStop, 0.03); this.burst(d.x, d.y, 0xff9a3c, 5); if (this.lit) { this.lit.flash(d.x, d.y, 90, 0xff9a3c); } break;
             case 'spit': if (s.gate('spit', 0.1)) { s.noise(0.15, 500, 0.15); } break;
             case 'censer': if (s.gate('censer', 0.2)) { s.noise(0.4, 300, 0.1); } break;
             case 'charge': if (s.gate('charge', 0.2)) { s.tone(140, 0.3, 'sawtooth', 0.07, 90); } break;
@@ -336,6 +342,7 @@ export class FightScene extends Phaser.Scene
         const big = e.r > 14;
         const col = e.mat === 'glass' ? (e.type === 'hollow' ? C.hollowEdge : C.shardling) : e.mat === 'lead' ? C.lead : C.stoneEdge;
         this.burst(e.x, e.y, col, big ? 12 : 6, e.killDx, e.killDy, big ? 7 : 4);
+        if (this.lit) { this.lit.flash(e.x, e.y, big ? 200 : 110, 0xfff1d0, big ? 0.35 : 0.22); this.burst(e.x, e.y, 0xfff1c1, big ? 10 : 5, e.killDx, e.killDy, 3); }
         if (big) { this.sfx.crack(); this.hitStop = Math.max(this.hitStop, 0.025); }
         else { this.sfx.shatter(); }
         if (e.boss) { this.shake(500, 0.006); this.burst(e.x, e.y, 0xffd27a, 40); }
@@ -372,9 +379,9 @@ export class FightScene extends Phaser.Scene
     {
         const g = this.gStatic;
         const f = this.f;
-        g.fillStyle(C.bg, 1);
+        g.fillStyle(LIT ? 0x0a0a0d : C.bg, 1);
         g.fillRect(0, 0, W, H);
-        g.lineStyle(1, C.floor, 1);
+        g.lineStyle(1, LIT ? 0x16171c : C.floor, 1);
         for (let x = WALL; x < W - WALL; x += 40) { g.lineBetween(x, WALL, x, H - WALL); }
         for (let y = WALL; y < H - WALL; y += 40) { g.lineBetween(WALL, y, W - WALL, y); }
         if (this.f.arenaId === 'belfry')
@@ -569,6 +576,10 @@ export class FightScene extends Phaser.Scene
             if (r.tone !== 'wraith') { g.fillStyle(col, 0.12 * (1 - k)); g.fillCircle(r.x, r.y, rad); }
         }
 
+        if (this.lit)
+        {
+            this.lit.draw(f, { shaft: C.shaft, maxArdor: LIGHT.maxArdor, beamCol, spark: (x, y, c) => this.burst(x, y, c, 1, 0, 0, 3) }, this.paused ? 0 : this.litDt);
+        }
         this.drawPlayer(g, p, t);
         this.drawHud();
 
@@ -715,6 +726,7 @@ export class FightScene extends Phaser.Scene
     drawPlayer (g, p, t)
     {
         for (const tr of p.trail) { g.fillStyle(C.player, 0.25 * tr.t / 0.18); diamond(g, tr.x, tr.y, p.r); }
+        if (this.lit) { this.drawAim(g, p); return; }
         const blink = p.invuln > 0 && p.dashT <= 0 && Math.floor(t * 20) % 2 === 0;
         const k = p.ardor / LIGHT.maxArdor;
         const crack = 1 - p.integrity / p.maxIntegrity;
@@ -734,6 +746,11 @@ export class FightScene extends Phaser.Scene
         if (S.flare) { g.lineStyle(2, col(S.flare), 0.9); g.strokeEllipse(p.x, p.y - p.r - 7, 18, 6); }
         if (S.dash) { g.fillStyle(col(S.dash), 1); g.fillRect(p.x - 3, p.y + p.r - 2, 6, 5); }
         if (S.tool) { g.fillStyle(col(S.tool), 1); g.fillCircle(p.x - p.r - 3, p.y, 3); g.fillCircle(p.x + p.r + 3, p.y, 3); }
+        this.drawAim(g, p);
+    }
+
+    drawAim (g, p)
+    {
         g.lineStyle(2, 0xe8ebf0, 0.8);
         g.lineBetween(p.x + Math.cos(p.aim) * (p.r + 4), p.y + Math.sin(p.aim) * (p.r + 4), p.x + Math.cos(p.aim) * (p.r + 10), p.y + Math.sin(p.aim) * (p.r + 10));
         if (!this.isTouch()) { const ptr = this.input.activePointer; g.lineStyle(1, 0xe8ebf0, 0.6); g.strokeCircle(ptr.worldX, ptr.worldY, 7); }
