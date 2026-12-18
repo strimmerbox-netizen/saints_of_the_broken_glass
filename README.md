@@ -1,36 +1,47 @@
-# Saints of Broken Glass: feel prototype
+# Saints of Broken Glass: prototypes
 
-Grey-box feel prototype for the roguelite design (working title Saints of Broken Glass), built with Phaser 4.
-It comes in two versions so they can be played side by side:
+Grey-box prototypes for the roguelite design (working title Saints of Broken Glass), built with Phaser 4.
 
-- **Light core** (`?mode=light`): gather light in window shafts, fire an aimed beam that bends through glass enemies and reflects off lead walls and shard litter, and Flare. A weak Shardcast fires on its own as a backup.
-- **Plain auto-fire** (`?mode=auto`): the same arena, enemies, movement and dash, with a stronger automatic weapon and none of the light rules.
+- **Systems prototype** (`index.html`, the main page): Act 1, the Fallen Nave. A branching map of 8 depths and the Carillon boss; two saints (Aurel and Cendre, 16 Panes plus their Tracery); two tools (Shardcast and Kiln Embers, with rest-node tempers); four stacking Roundels (Pilgrim's, Mason's, Candle, Lantern); Jewels, a shop, rest nodes, events, and a difficulty clock that rises with run time. Six enemies, two elites and five arenas with their hazards. Runs save at every map node.
+- **Feel prototype** (`feel.html?mode=light` / `?mode=auto`): the earlier two-version feel test. The light core won.
 
-The check for this phase: the light version should be more fun to move and fight in, with no art at all.
-
-## Controls
+## Controls (systems prototype)
 
 | | Keyboard and mouse | Gamepad | Phone (landscape) |
 |---|---|---|---|
 | Move | WASD or arrows | Left stick | Drag on the left half |
-| Dash | Space or Shift | A | Dash button |
-| Beam (light) | Hold left mouse | Right stick to aim, right trigger to fire | Drag on the right half to aim and fire |
-| Flare (light) | Right mouse or E | B or left bumper | Flare button |
-| Pause / restart | P / R | | Tap top right / tap after a fight |
+| Dash | Space or Shift | A | Dash button (right thumb) |
+| Beam | Hold left mouse | Right stick to aim, right trigger to fire | Drag on the right half to aim and fire |
+| Flare | Right mouse, E or Q | B or left bumper | Flare button |
+| Pause | P or Esc | Start | Pause button, top right |
+| Menus | Mouse, or arrows and Enter | Stick or d-pad and A | Tap |
 
-Also: T switches version, K toggles screen shake, M mutes, F1 shows the debug overlay, C copies the end-of-fight results.
+On phones the game goes full screen on the first tap, and aim assist nudges the beam toward an enemy close to where you aim (also on gamepad; it can be turned off in the pause menu).
 
-## Tuning
+## Code layout
 
-Every number lives in [`src/tuning.js`](src/tuning.js). Values from the design doc are marked `doc`, prototype starting points are marked `GUESS`.
+- `src/sim/` has no Phaser in it, so the game and the balance bots run the same code.
+  - `data.js`: every number and list (Panes, Roundels, tools, enemies, arenas, the clock).
+  - `fight.js`: one arena fight. `run.js`: the map, rewards, shop, rest, events and saves.
+  - `bot.js`: fight bots and run strategies for balance testing.
+- `src/game/`: Phaser scenes that draw the sim and read input.
+- `src/feel/`: the feel prototype, unchanged.
+
+## Balance bots
+
+```
+npm run sim -- 20
+```
+
+Plays 20 runs for each tool and strategy (random, greedy, Aurel only, Cendre only, defensive, no upgrades) and prints win rate, depth reached, run time, the tool's share of damage, what killed the bots, and the win rate with and without each Pane, Roundel and temper. Outliers are flagged.
 
 ## Development
 
 ```
 npm install
 npm run dev      # local server
-npm test         # beam rule unit tests
-npm run build    # production build in dist/
+npm test         # unit tests
+npm run build    # production build into dist/
 ```
 
-Pushing to `main` runs the tests and deploys to GitHub Pages through GitHub Actions.
+Pushes to `main` run the tests, build, and deploy to GitHub Pages.

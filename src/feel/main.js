@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ArenaScene } from './ArenaScene.js';
-import { TUNING } from './tuning.js';
+import { TUNING } from '../tuning.js';
 
 const params = new URLSearchParams(window.location.search);
 const mode = params.get('mode') === 'auto' ? 'auto' : 'light';

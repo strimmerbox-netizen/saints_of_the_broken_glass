@@ -1,0 +1,356 @@
+// A run through Act 1: the branching map, rewards, the shop, rest, events, stacking and the
+// difficulty clock. Plain data in and out, so it saves to localStorage and the bots can play it.
+import { makeRng } from '../rng.js';
+import { ACT, PANES, ROUNDELS, TEMPERS, ECONOMY, FIGHT, PLAYER, SAINTS } from './data.js';
+
+const FIGHT_ARENAS = [ 'nave', 'chapel', 'cloister', 'belfry' ];
+const SAINT_IDS = Object.keys(SAINTS);
+
+export function rngFor (run, ...salt)
+{
+    let h = run.seed >>> 0;
+    for (const s of salt)
+    {
+        const str = String(s);
+        for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 2654435761) >>> 0; }
+        h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+    }
+    return makeRng(h);
+}
+
+export function newRun (seed, tool)
+{
+    const run = {
+        v: 1, seed: seed >>> 0, tool,
+        panes: [], slots: { beam: null, flare: null, dash: null, tool: null },
+        roundels: {}, tempers: [], counters: {},
+        integrity: PLAYER.integrity, maxIntegrity: PLAYER.integrity, ardor: 30,
+        jewels: 0, clock: 0, row: -1, col: 0, map: null,
+        saintOffers: {}, rerolls: 0, result: null,
+        stats: { fights: 0, kills: 0, damageBy: {}, damageTaken: 0, fightTime: 0, picks: [] }
+    };
+    run.map = makeMap(run);
+    return run;
+}
+
+export function buildOf (run)
+{
+    return { panes: run.panes, roundels: run.roundels, tempers: run.tempers, tool: run.tool, counters: run.counters };
+}
+
+// ---------------------------------------------------------------------- map
+
+function makeMap (run)
+{
+    const rows = [];
+    for (let r = 0; r < ACT.depths; r++)
+    {
+        const rng = rngFor(run, 'map', r);
+        const n = ACT.nodesPerRow[r];
+        const row = [];
+        for (let i = 0; i < n; i++)
+        {
+            let type = 'fight';
+            if (r === ACT.depths - 1) { type = 'fight'; }
+            else if (r > 0)
+            {
+                const roll = rng.next();
+                if (r >= 3 && roll < 0.2) { type = 'elite'; }
+                else if (r >= 2 && roll < 0.33) { type = 'shop'; }
+                else if (r >= 3 && roll < 0.45) { type = 'rest'; }
+                else if (roll < 0.55) { type = 'event'; }
+            }
+            row.push({ type });
+        }
+        // Every row keeps at least one fight, and no row is all elites.
+        if (!row.some(nd => nd.type === 'fight')) { row[rng.int(0, n - 1)].type = 'fight'; }
+        for (const nd of row)
+        {
+            if (nd.type === 'fight')
+            {
+                nd.reward = rng.next() < 0.75 ? rng.pick(SAINT_IDS) : 'roundel';
+                nd.arena = r === ACT.depths - 1 ? 'gallery' : rng.pick(FIGHT_ARENAS);
+            }
+            if (nd.type === 'elite') { nd.arena = rng.pick(FIGHT_ARENAS); nd.reward = 'roundel'; }
+        }
+        // Spread the two saints across the first row so the first door is a real choice.
+        if (r === 0) { row[0].reward = 'aurel'; row[1].reward = 'cendre'; }
+        rows.push(row);
+    }
+    rows.push([ { type: 'boss', arena: 'tower' } ]);
+
+    // Links: each node connects to the nearest one to three nodes in the next row.
+    for (let r = 0; r < rows.length - 1; r++)
+    {
+        const a = rows[r];
+        const b = rows[r + 1];
+        for (let i = 0; i < a.length; i++)
+        {
+            const c = a.length === 1 ? (b.length - 1) / 2 : i * (b.length - 1) / (a.length - 1);
+            a[i].links = b.map((_, j) => j).filter(j => Math.abs(j - c) <= 1);
+        }
+        for (let j = 0; j < b.length; j++)
+        {
+            if (!a.some(nd => nd.links.includes(j)))
+            {
+                let best = 0;
+                for (let i = 1; i < a.length; i++) { if (Math.abs(i - j) < Math.abs(best - j)) { best = i; } }
+                a[best].links.push(j);
+            }
+        }
+    }
+    return rows;
+}
+
+export function reachable (run)
+{
+    if (run.row < 0) { return run.map[0].map((_, i) => i); }
+    return run.map[run.row][run.col].links || [];
+}
+
+export function enter (run, col)
+{
+    run.row += 1;
+    run.col = col;
+    const nd = node(run);
+    if (nd.type !== 'fight' && nd.type !== 'elite' && nd.type !== 'boss') { run.clock += 5; }
+    return nd;
+}
+
+export function node (run) { return run.map[run.row][run.col]; }
+
+export function fightOptions (run, fx)
+{
+    const nd = node(run);
+    return {
+        arena: nd.arena, depth: run.row + 1, kind: nd.type, build: buildOf(run),
+        carry: { integrity: run.integrity, maxIntegrity: run.maxIntegrity, ardor: run.ardor },
+        clock: run.clock, seed: rngFor(run, 'fight', run.row, run.col).int(1, 2 ** 30), fx
+    };
+}
+
+// Applies a finished fight to the run and returns the reward to offer.
+export function finishFight (run, fight)
+{
+    const nd = node(run);
+    const c = fight.carryOut();
+    run.integrity = c.integrity;
+    run.ardor = c.ardor;
+    run.clock += fight.time;
+    const s = run.stats;
+    s.fights++;
+    s.kills += fight.stats.kills;
+    s.damageTaken += fight.stats.damageTaken;
+    s.fightTime += fight.time;
+    for (const [ k, v ] of Object.entries(fight.stats.damageBy)) { s.damageBy[k] = (s.damageBy[k] || 0) + v; }
+
+    if (fight.over !== 'cleared') { run.result = 'shattered'; run.lastHitBy = fight.stats.lastHitBy; return null; }
+
+    if (nd.type === 'boss')
+    {
+        run.jewels += ECONOMY.bossJewels;
+        run.result = 'won';
+        return null;
+    }
+    const par = FIGHT.length(run.row + 1) + 12;
+    const fast = fight.time < par ? ECONOMY.fastBonus : 0;
+    if (nd.type === 'elite')
+    {
+        run.jewels += ECONOMY.eliteJewels + fast;
+        return { type: 'roundel', options: roundelOffer(run, 'elite') };
+    }
+    run.jewels += ECONOMY.clearJewels + fast;
+    if (nd.reward === 'roundel') { return { type: 'roundel', options: roundelOffer(run, 'fight') }; }
+    const options = paneOffer(run, nd.reward);
+    if (!options.length) { run.jewels += 20; return null; }
+    return { type: 'pane', saint: nd.reward, options };
+}
+
+// ---------------------------------------------------------------------- Panes
+
+export function slotPanes (run, saint)
+{
+    return run.panes.filter(id => PANES[id].saint === saint && PANES[id].slot !== 'passive');
+}
+
+export function eligible (run, id)
+{
+    const p = PANES[id];
+    if (run.panes.includes(id)) { return false; }
+    const r = p.req;
+    if (!r) { return true; }
+    if (r.panes && !r.panes.every(x => run.panes.includes(x))) { return false; }
+    if (r.anySlot && slotPanes(run, p.saint).length < r.anySlot) { return false; }
+    if (r.tracery)
+    {
+        return r.tracery.every(s => slotPanes(run, s).length >= 1 && run.panes.some(x => PANES[x].saint === s && PANES[x].slot === 'passive'));
+    }
+    return true;
+}
+
+export function paneOffer (run, saint)
+{
+    const first = !run.saintOffers[saint];
+    run.saintOffers[saint] = (run.saintOffers[saint] || 0) + 1;
+    return rollPanes(run, saint, first);
+}
+
+export function rollPanes (run, saint, firstOffer)
+{
+    const rng = rngFor(run, 'pane', run.row, run.col, run.rerolls);
+    let pool = Object.keys(PANES).filter(id => (PANES[id].saint === saint || (PANES[id].saint === 'tracery' && PANES[id].req.tracery.includes(saint))) && eligible(run, id));
+    // A saint's first offer in a run is always slot Panes only (doc).
+    if (firstOffer) { pool = pool.filter(id => PANES[id].slot !== 'passive'); }
+    const out = [];
+    while (pool.length && out.length < 3)
+    {
+        const i = Math.floor(rng.next() * pool.length);
+        out.push(pool.splice(i, 1)[0]);
+    }
+    return out;
+}
+
+export function reroll (run, saint)
+{
+    if (run.jewels < ECONOMY.rerollPrice) { return null; }
+    run.jewels -= ECONOMY.rerollPrice;
+    run.rerolls++;
+    return rollPanes(run, saint, false);
+}
+
+// Returns the Pane it replaced, if any.
+export function takePane (run, id)
+{
+    const p = PANES[id];
+    let replaced = null;
+    if (p.slot !== 'passive')
+    {
+        replaced = run.slots[p.slot];
+        if (replaced) { run.panes = run.panes.filter(x => x !== replaced); }
+        run.slots[p.slot] = id;
+    }
+    run.panes.push(id);
+    run.stats.picks.push(id);
+    return replaced;
+}
+
+// What an offer card says it leads to.
+export function leadsTo (run, id)
+{
+    const after = { ...run, panes: [ ...run.panes, id ] };
+    const opens = Object.keys(PANES).filter(x => !run.panes.includes(x) && x !== id && !eligible(run, x) && eligible(after, x));
+    return opens.map(x => PANES[x].name);
+}
+
+// ---------------------------------------------------------------------- Roundels
+
+export function roundelOffer (run, salt)
+{
+    const rng = rngFor(run, 'roundel', run.row, run.col, salt);
+    const pool = Object.keys(ROUNDELS).filter(id => !ROUNDELS[id].max || (run.roundels[id] || 0) < ROUNDELS[id].max);
+    const out = [];
+    while (pool.length && out.length < 3) { out.push(pool.splice(Math.floor(rng.next() * pool.length), 1)[0]); }
+    return out;
+}
+
+export function takeRoundel (run, id)
+{
+    run.roundels[id] = (run.roundels[id] || 0) + 1;
+    run.stats.picks.push('r:' + id);
+}
+
+// ---------------------------------------------------------------------- shop, rest, events
+
+export function shopStock (run)
+{
+    const items = roundelOffer(run, 'shop').slice(0, 2).map(id => ({ kind: 'roundel', id, price: ROUNDELS[id].price }));
+    items.push({ kind: 'repair', price: ECONOMY.repairPrice });
+    return items;
+}
+
+export function buy (run, item)
+{
+    if (run.jewels < item.price || item.sold) { return false; }
+    if (item.kind === 'repair' && run.integrity >= run.maxIntegrity) { return false; }
+    run.jewels -= item.price;
+    if (item.kind === 'roundel') { takeRoundel(run, item.id); item.sold = true; }
+    if (item.kind === 'repair') { run.integrity = Math.min(run.maxIntegrity, run.integrity + ECONOMY.repairAmount); }
+    return true;
+}
+
+export function restOptions (run)
+{
+    const out = [ { kind: 'heal', amount: Math.round(run.maxIntegrity * ECONOMY.restHeal) } ];
+    for (const t of TEMPERS[run.tool]) { if (!run.tempers.includes(t.id)) { out.push({ kind: 'temper', id: t.id, name: t.name, text: t.text }); } }
+    return out;
+}
+
+export function rest (run, opt)
+{
+    if (opt.kind === 'heal') { run.integrity = Math.min(run.maxIntegrity, run.integrity + opt.amount); }
+    else { run.tempers.push(opt.id); run.stats.picks.push('t:' + opt.id); }
+}
+
+// Every outcome is shown before you choose.
+const EVENTS = [
+    {
+        id: 'reliquary', title: 'A cracked reliquary',
+        text: 'A reliquary lies split open under a fallen beam. Something round and bright is wedged inside.',
+        options: [
+            { label: 'Pry it out: lose 15 Integrity, take a random Roundel', apply: (run, rng) => { run.integrity = Math.max(1, run.integrity - 15); const id = rng.pick(roundelOffer(run, 'event')); if (id) { takeRoundel(run, id); } return id ? `You take the ${ROUNDELS[id].name}.` : 'It was empty.'; } },
+            { label: 'Leave it', apply: () => 'You leave it to the dust.' }
+        ]
+    },
+    {
+        id: 'votive', title: 'A rack of votive candles',
+        text: 'A few candles still burn in front of a blackened statue. Grisaille always lit one before work.',
+        options: [
+            { label: 'Rest by them: repair 20 Integrity', apply: (run) => { run.integrity = Math.min(run.maxIntegrity, run.integrity + 20); return 'The warmth seals a few cracks.'; } },
+            { label: 'Take the offering coins: gain 40 Jewels', apply: (run) => { run.jewels += 40; return 'Forty Jewels, warm from the candles.'; } }
+        ]
+    },
+    {
+        id: 'bell', title: 'A fallen handbell',
+        text: 'A small bronze handbell rolls against your foot. Cendre goes quiet when you pick it up.',
+        options: [
+            { label: 'Ring it: fill your light to 100', apply: (run) => { run.ardor = 100; return 'The note fills you with light.'; } },
+            { label: 'Sell it to the dark: gain 60 Jewels, lose 10 Integrity', apply: (run) => { run.jewels += 60; run.integrity = Math.max(1, run.integrity - 10); return 'Something takes it and leaves Jewels behind.'; } }
+        ]
+    }
+];
+
+export function eventFor (run)
+{
+    return rngFor(run, 'event', run.row, run.col).pick(EVENTS);
+}
+
+export function resolveEvent (run, ev, i)
+{
+    return ev.options[i].apply(run, rngFor(run, 'eventpick', run.row, run.col));
+}
+
+// ---------------------------------------------------------------------- saves
+
+const SAVE_KEY = 'sobg-run-v1';
+
+export function save (run)
+{
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(run)); }
+    catch (e) { /* storage may be unavailable */ }
+}
+
+export function load ()
+{
+    try
+    {
+        const r = JSON.parse(localStorage.getItem(SAVE_KEY));
+        return r && r.v === 1 && !r.result ? r : null;
+    }
+    catch (e) { return null; }
+}
+
+export function clearSave ()
+{
+    try { localStorage.removeItem(SAVE_KEY); }
+    catch (e) { /* ignore */ }
+}

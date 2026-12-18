@@ -4,16 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath d=%27M8 1 15 8 8 15 1 8z%27 fill=%27%23ffd98a%27/%3E%3C/svg%3E">
-<title>Saints of Broken Glass: feel prototype</title>
+<title>Saints of Broken Glass: systems prototype</title>
 <style>
   html, body { margin: 0; height: 100%; background: #0d0e11; color: #c9ced8; font-family: system-ui, sans-serif; overflow: hidden; }
   body { display: flex; flex-direction: column; touch-action: none; -webkit-user-select: none; user-select: none; }
-  nav { display: flex; gap: 6px; align-items: center; padding: 6px 10px; font-size: 14px; flex: 0 0 auto; }
-  nav a { color: #9aa1ad; text-decoration: none; padding: 4px 10px; border: 1px solid #2a2d34; border-radius: 6px; }
+  nav { display: flex; gap: 6px; align-items: center; padding: 4px 10px; font-size: 13px; flex: 0 0 auto; }
+  nav a { color: #9aa1ad; text-decoration: none; padding: 3px 9px; border: 1px solid #2a2d34; border-radius: 6px; }
   nav a.active { color: #16171b; background: #ffd98a; border-color: #ffd98a; }
   nav span { margin-left: auto; color: #5c6270; font-size: 12px; }
+  #wrap { flex: 1 1 auto; min-height: 0; display: flex; background: #0d0e11; }
   #game { flex: 1 1 auto; min-height: 0; }
+  @media (pointer: coarse) and (max-height: 500px) { nav { display: none; } }
   #rotate { display: none; }
   @media (orientation: portrait) and (pointer: coarse) {
     #rotate { display: flex; position: fixed; inset: 0; background: #0d0e11ee; align-items: center; justify-content: center; text-align: center; padding: 24px; z-index: 5; font-size: 18px; }
@@ -22,12 +25,12 @@
 </head>
 <body>
 <nav>
-  <a href="?mode=light" data-mode="light">Light core</a>
-  <a href="?mode=auto" data-mode="auto">Plain auto-fire</a>
-  <span>Feel prototype · grey box</span>
+  <a href="./" class="active">Systems prototype</a>
+  <a href="feel.html?mode=light">Feel prototype</a>
+  <span>Grey box · Act 1</span>
 </nav>
-<div id="game"></div>
+<div id="wrap"><div id="game"></div></div>
 <div id="rotate">Turn your phone sideways to play.</div>
-<script type="module" src="/src/main.js"></script>
+<script type="module" src="/src/game/main.js"></script>
 </body>
 </html>
