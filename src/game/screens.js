@@ -49,7 +49,7 @@ export class TitleScene extends Screen
 
     create ()
     {
-        this.title('Saints of Broken Glass', 'Systems prototype: Act 1, the Fallen Nave. Two saints, two tools, four Roundels, grey boxes.');
+        this.title('Saints of Broken Glass', 'Systems prototype: Act 1, Matins. Two saints, two tools, four Roundels, grey boxes.');
         const saved = R.load();
         const items = [];
         const pick = (tool) =>
@@ -89,7 +89,7 @@ export class MapScene extends Screen
     {
         const run = this.run;
         R.save(run);
-        this.add.text(W / 2, 16, 'Act 1: The Fallen Nave', { fontFamily: FONT, fontSize: '26px', color: INK }).setOrigin(0.5, 0);
+        this.add.text(W / 2, 16, 'Act 1: Matins', { fontFamily: FONT, fontSize: '26px', color: INK }).setOrigin(0.5, 0);
         this.add.text(W / 2, 50, 'Colored doors lead to a saint\'s Panes. The ring is a Roundel.',
             { fontFamily: UI_FONT, fontSize: '14px', color: DIM, align: 'center', wordWrap: { width: 1100 } }).setOrigin(0.5, 0);
 
