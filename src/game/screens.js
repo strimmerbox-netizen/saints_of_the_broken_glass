@@ -93,11 +93,27 @@ export class MapScene extends Screen
         this.add.text(W / 2, 50, 'Colored doors lead to a saint\'s Panes. The ring is a Roundel.',
             { fontFamily: UI_FONT, fontSize: '14px', color: DIM, align: 'center', wordWrap: { width: 1100 } }).setOrigin(0.5, 0);
 
+        const flat = new URLSearchParams(location.search).get('map') === 'flat';
         const cols = run.map.length;
-        const x0 = 90;
-        const dx = (W - 180) / (cols - 1);
-        const pos = (r, i, n) => ({ x: x0 + r * dx, y: 120 + (i + 0.5) * (480 / n) });
+        let pos;
+        if (flat)
+        {
+            const x0 = 90;
+            const dx = (W - 180) / (cols - 1);
+            pos = (r, i, n) => ({ x: x0 + r * dx, y: 120 + (i + 0.5) * (480 / n), s: 1 });
+        }
+        else
+        {
+            // Diorama: the nave floor seen from the front and above. Far lanes sit higher and smaller.
+            const proj = (u, v) => { const s = 0.78 + 0.22 * v; return { x: W / 2 + (u - W / 2) * s, y: 150 + v * 420, s }; };
+            this.proj = proj;
+            pos = (r, i, n) => proj(110 + r * (W - 220) / (cols - 1), (i + 0.5) / n);
+            this.drawNave(proj);
+        }
         const g = this.add.graphics();
+        const nodeG = flat ? g : this.add.graphics().setDepth(2);
+        this.glowG = this.add.graphics().setDepth(1);
+        this.trails = [];
         for (let r = 0; r < cols - 1; r++)
         {
             run.map[r].forEach((nd, i) =>
@@ -106,11 +122,23 @@ export class MapScene extends Screen
                 for (const j of nd.links)
                 {
                     const b = pos(r + 1, j, run.map[r + 1].length);
-                    const onPath = r <= run.row;
-                    g.lineStyle(2, 0x5c6270, onPath && r === run.row && i === run.col ? 0.9 : 0.35);
-                    g.lineBetween(a.x, a.y, b.x, b.y);
+                    const live = r === run.row && i === run.col;
+                    if (flat)
+                    {
+                        g.lineStyle(2, 0x5c6270, live ? 0.9 : 0.35);
+                        g.lineBetween(a.x, a.y, b.x, b.y);
+                        continue;
+                    }
+                    const col = this.nodeColor(run.map[r + 1][j]);
+                    this.trail(g, a, b, col, live ? 0.95 : r < run.row ? 0.15 : 0.3);
+                    if (live) { this.trails.push({ a, b, col }); }
                 }
             });
+        }
+        if (!flat && run.row < 0)
+        {
+            this.trails = R.reachable(run).map(i => ({ a: this.proj(30, 0.5), b: pos(0, i, run.map[0].length), col: this.nodeColor(run.map[0][i]) }));
+            this.trails.forEach(t => this.trail(g, t.a, t.b, t.col, 0.95));
         }
         const next = R.reachable(run);
         const items = [];
@@ -120,14 +148,18 @@ export class MapScene extends Screen
             {
                 const p = pos(r, i, row.length);
                 const sh = nd.type === 'fight' ? shapeOf(nd.reward) : nd.type;
-                const col = nd.type === 'fight' ? colorOf(nd.reward) : nd.type === 'elite' ? 0xd5d9e0 : nd.type === 'boss' ? 0xc08a5a : 0x9aa1ad;
+                const col = this.nodeColor(nd);
                 const here = r === run.row && i === run.col;
                 const past = r <= run.row;
+                if (!flat) { this.plinth(nodeG, p, sh, col, here, past, nd.type === 'boss'); }
+                else
+                {
                 g.fillStyle(0x16171b, 1);
                 g.fillCircle(p.x, p.y, 24);
                 g.lineStyle(here ? 4 : 2, here ? 0xffffff : col, past && !here ? 0.3 : 0.9);
                 g.strokeCircle(p.x, p.y, 24);
                 drawShape(g, sh, p.x, p.y, 11, col, past && !here ? 0.35 : 1);
+                }
                 if (r === run.row + 1 && next.includes(i))
                 {
                     const label = nd.type === 'fight' ? (nd.reward === 'roundel' ? 'Roundel' : SAINTS[nd.reward].name) : NODE_LABEL[nd.type];
@@ -138,8 +170,66 @@ export class MapScene extends Screen
         this.runBar();
         this.focusText = this.add.text(W / 2, 612, '', { fontFamily: UI_FONT, fontSize: '17px', color: INK, align: 'center' }).setOrigin(0.5);
         this.menu(items);
-        this.m.g.setDepth(-1);
-        this.m.g.setAlpha(0.55);
+        this.m.g.setDepth(flat ? -1 : 0.5);
+        this.m.g.setAlpha(flat ? 0.55 : 0.35);
+    }
+
+    nodeColor (nd) { return nd.type === 'fight' ? colorOf(nd.reward) : nd.type === 'elite' ? 0xd5d9e0 : nd.type === 'boss' ? 0xc08a5a : 0x9aa1ad; }
+
+    // A path set into the floor like a strip of stained glass: lead edges, colored glass, cames across it.
+    trail (g, a, b, col, alpha)
+    {
+        const w = 11 * (a.s + b.s) / 2;
+        g.lineStyle(w + 4, 0x08090b, Math.min(1, alpha + 0.3)); g.lineBetween(a.x, a.y, b.x, b.y);
+        g.lineStyle(w, col, alpha * 0.75); g.lineBetween(a.x, a.y, b.x, b.y);
+        g.lineStyle(w * 0.3, 0xffffff, alpha * 0.3); g.lineBetween(a.x, a.y, b.x, b.y);
+        const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy), nx = -dy / len, ny = dx / len;
+        g.lineStyle(2, 0x08090b, Math.min(1, alpha + 0.3));
+        for (let d = 26; d < len - 20; d += 24)
+        {
+            const x = a.x + dx * d / len, y = a.y + dy * d / len;
+            g.lineBetween(x - nx * w / 2, y - ny * w / 2, x + nx * w / 2, y + ny * w / 2);
+        }
+    }
+
+    // A stone plinth with the room's sign standing on it.
+    plinth (g, p, sh, col, here, past, boss)
+    {
+        const rx = (boss ? 38 : 28) * p.s, ry = rx * 0.5, h = (boss ? 22 : 14) * p.s;
+        const dim = past && !here ? 0.4 : 1;
+        g.fillStyle(0x000000, 0.35); g.fillEllipse(p.x + 4, p.y + h + 4, rx * 2.2, ry * 2.2);
+        g.fillStyle(0x2a2c33, dim); g.fillRect(p.x - rx, p.y, rx * 2, h); g.fillEllipse(p.x, p.y + h, rx * 2, ry * 2);
+        g.fillStyle(0x3b3e47, dim); g.fillEllipse(p.x, p.y, rx * 2, ry * 2);
+        g.lineStyle(here ? 4 : 2, here ? 0xffffff : col, dim * 0.9); g.strokeEllipse(p.x, p.y, rx * 2, ry * 2);
+        drawShape(g, sh, p.x, p.y - 18 * p.s, 15 * p.s, col, past && !here ? 0.35 : 1);
+    }
+
+    // The room around the map: tiled floor, back wall with lancet windows, columns, a rose window over the boss.
+    drawNave (proj)
+    {
+        const g = this.add.graphics().setDepth(-2);
+        const c = [ proj(40, 0), proj(W - 40, 0), proj(W - 40, 1), proj(40, 1) ];
+        g.fillStyle(0x15161a, 1); g.fillPoints(c, true);
+        g.lineStyle(1, 0x22242a, 1);
+        for (let k = 0; k <= 16; k++) { const a = proj(40 + k * (W - 80) / 16, 0), b = proj(40 + k * (W - 80) / 16, 1); g.lineBetween(a.x, a.y, b.x, b.y); }
+        for (let k = 0; k <= 8; k++) { const a = proj(40, k / 8), b = proj(W - 40, k / 8); g.lineBetween(a.x, a.y, b.x, b.y); }
+        const top = 96, base = c[0].y, span = c[1].x - c[0].x - 80;
+        g.fillStyle(0x101114, 1); g.fillRect(c[0].x, top, c[1].x - c[0].x, base - top);
+        const glass = [ 0x6a4fa0, 0x2f6fb0, 0xb0473a, 0xc9a23a, 0x3d8a5a ];
+        for (let k = 0; k < 9; k++)
+        {
+            const x = c[0].x + 40 + k * span / 8;
+            if (k < 8)
+            {
+                const wx = x + span / 16;
+                g.fillStyle(glass[k % glass.length], 0.35); g.fillRect(wx - 7, top + 14, 14, 28); g.fillCircle(wx, top + 14, 7);
+            }
+            g.fillStyle(0x24262c, 1); g.fillRect(x - 6, top - 6, 12, base - top + 6);
+        }
+        const rose = proj(W - 110, 0);
+        g.fillStyle(0x101114, 1); g.fillCircle(rose.x, top + 6, 34);
+        for (let k = 0; k < 8; k++) { g.fillStyle(glass[k % glass.length], 0.55); g.slice(rose.x, top + 6, 28, k * Math.PI / 4, (k + 1) * Math.PI / 4, false); g.fillPath(); }
+        g.lineStyle(2, 0x08090b, 1); g.strokeCircle(rose.x, top + 6, 28); g.strokeCircle(rose.x, top + 6, 10);
     }
 
     go (i)
@@ -155,6 +245,11 @@ export class MapScene extends Screen
     update (time, delta)
     {
         super.update(time, delta);
+        if (this.trails && this.trails.length)
+        {
+            const g = this.glowG.clear(), k = 0.5 + 0.5 * Math.sin(time / 300);
+            for (const t of this.trails) { g.lineStyle(20 * t.b.s, t.col, 0.08 + 0.12 * k); g.lineBetween(t.a.x, t.a.y, t.b.x, t.b.y); }
+        }
         const it = this.m && this.m.items[this.m.focus];
         if (it)
         {
