@@ -58,7 +58,7 @@ export const PANES = {
 
 export const TOOLS = {
     shardcast: { name: 'Shardcast', text: 'Auto-fires a clear shard at the nearest enemy every 1.2 s. Misses leave shard litter.', interval: 1.2, damage: 6, speed: 620, range: 520 },
-    embers: { name: 'Kiln Embers', text: 'Embers orbit you and burn what they touch. Their firelight trickles 5 Ardor a second while the beam is off.', count: 2, orbit: 46, spin: 3.2, damage: 9, hitGap: 0.45, trickle: 5 }
+    embers: { name: 'Kiln Embers', text: 'Embers orbit you and burn what they touch. Their firelight trickles 5 Ardor a second while the beam is off.', count: 2, orbit: 95, spin: 3.2, damage: 16, hitGap: 0.3, trickle: 5 }
 };
 
 export const TEMPERS = {
@@ -186,6 +186,6 @@ export const ACT = { depths: 8, nodesPerRow: [ 2, 3, 3, 3, 3, 3, 3, 1 ] };
 
 export const LINES = {
     aurel: [ 'Look at me when you shine, little window.', 'Bend it wider. They should see it from the sea.', 'Gold suits you. Of course it does.' ],
-    cendre: [ 'Ring it on the beat, glass. The hour is waiting.', 'Let go at the right moment. That is all bells are.', 'Hear that? No. Neither do I. Swing anyway.' ],
-    carillon: [ 'Those were my bells.', 'Mind the ring. Go through it, not away.', 'It is cracking. There is gold inside. That is not ours.', 'Someone carried the light out through this tower.' ]
+    cendre: [ 'Ring it on the beat, glass. The hour is waiting.', 'Let go when the bell tells you to.', 'Hear that? No. Neither do I. Swing anyway.' ],
+    carillon: [ 'Those were my bells.', 'Mind the ring. Dash through it.', 'It is cracking. There is gold inside. That is not ours.', 'Someone carried the light out through this tower.' ]
 };

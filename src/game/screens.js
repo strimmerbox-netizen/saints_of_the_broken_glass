@@ -90,7 +90,7 @@ export class MapScene extends Screen
         const run = this.run;
         R.save(run);
         this.add.text(W / 2, 16, 'Act 1: The Fallen Nave', { fontFamily: FONT, fontSize: '26px', color: INK }).setOrigin(0.5, 0);
-        this.add.text(W / 2, 50, 'Pick a door. Colored doors lead to a saint and their Panes; the ring is a Roundel. The clock keeps rising, so the long way costs.',
+        this.add.text(W / 2, 50, 'Colored doors lead to a saint\'s Panes. The ring is a Roundel.',
             { fontFamily: UI_FONT, fontSize: '14px', color: DIM, align: 'center', wordWrap: { width: 1100 } }).setOrigin(0.5, 0);
 
         const cols = run.map.length;
@@ -159,7 +159,7 @@ export class MapScene extends Screen
         if (it)
         {
             const arena = it.arena ? ` · ${{ nave: 'The Nave', chapel: 'Side Chapel', cloister: 'The Cloister', belfry: 'Belfry Stair', gallery: 'Rose Window Gallery', tower: 'The Bell Tower' }[it.arena]}` : '';
-            this.focusText.setText(`${it.label}${arena}   (tap, Enter or A to go)`);
+            this.focusText.setText(`${it.label}${arena}`);
         }
     }
 }
@@ -209,10 +209,8 @@ export class ChoiceScene extends Screen
         {
             const p = PANES[id];
             const old = p.slot !== 'passive' ? run.slots[p.slot] : null;
-            const leads = R.leadsTo(run, id);
             let body = `${SLOT_NAMES[p.slot]}${p.saint === 'tracery' ? ' · Tracery' : ''}\n\n${p.text}`;
             if (old) { body += `\n\nReplaces ${PANES[old].name}: ${PANES[old].text}`; }
-            if (leads.length) { body += `\n\nOpens: ${leads.join(', ')}`; }
             return { title: p.name, body, color: colorOf(p.saint === 'tracery' ? 'aurel' : p.saint), shape: shapeOf(p.saint === 'tracery' ? 'aurel' : p.saint), onPick: () => { R.takePane(run, id); this.back(); } };
         }));
         items.push({ x: 380, y: 520, w: 250, h: 64, small: true, title: `Reroll (${ECONOMY.rerollPrice} Jewels)`, body: '', disabled: run.jewels < ECONOMY.rerollPrice, color: 0x9aa1ad,
@@ -224,7 +222,7 @@ export class ChoiceScene extends Screen
     roundelOffer (options)
     {
         const run = this.run;
-        this.title('Roundels in the rubble', 'Pick one. Roundels stack with no cap and fit any build.');
+        this.title('Roundels in the rubble', 'Roundels stack.');
         const items = this.cards(options.map(id => ({
             title: ROUNDELS[id].name, body: `${ROUNDELS[id].text}\n\nYou hold ${run.roundels[id] || 0}.`, color: 0xc9b6e8, shape: 'roundel',
             onPick: () => { R.takeRoundel(run, id); this.back(); }
@@ -251,7 +249,7 @@ export class ChoiceScene extends Screen
     rest ()
     {
         const run = this.run;
-        this.title('A quiet chapel', 'Rest here: re-lead your cracks, or temper your tool. Each temper can be taken once per run.');
+        this.title('A quiet chapel', 'Re-lead your cracks or temper your tool. Each temper can be taken once per run.');
         const items = this.cards(R.restOptions(run).map(o => ({
             title: o.kind === 'heal' ? `Re-lead (+${o.amount} Integrity)` : `Temper: ${o.name}`,
             body: o.kind === 'heal' ? 'Grisaille\'s lead holds the cracks together.' : o.text,
@@ -303,7 +301,7 @@ export class ChoiceScene extends Screen
         this.summaryText = lines.join('\n');
         this.menu([
             { x: W / 2 - 320, y: 520, w: 300, h: 70, small: true, title: 'New run', body: '', color: 0xffd98a, onPick: () => this.scene.start('Title') },
-            { x: W / 2 + 20, y: 520, w: 300, h: 70, small: true, title: 'Copy results', body: 'For playtest notes', color: 0x9aa1ad, onPick: (it) => { navigator.clipboard && navigator.clipboard.writeText(this.summaryText).then(() => it._b.setText('Copied')).catch(() => {}); } }
+            { x: W / 2 + 20, y: 520, w: 300, h: 70, small: true, title: 'Copy results', body: '', color: 0x9aa1ad, onPick: (it) => { navigator.clipboard && navigator.clipboard.writeText(this.summaryText).then(() => it._b.setText('Copied')).catch(() => {}); } }
         ]);
     }
 }
