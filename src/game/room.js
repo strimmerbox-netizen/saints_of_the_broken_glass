@@ -3,7 +3,6 @@
 // a tint taken from the painted floor under his feet, and dust drifting in the window light.
 // ?room=old goes back to the grey-box arenas. ?zoom=1 shows the whole room at once.
 import Phaser from 'phaser';
-import { W, H } from '../sim/data.js';
 import { RES } from './res.js';
 
 const Q = new URLSearchParams(location.search);
@@ -59,8 +58,8 @@ export class Room
     sample (x, y)
     {
         const m = this.map;
-        const fx = Math.max(0, Math.min(m.w - 1.001, x / W * m.w - 0.5));
-        const fy = Math.max(0, Math.min(m.h - 1.001, y / H * m.h - 0.5));
+        const fx = Math.max(0, Math.min(m.w - 1.001, x / this.arena.w * m.w - 0.5));
+        const fy = Math.max(0, Math.min(m.h - 1.001, y / this.arena.h * m.h - 0.5));
         const x0 = Math.floor(fx);
         const y0 = Math.floor(fy);
         const tx = fx - x0;
@@ -115,7 +114,7 @@ export class Room
         }
         // A few motes drift through the whole room, not just the shafts.
         this.dust.push({ e: s.add.particles(0, 0, 'mote', {
-            x: { min: 0, max: W }, y: { min: 0, max: H }, lifespan: 6000, frequency: 260,
+            x: { min: 0, max: this.arena.w }, y: { min: 0, max: this.arena.h }, lifespan: 6000, frequency: 260,
             speedX: { min: -4, max: 6 }, speedY: { min: -6, max: 2 }, scale: { min: 0.2, max: 0.45 },
             tint: 0xe8e0d0, blendMode: 'ADD', alpha: { onEmit: () => 0, onUpdate: (q, key, t) => 0.25 * Math.sin(t * Math.PI) }
         }).setDepth(4.5) });
@@ -127,8 +126,8 @@ export class Room
     {
         const s = this.scene;
         const cam = s.cameras.main;
-        cam.setOrigin(0.5).setBounds(0, 0, W, H).setZoom(ZOOM * RES);
-        this.follow = { x: W / 2, y: H / 2 };
+        cam.setOrigin(0.5).setBounds(0, 0, this.arena.w, this.arena.h).setZoom(ZOOM * RES);
+        this.follow = { x: this.arena.w / 2, y: this.arena.h / 2 };
         cam.startFollow(this.follow, true, 0.1, 0.1);
         this.ui = s.cameras.add(0, 0, s.scale.width, s.scale.height).setOrigin(0, 0).setZoom(RES);
         this.ui.setName('ui');

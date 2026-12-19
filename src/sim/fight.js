@@ -17,6 +17,9 @@ export class Fight
         this.depth = opts.depth || 1;
         this.arena = ARENAS[opts.arena];
         this.arenaId = opts.arena;
+        // Each room can have its own size (painted rooms); the grey-box arenas are one screen.
+        this.W = this.arena.w || W;
+        this.H = this.arena.h || H;
         this.build = opts.build;
         this.fx = opts.fx || (() => {});
         this.rng = makeRng(opts.seed >>> 0);
@@ -31,7 +34,7 @@ export class Fight
         const c = opts.carry;
         const pil = Math.min(5, this.roundel('pilgrim'));
         this.player = {
-            x: W / 2, y: H / 2 + 150, vx: 0, vy: 0, r: PLAYER.radius,
+            x: this.arena.start ? this.arena.start.x : this.W / 2, y: this.arena.start ? this.arena.start.y : this.H / 2 + 150, vx: 0, vy: 0, r: PLAYER.radius,
             integrity: c.integrity, maxIntegrity: c.maxIntegrity,
             ardor: Math.max(LIGHT.startArdor, c.ardor),
             speed: PLAYER.speed * (1 + 0.06 * pil),
@@ -39,7 +42,7 @@ export class Fight
             slowT: 0, pushX: 0, pushY: 0, flareCd: 0, toolT: 0.5, beamLocked: false, aim: -Math.PI / 2,
             beamHeld: 0, pulseT: 0, haloCd: 0, emberA: 0, trail: []
         };
-        if (this.arenaId === 'tower') { this.player.y = H - 120; }
+        if (this.arenaId === 'tower') { this.player.y = this.H - 120; }
 
         this.enemies = [];
         this.shots = [];       // player tool shards
@@ -85,10 +88,10 @@ export class Fight
     {
         const A = this.arena;
         this.walls = [
-            { ax: WALL, ay: WALL, bx: W - WALL, by: WALL, mat: 'stone' },
-            { ax: W - WALL, ay: WALL, bx: W - WALL, by: H - WALL, mat: 'stone' },
-            { ax: W - WALL, ay: H - WALL, bx: WALL, by: H - WALL, mat: 'stone' },
-            { ax: WALL, ay: H - WALL, bx: WALL, by: WALL, mat: 'stone' },
+            { ax: WALL, ay: WALL, bx: this.W - WALL, by: WALL, mat: 'stone' },
+            { ax: this.W - WALL, ay: WALL, bx: this.W - WALL, by: this.H - WALL, mat: 'stone' },
+            { ax: this.W - WALL, ay: this.H - WALL, bx: WALL, by: this.H - WALL, mat: 'stone' },
+            { ax: WALL, ay: this.H - WALL, bx: WALL, by: WALL, mat: 'stone' },
             ...A.lead.map(s => ({ ...s, mat: 'lead' }))
         ];
         this.pews = A.pews.map(p => ({ ...p }));
@@ -222,7 +225,7 @@ export class Fight
             {
                 if (wr.type === 'leadspout') { const s = this.wallSpot(); this.pending.push({ type: wr.type, x: s.x, y: s.y }); continue; }
                 const spread = wr.type === 'shardling' ? 28 : 70;
-                this.pending.push({ type: wr.type, x: clamp(wr.x + this.rng.range(-spread, spread), 60, W - 60), y: clamp(wr.y + this.rng.range(-spread, spread), 60, H - 60) });
+                this.pending.push({ type: wr.type, x: clamp(wr.x + this.rng.range(-spread, spread), 60, this.W - 60), y: clamp(wr.y + this.rng.range(-spread, spread), 60, this.H - 60) });
             }
             this.warnings.splice(i, 1);
         }
@@ -240,8 +243,8 @@ export class Fight
         for (let tries = 0; tries < 30; tries++)
         {
             const edge = this.rng.int(0, 3);
-            const x = edge === 1 ? W - m : edge === 3 ? m : this.rng.range(m, W - m);
-            const y = edge === 0 ? m : edge === 2 ? H - m : this.rng.range(m, H - m);
+            const x = edge === 1 ? this.W - m : edge === 3 ? m : this.rng.range(m, this.W - m);
+            const y = edge === 0 ? m : edge === 2 ? this.H - m : this.rng.range(m, this.H - m);
             if (Math.hypot(x - p.x, y - p.y) > 320 && !this.blocked(x, y, 30)) { return { x, y }; }
         }
         return { x: m, y: m };
@@ -267,11 +270,11 @@ export class Fight
         for (let tries = 0; tries < 30; tries++)
         {
             const edge = this.rng.int(0, 3);
-            const x = edge === 1 ? W - WALL - 16 : edge === 3 ? WALL + 16 : this.rng.range(120, W - 120);
-            const y = edge === 0 ? WALL + 16 : edge === 2 ? H - WALL - 16 : this.rng.range(120, H - 120);
+            const x = edge === 1 ? this.W - WALL - 16 : edge === 3 ? WALL + 16 : this.rng.range(120, this.W - 120);
+            const y = edge === 0 ? WALL + 16 : edge === 2 ? this.H - WALL - 16 : this.rng.range(120, this.H - 120);
             if (!this.enemies.some(e => e.type === 'leadspout' && Math.hypot(e.x - x, e.y - y) < 120) && Math.hypot(x - this.player.x, y - this.player.y) > 200) { return { x, y }; }
         }
-        return { x: W / 2, y: WALL + 16 };
+        return { x: this.W / 2, y: WALL + 16 };
     }
 
     blocked (x, y, r)
@@ -302,7 +305,7 @@ export class Fight
 
     spawnBoss ()
     {
-        const b = this.spawn('carillon', W / 2, 150);
+        const b = this.spawn('carillon', this.W / 2, 150);
         b.phase = 1;
         b.ringT = 2.5;
         b.ropeA = 0;
@@ -331,18 +334,18 @@ export class Fight
             if (hz === 'glassfall')
             {
                 this.hazardT = 6;
-                for (let i = 0; i < 2; i++) { this.zones.push({ kind: 'mark', x: this.rng.range(140, W - 140), y: this.rng.range(120, H - 120), r: 42, t: 1.2, life: 1.2, then: 'glass' }); }
+                for (let i = 0; i < 2; i++) { this.zones.push({ kind: 'mark', x: this.rng.range(140, this.W - 140), y: this.rng.range(120, this.H - 120), r: 42, t: 1.2, life: 1.2, then: 'glass' }); }
             }
             else if (hz === 'fire')
             {
                 this.hazardT = 9;
-                this.zones.push({ kind: 'fire', x: this.rng.range(160, W - 160), y: this.rng.range(140, H - 140), r: 18, grow: 5, max: 70, life: 13 });
+                this.zones.push({ kind: 'fire', x: this.rng.range(160, this.W - 160), y: this.rng.range(140, this.H - 140), r: 18, grow: 5, max: 70, life: 13 });
             }
             else if (hz === 'stairs')
             {
                 this.hazardT = 6;
                 const a = this.rng.range(0, Math.PI * 2);
-                this.zones.push({ kind: 'mark', x: W / 2 + Math.cos(a) * 230, y: H / 2 + Math.sin(a) * 210, r: 60, t: 1.5, life: 1.5, then: 'pit' });
+                this.zones.push({ kind: 'mark', x: this.W / 2 + Math.cos(a) * 230, y: this.H / 2 + Math.sin(a) * 210, r: 60, t: 1.5, life: 1.5, then: 'pit' });
             }
             else { this.hazardT = 999; }
         }
@@ -466,8 +469,8 @@ export class Fight
     collide (o, r)
     {
         const before = o.x + o.y * 10000;
-        o.x = clamp(o.x, WALL + r, W - WALL - r);
-        o.y = clamp(o.y, WALL + r, H - WALL - r);
+        o.x = clamp(o.x, WALL + r, this.W - WALL - r);
+        o.y = clamp(o.y, WALL + r, this.H - WALL - r);
         let hit = before !== o.x + o.y * 10000;
         if (this.floor && containCircleInPolygon(o, r, this.floor)) { hit = true; }
         for (const c of this.pillars) { if (pushCircleFromCircle(o, r, c.x, c.y, c.r)) { hit = true; } }
@@ -500,7 +503,7 @@ export class Fight
 
     nearWall (x, y)
     {
-        if (x < WALL + 60 || y < WALL + 60 || x > W - WALL - 60 || y > H - WALL - 60) { return true; }
+        if (x < WALL + 60 || y < WALL + 60 || x > this.W - WALL - 60 || y > this.H - WALL - 60) { return true; }
         if (this.floor && nearestOnPolygon(x, y, this.floor).d < 60) { return true; }
         for (const c of this.pillars) { if (Math.hypot(x - c.x, y - c.y) < c.r + 60) { return true; } }
         for (const p of this.pews) { if (x > p.x - 50 && x < p.x + p.w + 50 && y > p.y - 50 && y < p.y + p.h + 50) { return true; } }
@@ -824,7 +827,7 @@ export class Fight
                 if (b.pierce-- <= 0) { gone = true; break; }
             }
             if (gone) { this.shots.splice(i, 1); continue; }
-            const out = b.x < WALL || b.y < WALL || b.x > W - WALL || b.y > H - WALL || this.blocked(b.x, b.y, 0);
+            const out = b.x < WALL || b.y < WALL || b.x > this.W - WALL || b.y > this.H - WALL || this.blocked(b.x, b.y, 0);
             if (out || b.dist >= S.range)
             {
                 if (!out) { this.addLitter(b.x, b.y, b.dx, b.dy, LIGHT.litter.toolLife); }
@@ -1179,7 +1182,7 @@ export class Fight
         {
             e.sumT = d.summonEvery;
             const n = this.enemies.filter(o => o.type === 'effigy').length;
-            for (let i = 0; i < Math.min(2, 4 - n); i++) { this.spawn('effigy', clamp(e.x + (i ? 60 : -60), 60, W - 60), clamp(e.y + 40, 60, H - 60)); }
+            for (let i = 0; i < Math.min(2, 4 - n); i++) { this.spawn('effigy', clamp(e.x + (i ? 60 : -60), 60, this.W - 60), clamp(e.y + 40, 60, this.H - 60)); }
         }
         if (e.state === 'dust')
         {
@@ -1198,7 +1201,7 @@ export class Fight
     carillon (e, dt)
     {
         const p = this.player;
-        e.x = W / 2 + Math.sin(e.t * 0.6) * 150;
+        e.x = this.W / 2 + Math.sin(e.t * 0.6) * 150;
         e.y = 150 + Math.abs(Math.cos(e.t * 0.6)) * 20;
         const k = e.hp / e.maxHp;
         if (e.phase === 1 && k < 0.66) { e.phase = 2; this.say('cendre', LINES.carillon[1]); }
@@ -1248,8 +1251,8 @@ export class Fight
             {
                 e.breakT = 2.6;
                 const near = this.rng.next() < 0.5;
-                const x = near ? p.x : this.rng.range(140, W - 140);
-                const y = near ? p.y : this.rng.range(260, H - 100);
+                const x = near ? p.x : this.rng.range(140, this.W - 140);
+                const y = near ? p.y : this.rng.range(260, this.H - 100);
                 this.zones.push({ kind: 'mark', x, y, r: 55, t: 1.2, life: 1.2, then: 'pit' });
             }
         }
@@ -1279,7 +1282,7 @@ export class Fight
             h.y += h.dy * h.speed * dt;
             h.life -= dt;
             if (Math.hypot(p.x - h.x, p.y - h.y) < h.r + p.r && this.hurt(h.dmg, "Acolyte's dark orb", null)) { this.hostile.splice(i, 1); continue; }
-            if (h.life <= 0 || h.x < WALL || h.y < WALL || h.x > W - WALL || h.y > H - WALL) { this.hostile.splice(i, 1); }
+            if (h.life <= 0 || h.x < WALL || h.y < WALL || h.x > this.W - WALL || h.y > this.H - WALL) { this.hostile.splice(i, 1); }
         }
         // Shockwave rings: dash through them instead of away.
         for (let i = this.waves.length - 1; i >= 0; i--)
