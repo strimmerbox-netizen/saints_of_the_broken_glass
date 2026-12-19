@@ -2,12 +2,13 @@ import Phaser from 'phaser';
 import { W, H } from '../sim/data.js';
 import { TitleScene, MapScene, ChoiceScene } from './screens.js';
 import { FightScene } from './FightScene.js';
+import { RES } from './res.js';
 
 const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
-    width: W,
-    height: H,
+    width: Math.round(W * RES),
+    height: Math.round(H * RES),
     backgroundColor: '#0d0e11',
     input: { gamepad: true, activePointers: 4 },
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, fullscreenTarget: 'wrap' },

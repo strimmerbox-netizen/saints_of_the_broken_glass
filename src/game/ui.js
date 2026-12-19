@@ -2,6 +2,7 @@
 // plus small drawing helpers. Every screen outside a fight is built from this.
 import Phaser from 'phaser';
 import { Sfx } from '../audio.js';
+import { px, py } from './res.js';
 
 export const FONT = 'Georgia, "Times New Roman", serif';
 export const UI_FONT = 'system-ui, sans-serif';
@@ -45,7 +46,7 @@ export class Menu
             for (let i = 0; i < this.items.length; i++)
             {
                 const it = this.items[i];
-                if (p.x >= it.x && p.x <= it.x + it.w && p.y >= it.y && p.y <= it.y + it.h)
+                if (px(p) >= it.x && px(p) <= it.x + it.w && py(p) >= it.y && py(p) <= it.y + it.h)
                 {
                     this.focus = i;
                     if (Math.hypot(p.upX - p.downX, p.upY - p.downY) < 30) { this.pick(); }

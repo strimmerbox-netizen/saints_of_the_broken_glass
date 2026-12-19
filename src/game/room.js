@@ -4,6 +4,7 @@
 // ?room=old goes back to the grey-box arenas. ?zoom=1 shows the whole room at once.
 import Phaser from 'phaser';
 import { W, H } from '../sim/data.js';
+import { RES } from './res.js';
 
 const Q = new URLSearchParams(location.search);
 export const PAINTED = Q.get('room') !== 'old';
@@ -25,9 +26,8 @@ export class Room
     {
         this.scene = scene;
         this.arena = arena;
-        const k = arena.artScale;
-        scene.add.image(0, 0, `${arena.art}_bg`).setOrigin(0).setScale(k).setDepth(0);
-        this.layers = arena.layers.map(l => ({ ...l, im: scene.add.image(l.x, l.y, `${arena.art}_${l.key}`).setOrigin(0).setScale(k).setDepth(3.2) }));
+        scene.add.image(0, 0, `${arena.art}_bg`).setOrigin(0).setScale(arena.imgScale).setDepth(0);
+        this.layers = arena.layers.map(l => ({ ...l, im: scene.add.image(l.x, l.y, `${arena.art}_${l.key}`).setOrigin(0).setScale(arena.imgScale).setDepth(3.2) }));
         this.buildTintMap();
         this.buildDust();
         this.buildCameras();
@@ -127,10 +127,10 @@ export class Room
     {
         const s = this.scene;
         const cam = s.cameras.main;
-        cam.setBounds(0, 0, W, H).setZoom(ZOOM);
+        cam.setOrigin(0.5).setBounds(0, 0, W, H).setZoom(ZOOM * RES);
         this.follow = { x: W / 2, y: H / 2 };
         cam.startFollow(this.follow, true, 0.1, 0.1);
-        this.ui = s.cameras.add(0, 0, W, H);
+        this.ui = s.cameras.add(0, 0, s.scale.width, s.scale.height).setOrigin(0, 0).setZoom(RES);
         this.ui.setName('ui');
         this.sorted = new Set();
         // One color grade over the whole picture, so the painting and the sprites share one look.

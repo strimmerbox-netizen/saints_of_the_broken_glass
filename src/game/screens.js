@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import { W, H, PANES, ROUNDELS, SAINTS, TOOLS, ECONOMY, LINES, clockLevel } from '../sim/data.js';
 import * as R from '../sim/run.js';
 import { Menu, drawShape, bar, fmtTime, sfxOf, FONT, UI_FONT, INK, DIM } from './ui.js';
+import { fitScene } from './res.js';
 
 const SLOT_NAMES = { beam: 'Beam', flare: 'Flare', dash: 'Dash', tool: 'Tool', passive: 'Passive' };
 
@@ -49,6 +50,7 @@ export class TitleScene extends Screen
 
     create ()
     {
+        fitScene(this);
         this.title('Saints of Broken Glass', 'Systems prototype: Act 1, Matins. Two saints, two tools, four Roundels, grey boxes.');
         const saved = R.load();
         const items = [];
@@ -87,6 +89,7 @@ export class MapScene extends Screen
 
     create ()
     {
+        fitScene(this);
         const run = this.run;
         R.save(run);
         this.add.text(W / 2, 16, 'Act 1: Matins', { fontFamily: FONT, fontSize: '26px', color: INK }).setOrigin(0.5, 0);
@@ -273,6 +276,7 @@ export class ChoiceScene extends Screen
 
     create ()
     {
+        fitScene(this);
         const d = this.data_;
         const run = this.run;
         if (d.mode === 'pane') { this.paneOffer(d.reward.saint, d.reward.options); }

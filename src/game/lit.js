@@ -28,6 +28,33 @@ export function preloadLit (scene)
     }
 }
 
+// For each frame of a sheet, the lowest row with solid pixels (his lowest foot).
+function feetRows (scene, c)
+{
+    const src = scene.textures.get(c.key).getSourceImage();
+    const cv = document.createElement('canvas');
+    cv.width = src.width; cv.height = src.height;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(src, 0, 0);
+    const data = ctx.getImageData(0, 0, src.width, src.height).data;
+    const cols = Math.floor(src.width / c.fw);
+    const rows = [];
+    for (let i = 0; i <= c.idle; i++)
+    {
+        const fx = (i % cols) * c.fw;
+        const fy = Math.floor(i / cols) * c.fh;
+        let bottom = Math.round(c.fh * 0.94);
+        for (let y = c.fh - 1; y >= 0; y--)
+        {
+            let solid = 0;
+            for (let x = 0; x < c.fw; x++) { if (data[((fy + y) * src.width + fx + x) * 4 + 3] > 120) { solid++; } }
+            if (solid >= 2) { bottom = y; break; }
+        }
+        rows.push(bottom);
+    }
+    return rows;
+}
+
 // A soft oval shadow, darkest in the middle.
 function makeShadow (scene)
 {
@@ -81,16 +108,20 @@ export class Lit
             c.fillStyle = grd; c.fillRect(0, 0, 640, 360); v.refresh();
         }
         // In a painted room the vignette sits over Carre too (screen space), so he shares the room's falloff.
-        scene.add.image(0, 0, 'vignette').setOrigin(0).setDisplaySize(scene.scale.width, scene.scale.height).setDepth(room ? 9 : 1.6).setAlpha(room ? 0.55 : 1);
+        scene.add.image(0, 0, 'vignette').setOrigin(0).setDisplaySize(1280, 720).setDepth(room ? 9 : 1.6).setAlpha(room ? 0.55 : 1);
         makeShadow(scene);
         // Two shadows: a wide soft one, and a tight dark one where the robe meets the floor.
-        this.shadow = scene.add.image(0, 0, 'contact').setAlpha(room ? 0.55 : 0.7).setDepth(1.5);
-        this.contact = scene.add.image(0, 0, 'contact').setAlpha(room ? 0.75 : 0).setDepth(1.51);
+        this.shadow = scene.add.image(0, 0, 'contact').setAlpha(room ? 0.6 : 0.7).setDepth(1.5);
+        this.contact = scene.add.image(0, 0, 'contact').setAlpha(room ? 0.9 : 0).setDepth(1.51);
         this.sprite = HERO === 'carre'
             ? scene.add.image(0, 0, CARRE.front.key, 0).setOrigin(0.5, 0.97).setDepth(3)
             : scene.add.image(0, 0, 'aurel_front').setOrigin(0.5, 0.95).setDepth(3);
         this.walkT = 0; this.stillT = 1; this.faceLeft = false; this.faceUp = false;
         this.h = room ? ROOM_SPRITE_H : SPRITE_H;
+        // Where his lowest foot is in each frame. The clips bob, so pinning that row to the
+        // floor every frame keeps the planted foot on the ground instead of floating.
+        this.feet = {};
+        if (HERO === 'carre') { for (const c of [ CARRE.front, CARRE.back ]) { this.feet[c.key] = feetRows(scene, c); } }
         // Dash: fading afterimages left along the path, a lean, and a puff of light where he pushes off.
         this.ghosts = [];
         this.ghostT = 0;
@@ -142,7 +173,7 @@ export class Lit
 
         // The saint carries his own light; more Ardor, brighter.
         const k = p.ardor / ctx.maxArdor;
-        this.pool(p.x, p.y + 6, 190 + 110 * k, 0xffd98a, this.room ? 0.18 + 0.3 * k : 0.45 + 0.4 * k);
+        this.pool(p.x, p.y + 6, 190 + 110 * k, 0xffd98a, this.room ? 0.1 + 0.22 * k : 0.45 + 0.4 * k);
         const SH = this.h;
         const top = p.y + p.r - 0.95 * SH;
         this.glow(p.x, top + (HERO === 'carre' ? 0.38 * SH : 14), (46 + 20 * k) * SH / SPRITE_H, 0xffe7a8, 0.25 + 0.3 * k);
@@ -209,7 +240,9 @@ export class Lit
             if (Math.abs(hy) > 1e-3) { this.faceUp = hy < 0; }
             const c = this.faceUp ? CARRE.back : CARRE.front;
             if (im.texture.key !== c.key) { im.setTexture(c.key, 0); }
-            im.setFrame(walking ? Math.floor(this.walkT) % c.frames : c.idle).setFlipX(this.faceLeft);
+            const fr = walking ? Math.floor(this.walkT) % c.frames : c.idle;
+            im.setFrame(fr).setFlipX(this.faceLeft);
+            im.setOrigin(0.5, (this.feet[c.key][fr] + 1) / c.fh);
             const dashing = p.dashT > 0;
             if (dashing && !this.wasDashing)
             {
@@ -222,9 +255,9 @@ export class Lit
             this.stretch = Math.max(0, this.stretch - (dt || 0) * 5);
             const base = this.h / c.fh;
             // Stretched along the dash while it lasts, settling back after.
-            const sx = base * (1 + 0.14 * this.stretch);
-            const sy = base * (1 - 0.08 * this.stretch);
-            im.setScale(sx, sy).setPosition(p.x, p.y + p.r + (moving ? 0 : Math.sin(t * 2) * 0.8));
+            const scX = base * (1 + 0.14 * this.stretch);
+            const scY = base * (1 - 0.08 * this.stretch);
+            im.setScale(scX, scY).setPosition(p.x, p.y + p.r + (moving ? 0 : Math.sin(t * 2) * 0.8));
             // Lean into the dash, and a little into a run.
             const lean = dashing ? 0.22 * (p.dashDx || 0) : moving ? 0.05 * Math.max(-1, Math.min(1, (p.vx || 0) / 230)) : 0;
             im.setRotation(im.rotation + (lean - im.rotation) * Math.min(1, (dt || 0.016) * 18));
@@ -246,8 +279,9 @@ export class Lit
         else { im.setTintMode(Phaser.TintModes.MULTIPLY).setTint(this.room ? this.room.tintAt(p.x, p.y + p.r, k, dt || 1 / 60) : 0xffffff); }
         // Shadow sits at his feet; it shrinks and fades a little during a dash, as if he lifts off.
         const lift = p.dashT > 0 ? 0.75 : 1;
-        this.shadow.setPosition(p.x, p.y + p.r - 1).setDisplaySize(70 * lift, 22 * lift);
-        this.contact.setPosition(p.x, p.y + p.r - 1).setDisplaySize(38 * lift, 10 * lift);
+        const ss = this.h / SPRITE_H;
+        this.shadow.setPosition(p.x, p.y + p.r).setDisplaySize(72 * ss * lift, 22 * ss * lift);
+        this.contact.setPosition(p.x, p.y + p.r).setDisplaySize(40 * ss * lift, 11 * ss * lift);
         for (const g of this.ghosts)
         {
             if (!g.visible) { continue; }
