@@ -4,20 +4,30 @@
 // ?room=old goes back to the grey-box arenas, ?room=chapel or ?room=nave picks a room. ?zoom=1 shows the whole room at once.
 import Phaser from 'phaser';
 import { RES } from './res.js';
+import * as R from '../sim/run.js';
 
 const Q = new URLSearchParams(location.search);
 export const PAINTED = Q.get('room') !== 'old';
-const ZOOM = Math.max(1, Math.min(2.5, Number(Q.get('zoom')) || 1.35));
+export const ZOOM = Math.max(1, Math.min(2.5, Number(Q.get('zoom')) || 1.1));
 const DEBUG = Q.get('debug') === 'room';
 const UI_DEPTH = 9;        // objects at or above this depth are screen space (HUD, menus)
 
-// Which painted room a fight uses: ?room=chapel or ?room=nave picks one, otherwise either at random.
-export function paintedPick ()
+// Which painted room a fight uses. ?room=chapel or ?room=nave forces one. Otherwise each
+// fight's room comes from the run's seed (same run, same rooms), never the room just played.
+const PAINTED_ROOMS = [ 'painted', 'paintedNave' ];
+export function paintedPick (run)
 {
     const r = Q.get('room');
     if (r === 'chapel') { return 'painted'; }
     if (r === 'nave') { return 'paintedNave'; }
-    return Math.random() < 0.5 ? 'painted' : 'paintedNave';
+    const nd = R.node(run);
+    if (!nd.room)
+    {
+        const pool = PAINTED_ROOMS.filter(k => k !== run.lastRoom);
+        nd.room = R.rngFor(run, 'room', run.row, run.col).pick(pool);
+    }
+    run.lastRoom = nd.room;
+    return nd.room;
 }
 
 export function preloadRoom (scene, arena)
@@ -25,6 +35,7 @@ export function preloadRoom (scene, arena)
     if (!arena.art) { return; }
     const a = arena.art;
     if (!scene.textures.exists(`${a}_bg`)) { scene.load.image(`${a}_bg`, `art/rooms/${a}_bg.jpg`); }
+    if (arena.open && !scene.textures.exists(`${a}_open`)) { scene.load.image(`${a}_open`, `art/rooms/${a}_open.png`); }
     for (const l of arena.layers) { const k = `${a}_${l.key}`; if (!scene.textures.exists(k)) { scene.load.image(k, `art/rooms/${k}.png`); } }
 }
 
@@ -40,6 +51,17 @@ export class Room
         this.buildDust();
         this.buildCameras();
         if (DEBUG) { this.drawDebug(); }
+    }
+
+    // After a win: fade in the repainted open door, with its light on the floor. It sits under
+    // the cut-out pillars and pews, so they still cover it.
+    showOpen ()
+    {
+        const o = this.arena.open;
+        if (!o) { return false; }
+        const im = this.scene.add.image(o.x, o.y, `${this.arena.art}_open`).setOrigin(0).setScale(this.arena.imgScale).setDepth(0.5).setAlpha(0);
+        this.scene.tweens.add({ targets: im, alpha: 1, duration: 1400, ease: 'Sine.easeOut' });
+        return true;
     }
 
     // A small blurred copy of the painting. Reading it under Carre's feet tells how much
