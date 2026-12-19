@@ -95,3 +95,60 @@ export function pushCircleFromCircle (obj, r, cx, cy, cr)
 
     return true;
 }
+
+// Is the point inside the polygon (array of {x, y})? Even-odd rule.
+export function pointInPolygon (x, y, poly)
+{
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++)
+    {
+        const a = poly[i];
+        const b = poly[j];
+        if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) { inside = !inside; }
+    }
+    return inside;
+}
+
+// Distance from a point to the polygon's outline, with the nearest outline point.
+export function nearestOnPolygon (x, y, poly)
+{
+    let best = Infinity;
+    let qx = x;
+    let qy = y;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++)
+    {
+        const a = poly[j];
+        const b = poly[i];
+        const sx = b.x - a.x;
+        const sy = b.y - a.y;
+        const len2 = sx * sx + sy * sy;
+        const u = len2 > 0 ? Math.max(0, Math.min(1, ((x - a.x) * sx + (y - a.y) * sy) / len2)) : 0;
+        const px = a.x + sx * u;
+        const py = a.y + sy * u;
+        const d = Math.hypot(x - px, y - py);
+        if (d < best) { best = d; qx = px; qy = py; }
+    }
+    return { d: best, x: qx, y: qy };
+}
+
+// Keep a circle inside a polygon (a painted room's floor). Returns true if it moved.
+// Works even if the circle crossed the outline in one step, so a dash can't tunnel out.
+export function containCircleInPolygon (obj, r, poly)
+{
+    let moved = false;
+    for (let it = 0; it < 3; it++)
+    {
+        const inside = pointInPolygon(obj.x, obj.y, poly);
+        const q = nearestOnPolygon(obj.x, obj.y, poly);
+        if (inside && q.d >= r) { break; }
+        let nx = q.x - obj.x;
+        let ny = q.y - obj.y;
+        const l = Math.hypot(nx, ny) || 1;
+        nx /= l; ny /= l;
+        if (inside) { nx = -nx; ny = -ny; }   // inside but too close: push away from the edge
+        obj.x = q.x + nx * r;
+        obj.y = q.y + ny * r;
+        moved = true;
+    }
+    return moved;
+}

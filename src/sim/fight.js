@@ -2,7 +2,7 @@
 // The scene feeds input and draws the state; fx() calls tell it about sounds and effects.
 import { makeRng } from '../rng.js';
 import { traceBeam } from '../beam.js';
-import { pushCircleFromCircle, pushCircleFromSegment } from '../geom.js';
+import { pushCircleFromCircle, pushCircleFromSegment, pointInPolygon, nearestOnPolygon, containCircleInPolygon } from '../geom.js';
 import { W, H, WALL, PLAYER, LIGHT, STATUS, TOOLS, ENEMIES, ARENAS, DEPTH_POOL, FIGHT, PANES, LINES, clockLevel } from './data.js';
 
 export const STEP = 1 / 60;
@@ -98,6 +98,13 @@ export class Fight
             this.walls.push(
                 { ax: x, ay: y, bx: x + w, by: y, mat: 'stone' }, { ax: x + w, ay: y, bx: x + w, by: y + h, mat: 'stone' },
                 { ax: x + w, ay: y + h, bx: x, by: y + h, mat: 'stone' }, { ax: x, ay: y + h, bx: x, by: y, mat: 'stone' });
+        }
+        // A painted room's floor outline: stone walls for the beam, and the edge of where anything can stand.
+        this.floor = A.floor || null;
+        if (this.floor)
+        {
+            const F = this.floor;
+            for (let i = 0; i < F.length; i++) { const a = F[i]; const b = F[(i + 1) % F.length]; this.walls.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y, mat: 'stone' }); }
         }
         this.pillars = A.pillars.map(p => ({ ...p }));
         this.shafts = A.shafts.map(s => ({ ...s, dousedT: 0 }));
@@ -243,6 +250,20 @@ export class Fight
     // Leadspouts cling to the walls.
     wallSpot ()
     {
+        if (this.floor)
+        {
+            // Painted room: a spot just inside a random stretch of the floor's outline.
+            const F = this.floor;
+            for (let tries = 0; tries < 30; tries++)
+            {
+                const i = this.rng.int(0, F.length - 1);
+                const a = F[i]; const b = F[(i + 1) % F.length]; const u = this.rng.range(0.15, 0.85);
+                let x = a.x + (b.x - a.x) * u; let y = a.y + (b.y - a.y) * u;
+                const nx = -(b.y - a.y); const ny = b.x - a.x; const l = Math.hypot(nx, ny) || 1;
+                for (const sgn of [ 1, -1 ]) { const tx = x + sgn * nx / l * 22; const ty = y + sgn * ny / l * 22; if (!this.blocked(tx, ty, 14)) { x = tx; y = ty; break; } }
+                if (!this.blocked(x, y, 14) && Math.hypot(x - this.player.x, y - this.player.y) > 200) { return { x, y }; }
+            }
+        }
         for (let tries = 0; tries < 30; tries++)
         {
             const edge = this.rng.int(0, 3);
@@ -255,6 +276,7 @@ export class Fight
 
     blocked (x, y, r)
     {
+        if (this.floor && (!pointInPolygon(x, y, this.floor) || nearestOnPolygon(x, y, this.floor).d < r)) { return true; }
         for (const c of this.pillars) { if (Math.hypot(x - c.x, y - c.y) < c.r + r) { return true; } }
         for (const p of this.pews) { if (x > p.x - r && x < p.x + p.w + r && y > p.y - r && y < p.y + p.h + r) { return true; } }
         return false;
@@ -447,6 +469,7 @@ export class Fight
         o.x = clamp(o.x, WALL + r, W - WALL - r);
         o.y = clamp(o.y, WALL + r, H - WALL - r);
         let hit = before !== o.x + o.y * 10000;
+        if (this.floor && containCircleInPolygon(o, r, this.floor)) { hit = true; }
         for (const c of this.pillars) { if (pushCircleFromCircle(o, r, c.x, c.y, c.r)) { hit = true; } }
         for (const w of this.walls) { if (w.mat === 'lead' && pushCircleFromSegment(o, r, w.ax, w.ay, w.bx, w.by, 3)) { hit = true; } }
         for (const p of this.pews)
@@ -478,6 +501,7 @@ export class Fight
     nearWall (x, y)
     {
         if (x < WALL + 60 || y < WALL + 60 || x > W - WALL - 60 || y > H - WALL - 60) { return true; }
+        if (this.floor && nearestOnPolygon(x, y, this.floor).d < 60) { return true; }
         for (const c of this.pillars) { if (Math.hypot(x - c.x, y - c.y) < c.r + 60) { return true; } }
         for (const p of this.pews) { if (x > p.x - 50 && x < p.x + p.w + 50 && y > p.y - 50 && y < p.y + p.h + 50) { return true; } }
         return false;

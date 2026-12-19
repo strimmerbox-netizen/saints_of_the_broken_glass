@@ -5,6 +5,7 @@ import { W, H, WALL, PLAYER, LIGHT, ENEMIES, ARENAS, SAINTS, PANES, ROUNDELS, TO
 import { traceBeam } from '../beam.js';
 import * as R from '../sim/run.js';
 import { LIT, Lit, preloadLit } from './lit.js';
+import { PAINTED, Room, preloadRoom } from './room.js';
 import { Menu, sfxOf, bar, fmtTime, drawShape, FONT, UI_FONT, INK, DIM } from './ui.js';
 
 const C = {
@@ -20,7 +21,7 @@ export class FightScene extends Phaser.Scene
 {
     constructor () { super('Fight'); }
 
-    preload () { preloadLit(this); }
+    preload () { preloadLit(this); if (PAINTED) { preloadRoom(this, ARENAS.painted); } }
 
     create ()
     {
@@ -37,14 +38,18 @@ export class FightScene extends Phaser.Scene
         this.reward = null;
         this.pauseMenu = null;
         this.padAim = undefined;
-        this.f = new Fight(R.fightOptions(this.run, (name, d) => this.onFx(name, d)));
+        const opts = R.fightOptions(this.run, (name, d) => this.onFx(name, d));
+        // Painted room test: every fight but the boss happens in the painted chapel.
+        if (PAINTED && opts.kind !== 'boss') { opts.arena = 'painted'; }
+        this.f = new Fight(opts);
         this.arena = ARENAS[this.f.arenaId];
 
         this.gStatic = this.add.graphics();
         this.gDyn = this.add.graphics().setDepth(2);
         this.gHud = this.add.graphics().setDepth(10);
-        this.drawStatic();
-        this.lit = LIT ? new Lit(this) : null;
+        this.room = this.arena.art ? new Room(this, this.arena) : null;
+        if (!this.room) { this.drawStatic(); }
+        this.lit = LIT ? new Lit(this, this.room) : null;
         this.litDt = 0;
 
         const font = { fontFamily: UI_FONT, fontSize: '15px', color: '#c9ced8' };
@@ -164,7 +169,8 @@ export class FightScene extends Phaser.Scene
         }
         else
         {
-            aim = Math.atan2(ptr.worldY - p.y, ptr.worldX - p.x);
+            const wp = this.pointerWorld(ptr);
+            aim = Math.atan2(wp.y - p.y, wp.x - p.x);
             beam = ptr.leftButtonDown();
         }
         const JD = Phaser.Input.Keyboard.JustDown;
@@ -425,6 +431,8 @@ export class FightScene extends Phaser.Scene
         {
             const lit = s.dousedT <= 0;
             const col = s.lens ? 0xfff3c0 : C.shaft;
+            // The painting already shows the window light; a doused shaft just goes dark.
+            if (this.room) { if (!lit) { g.fillStyle(0x05050a, 0.55); g.fillEllipse(s.x + s.w / 2, s.y + s.h / 2, s.w * 1.3, s.h * 1.5); } continue; }
             g.fillStyle(col, lit ? (s.lens ? 0.16 : 0.1) : 0.02);
             g.fillRect(s.x, s.y, s.w, s.h);
             g.lineStyle(1, col, lit ? 0.4 : 0.12);
@@ -442,7 +450,7 @@ export class FightScene extends Phaser.Scene
             }
         }
         const here = f.inShaft(p.x, p.y);
-        if (here && !f.beamFiring) { g.fillStyle(C.shaft, 0.08 + 0.04 * Math.sin(t * 8)); g.fillRect(here.x, here.y, here.w, here.h); }
+        if (here && !f.beamFiring && !this.room) { g.fillStyle(C.shaft, 0.08 + 0.04 * Math.sin(t * 8)); g.fillRect(here.x, here.y, here.w, here.h); }
 
         for (const z of f.zones)
         {
@@ -582,6 +590,7 @@ export class FightScene extends Phaser.Scene
         }
         this.drawPlayer(g, p, t);
         this.drawHud();
+        if (this.room) { this.room.update(f, this.paused ? 0 : this.litDt); }
 
         if (this.settings.debug)
         {
@@ -749,11 +758,14 @@ export class FightScene extends Phaser.Scene
         this.drawAim(g, p);
     }
 
+    // With the painted room's zoomed camera, pointer.worldX would be read through the HUD camera.
+    pointerWorld (ptr) { return this.room ? this.room.toWorld(ptr.x, ptr.y) : { x: ptr.worldX, y: ptr.worldY }; }
+
     drawAim (g, p)
     {
         g.lineStyle(2, 0xe8ebf0, 0.8);
         g.lineBetween(p.x + Math.cos(p.aim) * (p.r + 4), p.y + Math.sin(p.aim) * (p.r + 4), p.x + Math.cos(p.aim) * (p.r + 10), p.y + Math.sin(p.aim) * (p.r + 10));
-        if (!this.isTouch()) { const ptr = this.input.activePointer; g.lineStyle(1, 0xe8ebf0, 0.6); g.strokeCircle(ptr.worldX, ptr.worldY, 7); }
+        if (!this.isTouch()) { const ptr = this.input.activePointer; g.lineStyle(1, 0xe8ebf0, 0.6); const wp = this.pointerWorld(ptr); g.strokeCircle(wp.x, wp.y, 7); }
     }
 
     drawHud ()

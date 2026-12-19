@@ -116,6 +116,19 @@ export const ENEMIES = {
 };
 
 // Arenas: real parts of a cathedral, each with its own layout and hazard (Act 1 tab).
+const ART_SCALE = W / 1344;
+function paintedRoom (a)
+{
+    const k = ART_SCALE;
+    return {
+        ...a, artScale: k, lead: [], pews: [],
+        floor: a.floor.map(([ x, y ]) => ({ x: x * k, y: y * k })),
+        pillars: a.pillars.map(p => ({ x: p.x * k, y: p.y * k, r: p.r * k })),
+        shafts: a.shafts.map(s => ({ x: s.x * k, y: s.y * k, w: s.w * k, h: s.h * k })),
+        layers: a.layers.map(l => ({ ...l, x: l.x * k, y: l.y * k, sortY: l.sortY * k }))
+    };
+}
+
 export const ARENAS = {
     nave: {
         name: 'The Nave', hazard: 'glassfall',
@@ -153,6 +166,19 @@ export const ARENAS = {
         pews: [ { x: 470, y: 470, w: 80, h: 14 }, { x: 730, y: 250, w: 80, h: 14 } ],
         shafts: [ { x: 160, y: 470, w: 110, h: 120 }, { x: 1010, y: 130, w: 110, h: 120 }, { x: 580, y: 300, w: 120, h: 120, lens: true } ]
     },
+    // Test room on a painted background (public/art/rooms/chapel_bg.jpg, 1344 x 756).
+    // Shapes are traced on the painting in its own pixels, then scaled to the arena.
+    painted: paintedRoom({
+        name: 'Side Chapel', hazard: 'fire', art: 'chapel',
+        floor: [ [ 60, 265 ], [ 210, 215 ], [ 300, 175 ], [ 440, 150 ], [ 560, 160 ], [ 680, 200 ], [ 760, 238 ], [ 1010, 320 ], [ 1120, 360 ],
+            [ 1344, 400 ], [ 1344, 756 ], [ 735, 756 ], [ 730, 715 ], [ 690, 692 ], [ 500, 608 ], [ 395, 600 ], [ 395, 560 ], [ 190, 455 ],
+            [ 135, 445 ], [ 130, 350 ], [ 60, 330 ] ],
+        pillars: [ { x: 515, y: 287, r: 50 }, { x: 888, y: 425, r: 62 } ],
+        shafts: [ { x: 640, y: 240, w: 180, h: 90 }, { x: 1035, y: 395, w: 240, h: 120 }, { x: 300, y: 170, w: 170, h: 80 } ],
+        // Cut-out layers drawn over Carre when he is behind them. sortY: he is behind when his feet are above it.
+        layers: [ { key: 'pillar1', x: 448, y: 0, sortY: 287 }, { key: 'pillar2', x: 805, y: 0, sortY: 425 },
+            { key: 'pewsL', x: 0, y: 416, sortY: 9999 }, { key: 'pewsB', x: 282, y: 572, sortY: 9999 } ]
+    }),
     tower: {
         name: 'The Bell Tower', hazard: 'none',
         pillars: [ { x: 200, y: 360, r: 22 }, { x: 1080, y: 360, r: 22 } ],
