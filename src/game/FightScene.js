@@ -799,7 +799,7 @@ export class FightScene extends Phaser.Scene
         this.hurtT = Math.max(0, this.hurtT - this.game.loop.delta / 300);
         const bx = mx + mr + 22;
         const bw = 250 * big;
-        glassBar(g, bx, my - 24 * big, bw, 16 * big, hp / p.maxIntegrity, { color: GLASS.rose, n: Math.max(1, Math.round(p.maxIntegrity / 10)), flash: this.hurtT });
+        glassBar(g, bx, my - 24 * big, bw, 16 * big, hp / p.maxIntegrity, { color: GLASS.rose, n: Math.max(1, Math.round(p.maxIntegrity / 10)), flash: this.hurtT, cracks: true });
         this.txtHp.setPosition(bx + bw + 32 * big, my - 16 * big).setFontSize(Math.round(15 * big)).setText(`${Math.ceil(hp)}`);
         const low = p.ardor < 15 ? 0.55 + 0.45 * Math.sin(f.time * 12) : 1;
         const aw = 200 * big;
@@ -854,15 +854,32 @@ export class FightScene extends Phaser.Scene
             const ink = b.id === 'flare' && ready ? 0x3a220a : 0xe8d9b4;
             const a = ready ? 0.95 : 0.35;
             if (b.id === 'pause') { g.fillStyle(ink, 0.9); g.fillRect(b.x - 8, b.y - 10, 5, 20); g.fillRect(b.x + 3, b.y - 10, 5, 20); }
-            if (b.id === 'dash') { g.fillStyle(ink, a); g.fillTriangle(b.x - 18, b.y - 16, b.x + 20, b.y, b.x - 18, b.y + 16); g.fillStyle(0x2c2733, 1); g.fillTriangle(b.x - 18, b.y - 16, b.x - 8, b.y, b.x - 18, b.y + 16); }
+            if (b.id === 'dash')
+            {
+                // A gold arrow: the dash is a straight lunge.
+                const c = ready ? 0xe8c06a : 0x7a6a4a;
+                g.fillStyle(c, a); g.fillRect(b.x - 24, b.y - 4, 26, 8);
+                g.fillTriangle(b.x, b.y - 16, b.x + 26, b.y, b.x, b.y + 16);
+                g.fillTriangle(b.x - 30, b.y - 10, b.x - 18, b.y, b.x - 30, b.y + 10);
+            }
             if (b.id === 'flare')
             {
-                g.lineStyle(3, ink, a); g.strokeCircle(b.x, b.y, 10); g.strokeCircle(b.x, b.y, 21);
-                for (let i = 0; i < 8; i++)
+                // A sunburst rose: the flare is a burst of light.
+                g.fillStyle(ink, a);
+                for (let i = 0; i < 12; i++)
                 {
-                    const t = i * Math.PI / 4;
-                    g.lineBetween(b.x + Math.cos(t) * 26, b.y + Math.sin(t) * 26, b.x + Math.cos(t) * 33, b.y + Math.sin(t) * 33);
+                    const t = i * Math.PI / 6;
+                    const c = Math.cos(t); const sn = Math.sin(t);
+                    g.fillTriangle(b.x + c * 34, b.y + sn * 34, b.x + Math.cos(t + 0.26) * 16, b.y + Math.sin(t + 0.26) * 16, b.x + Math.cos(t - 0.26) * 16, b.y + Math.sin(t - 0.26) * 16);
                 }
+                g.fillCircle(b.x, b.y, 12);
+                g.fillStyle(ready ? 0xfff3c4 : 0x4a4252, 1); g.fillCircle(b.x, b.y, 7);
+            }
+            if (b.id !== 'pause')
+            {
+                if (!this.btnLabels) { this.btnLabels = {}; }
+                if (!this.btnLabels[b.id]) { this.btnLabels[b.id] = this.add.text(b.x, b.y + b.r + 12, b.id === 'dash' ? 'Dash' : 'Flare', { fontFamily: CAPS_FONT, fontSize: '17px', color: '#e8d9b4' }).setOrigin(0.5, 0).setDepth(11).setShadow(0, 2, '#000000', 4, false, true); }
+                this.btnLabels[b.id].setAlpha(ready ? 1 : 0.5);
             }
         }
         if (T.stick)
