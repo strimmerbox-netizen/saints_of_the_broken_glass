@@ -26,6 +26,24 @@ export function preloadLit (scene)
     }
 }
 
+// A soft oval shadow, darkest in the middle.
+function makeShadow (scene)
+{
+    if (scene.textures.exists('contact')) { return; }
+    const w = 128;
+    const h = 64;
+    const tex = scene.textures.createCanvas('contact', w, h);
+    const ctx = tex.getContext();
+    ctx.save(); ctx.scale(1, h / w);
+    const grd = ctx.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+    grd.addColorStop(0, 'rgba(0,0,0,1)');
+    grd.addColorStop(0.35, 'rgba(0,0,0,0.75)');
+    grd.addColorStop(0.7, 'rgba(0,0,0,0.25)');
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grd; ctx.fillRect(0, 0, w, w);
+    ctx.restore(); tex.refresh();
+}
+
 function makeGlow (scene)
 {
     if (scene.textures.exists('glow')) { return; }
@@ -43,9 +61,10 @@ function makeGlow (scene)
 
 export class Lit
 {
-    constructor (scene)
+    constructor (scene, room = null)
     {
         this.scene = scene;
+        this.room = room;   // painted room: tint from the floor, softer self light, vignette over everything
         makeGlow(scene);
         this.floor = [];   // light pooled on the floor, under everything that stands
         this.air = [];     // glow in the air, over everything but the HUD
@@ -59,8 +78,12 @@ export class Lit
             grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(0,0,0,0.85)');
             c.fillStyle = grd; c.fillRect(0, 0, 640, 360); v.refresh();
         }
-        scene.add.image(0, 0, 'vignette').setOrigin(0).setDisplaySize(scene.scale.width, scene.scale.height).setDepth(1.6);
-        this.shadow = scene.add.image(0, 0, 'glow').setTint(0x000000).setAlpha(0.7).setDepth(1.5);
+        // In a painted room the vignette sits over Carre too (screen space), so he shares the room's falloff.
+        scene.add.image(0, 0, 'vignette').setOrigin(0).setDisplaySize(scene.scale.width, scene.scale.height).setDepth(room ? 9 : 1.6).setAlpha(room ? 0.55 : 1);
+        makeShadow(scene);
+        // Two shadows: a wide soft one, and a tight dark one where the robe meets the floor.
+        this.shadow = scene.add.image(0, 0, 'contact').setAlpha(room ? 0.55 : 0.7).setDepth(1.5);
+        this.contact = scene.add.image(0, 0, 'contact').setAlpha(room ? 0.75 : 0).setDepth(1.51);
         this.sprite = HERO === 'carre'
             ? scene.add.image(0, 0, CARRE.front.key, 0).setOrigin(0.5, 0.97).setDepth(3)
             : scene.add.image(0, 0, 'aurel_front').setOrigin(0.5, 0.95).setDepth(3);
@@ -88,7 +111,7 @@ export class Lit
         const t = f.time;
         const p = f.player;
 
-        for (const s of f.shafts)
+        for (const s of this.room ? [] : f.shafts)
         {
             const lit = s.dousedT <= 0;
             const col = s.lens ? 0xfff3c0 : ctx.shaft;
@@ -100,7 +123,7 @@ export class Lit
 
         // The saint carries his own light; more Ardor, brighter.
         const k = p.ardor / ctx.maxArdor;
-        this.pool(p.x, p.y + 6, 190 + 110 * k, 0xffd98a, 0.45 + 0.4 * k);
+        this.pool(p.x, p.y + 6, 190 + 110 * k, 0xffd98a, this.room ? 0.18 + 0.3 * k : 0.45 + 0.4 * k);
         const top = p.y + p.r - 0.95 * SPRITE_H;
         this.glow(p.x, top + (HERO === 'carre' ? 0.38 * SPRITE_H : 14), 46 + 20 * k, 0xffe7a8, 0.25 + 0.3 * k);
 
@@ -179,7 +202,10 @@ export class Lit
         const blink = p.invuln > 0 && p.dashT <= 0 && Math.floor(t * 20) % 2 === 0;
         im.setAlpha(blink ? 0.35 : p.dashT > 0 ? 0.75 : 1);
         if (p.hurtFlash > 0) { im.setTintMode(Phaser.TintModes.FILL).setTint(0xff9a8a); }
-        else { im.setTintMode(Phaser.TintModes.MULTIPLY).setTint(0xffffff); }
-        this.shadow.setPosition(p.x, p.y + p.r).setDisplaySize(64, 20);
+        else { im.setTintMode(Phaser.TintModes.MULTIPLY).setTint(this.room ? this.room.tintAt(p.x, p.y + p.r, k, dt || 1 / 60) : 0xffffff); }
+        // Shadow sits at his feet; it shrinks and fades a little during a dash, as if he lifts off.
+        const lift = p.dashT > 0 ? 0.75 : 1;
+        this.shadow.setPosition(p.x, p.y + p.r - 1).setDisplaySize(70 * lift, 22 * lift);
+        this.contact.setPosition(p.x, p.y + p.r - 1).setDisplaySize(38 * lift, 10 * lift);
     }
 }

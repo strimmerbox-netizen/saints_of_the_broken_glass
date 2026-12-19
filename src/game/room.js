@@ -1,0 +1,186 @@
+// Painted room test: a Gemini-painted background with cut-out pillars and pews that
+// Carre can walk behind, a camera that follows him around a room bigger than the screen,
+// a tint taken from the painted floor under his feet, and dust drifting in the window light.
+// ?room=old goes back to the grey-box arenas. ?zoom=1 shows the whole room at once.
+import Phaser from 'phaser';
+import { W, H } from '../sim/data.js';
+
+const Q = new URLSearchParams(location.search);
+export const PAINTED = Q.get('room') !== 'old';
+const ZOOM = Math.max(1, Math.min(2.5, Number(Q.get('zoom')) || 1.55));
+const DEBUG = Q.get('debug') === 'room';
+const UI_DEPTH = 9;        // objects at or above this depth are screen space (HUD, menus)
+
+export function preloadRoom (scene, arena)
+{
+    if (!arena.art) { return; }
+    const a = arena.art;
+    if (!scene.textures.exists(`${a}_bg`)) { scene.load.image(`${a}_bg`, `art/rooms/${a}_bg.jpg`); }
+    for (const l of arena.layers) { const k = `${a}_${l.key}`; if (!scene.textures.exists(k)) { scene.load.image(k, `art/rooms/${k}.png`); } }
+}
+
+export class Room
+{
+    constructor (scene, arena)
+    {
+        this.scene = scene;
+        this.arena = arena;
+        const k = arena.artScale;
+        scene.add.image(0, 0, `${arena.art}_bg`).setOrigin(0).setScale(k).setDepth(0);
+        this.layers = arena.layers.map(l => ({ ...l, im: scene.add.image(l.x, l.y, `${arena.art}_${l.key}`).setOrigin(0).setScale(k).setDepth(3.2) }));
+        this.buildTintMap();
+        this.buildDust();
+        this.buildCameras();
+        if (DEBUG) { this.drawDebug(); }
+    }
+
+    // A small blurred copy of the painting. Reading it under Carre's feet tells how much
+    // light, and what color, the painter put on that bit of floor.
+    buildTintMap ()
+    {
+        const src = this.scene.textures.get(`${this.arena.art}_bg`).getSourceImage();
+        const mw = 84;
+        const mh = 48;
+        const c = document.createElement('canvas');
+        c.width = mw; c.height = mh;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.filter = 'blur(1.5px)';
+        ctx.drawImage(src, 0, 0, mw, mh);
+        this.map = { w: mw, h: mh, data: ctx.getImageData(0, 0, mw, mh).data };
+        // The floor's average brightness is the "normal" light level.
+        let sum = 0;
+        let n = 0;
+        const d = this.map.data;
+        for (let i = 0; i < d.length; i += 4) { sum += (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255; n++; }
+        this.meanLum = sum / n;
+        this.tint = { r: 1, g: 1, b: 1 };
+    }
+
+    sample (x, y)
+    {
+        const m = this.map;
+        const fx = Math.max(0, Math.min(m.w - 1.001, x / W * m.w - 0.5));
+        const fy = Math.max(0, Math.min(m.h - 1.001, y / H * m.h - 0.5));
+        const x0 = Math.floor(fx);
+        const y0 = Math.floor(fy);
+        const tx = fx - x0;
+        const ty = fy - y0;
+        const out = [ 0, 0, 0 ];
+        for (const [ dx, dy, wgt ] of [ [ 0, 0, (1 - tx) * (1 - ty) ], [ 1, 0, tx * (1 - ty) ], [ 0, 1, (1 - tx) * ty ], [ 1, 1, tx * ty ] ])
+        {
+            const i = ((y0 + dy) * m.w + x0 + dx) * 4;
+            for (let c = 0; c < 3; c++) { out[c] += m.data[i + c] / 255 * wgt; }
+        }
+        return out;
+    }
+
+    // Tint for Carre standing at (x, y): darker in dim corners, colored in window light.
+    // glow (0..1) is his own Ardor light, which keeps him from going too dark.
+    tintAt (x, y, glow, dt)
+    {
+        const [ r, g, b ] = this.sample(x, y - 8);
+        const lum = r * 0.3 + g * 0.59 + b * 0.11;
+        const level = Math.min(1, Math.max(0.5 + 0.25 * glow, 0.42 + 0.75 * lum / (this.meanLum * 1.6)));
+        const mx = Math.max(r, g, b, 1e-3);
+        const hue = 0.45;   // how much of the floor's color he picks up
+        const want = [ r / mx, g / mx, b / mx ].map(c => level * (1 - hue + hue * c));
+        const k = Math.min(1, dt * 8);   // ease, so walking across tile lines doesn't flicker
+        this.tint.r += (want[0] - this.tint.r) * k;
+        this.tint.g += (want[1] - this.tint.g) * k;
+        this.tint.b += (want[2] - this.tint.b) * k;
+        return (Math.round(this.tint.r * 255) << 16) | (Math.round(this.tint.g * 255) << 8) | Math.round(this.tint.b * 255);
+    }
+
+    buildDust ()
+    {
+        const s = this.scene;
+        if (!s.textures.exists('mote'))
+        {
+            const g = s.make.graphics({}, false);
+            g.fillStyle(0xffffff, 1); g.fillCircle(3, 3, 3);
+            g.generateTexture('mote', 6, 6); g.destroy();
+        }
+        this.dust = [];
+        for (const sh of this.arena.shafts)
+        {
+            const e = s.add.particles(sh.x, sh.y, 'mote', {
+                x: { min: 0, max: sh.w }, y: { min: -sh.h * 0.6, max: sh.h },
+                lifespan: { min: 2600, max: 5200 }, frequency: 140, quantity: 1,
+                speedX: { min: -6, max: 10 }, speedY: { min: -10, max: 4 },
+                scale: { min: 0.25, max: 0.7 },
+                alpha: { onEmit: () => 0, onUpdate: (q, key, t) => 0.55 * Math.sin(t * Math.PI) },   // fades in, then out
+                tint: [ 0xfff1c8, 0xd8e4ff, 0xffd6e6 ], blendMode: 'ADD'
+            }).setDepth(4.5);
+            this.dust.push({ e, sh });
+        }
+        // A few motes drift through the whole room, not just the shafts.
+        this.dust.push({ e: s.add.particles(0, 0, 'mote', {
+            x: { min: 0, max: W }, y: { min: 0, max: H }, lifespan: 6000, frequency: 260,
+            speedX: { min: -4, max: 6 }, speedY: { min: -6, max: 2 }, scale: { min: 0.2, max: 0.45 },
+            tint: 0xe8e0d0, blendMode: 'ADD', alpha: { onEmit: () => 0, onUpdate: (q, key, t) => 0.25 * Math.sin(t * Math.PI) }
+        }).setDepth(4.5) });
+    }
+
+    // The room is bigger than the screen: the main camera zooms in and follows Carre.
+    // A second, unzoomed camera draws the HUD and menus.
+    buildCameras ()
+    {
+        const s = this.scene;
+        const cam = s.cameras.main;
+        cam.setBounds(0, 0, W, H).setZoom(ZOOM);
+        this.follow = { x: W / 2, y: H / 2 };
+        cam.startFollow(this.follow, true, 0.1, 0.1);
+        this.ui = s.cameras.add(0, 0, W, H);
+        this.ui.setName('ui');
+        this.sorted = new Set();
+        // One color grade over the whole picture, so the painting and the sprites share one look.
+        if (s.renderer.type === Phaser.WEBGL)
+        {
+            const cm = cam.filters.external.addColorMatrix();
+            cm.colorMatrix.saturate(0.12);
+            cm.colorMatrix.contrast(0.06, true);
+        }
+    }
+
+    // New objects go to one camera or the other, by depth.
+    assignCameras ()
+    {
+        const cam = this.scene.cameras.main;
+        for (const o of this.scene.children.list)
+        {
+            if (this.sorted.has(o)) { continue; }
+            this.sorted.add(o);
+            if (o.depth >= UI_DEPTH) { cam.ignore(o); } else { this.ui.ignore(o); }
+        }
+    }
+
+    // Converts a screen position (pointer) to the room.
+    toWorld (sx, sy) { return this.scene.cameras.main.getWorldPoint(sx, sy); }
+
+    update (f, dt)
+    {
+        const p = f.player;
+        this.follow.x = p.x;
+        this.follow.y = p.y - 30;
+        // A pillar draws over Carre only when he is behind it (his feet above its base).
+        for (const l of this.layers) { l.im.setDepth(p.y < l.sortY ? 3.2 : 2.8); }
+        for (const d of this.dust)
+        {
+            if (!d.sh) { continue; }
+            const s = f.shafts.find(q => Math.abs(q.x - d.sh.x) < 1 && Math.abs(q.y - d.sh.y) < 1);
+            d.e.emitting = !s || s.dousedT <= 0;
+        }
+        this.assignCameras();
+    }
+
+    drawDebug ()
+    {
+        const g = this.scene.add.graphics().setDepth(8);
+        g.lineStyle(2, 0x00ff88, 0.9);
+        g.strokePoints(this.arena.floor, true, true);
+        g.lineStyle(2, 0xff4060, 0.9);
+        for (const c of this.arena.pillars) { g.strokeCircle(c.x, c.y, c.r); }
+        g.lineStyle(1, 0xffe070, 0.9);
+        for (const s of this.arena.shafts) { g.strokeRect(s.x, s.y, s.w, s.h); }
+    }
+}
