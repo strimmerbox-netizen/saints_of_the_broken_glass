@@ -5,7 +5,7 @@ import { W, H, WALL, PLAYER, LIGHT, ENEMIES, ARENAS, SAINTS, PANES, ROUNDELS, TO
 import { traceBeam } from '../beam.js';
 import * as R from '../sim/run.js';
 import { LIT, Lit, preloadLit } from './lit.js';
-import { PAINTED, Room, preloadRoom } from './room.js';
+import { PAINTED, Room, paintedPick, preloadRoom } from './room.js';
 import { fitScene, px, py } from './res.js';
 import { Menu, sfxOf, bar, fmtTime, drawShape, FONT, UI_FONT, INK, DIM } from './ui.js';
 
@@ -22,7 +22,7 @@ export class FightScene extends Phaser.Scene
 {
     constructor () { super('Fight'); }
 
-    preload () { preloadLit(this); if (PAINTED) { preloadRoom(this, ARENAS.painted); } }
+    preload () { preloadLit(this); if (PAINTED) { preloadRoom(this, ARENAS.painted); preloadRoom(this, ARENAS.paintedNave); } }
 
     create ()
     {
@@ -41,8 +41,8 @@ export class FightScene extends Phaser.Scene
         this.pauseMenu = null;
         this.padAim = undefined;
         const opts = R.fightOptions(this.run, (name, d) => this.onFx(name, d));
-        // Painted room test: every fight but the boss happens in the painted chapel.
-        if (PAINTED && opts.kind !== 'boss') { opts.arena = 'painted'; }
+        // Painted room test: every fight but the boss happens in a painted room.
+        if (PAINTED && opts.kind !== 'boss') { opts.arena = paintedPick(); }
         this.f = new Fight(opts);
         this.arena = ARENAS[this.f.arenaId];
 

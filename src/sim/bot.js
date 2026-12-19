@@ -87,7 +87,7 @@ export function botInput (f, mem)
         }
     }
     // Drift back toward the middle so the bot doesn't pin itself in a corner.
-    if (!mem.unseen || mem.unseen < 1.5) { mx += (640 - p.x) / 900; my += (380 - p.y) / 700; }
+    if (!mem.unseen || mem.unseen < 1.5) { mx += (f.W / 2 - p.x) / 900; my += (f.H / 2 + 20 - p.y) / 700; }
     // Aim at the nearest enemy the beam can actually reach; walk toward one if none.
     let aim = p.aim;
     let beam = false;
@@ -102,7 +102,13 @@ export function botInput (f, mem)
         if (tr.hits.some(h => h.id === e.id)) { seen = e; aim = a; break; }
     }
     mem.unseen = seen ? 0 : (mem.unseen || 0) + 1 / 60;
-    if (seen) { beam = !needLight && Math.hypot(seen.x - p.x, seen.y - p.y) < 700; }
+    if (seen)
+    {
+        const d = Math.hypot(seen.x - p.x, seen.y - p.y) || 1;
+        beam = !needLight && d < 700;
+        // In a big room the nearest enemy can be out of range: close in.
+        if (d >= 700 && !needLight) { mx += (seen.x - p.x) / d; my += (seen.y - p.y) / d; }
+    }
     else if (sorted.length && !needLight)
     {
         const e = sorted[0];
