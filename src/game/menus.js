@@ -148,10 +148,13 @@ class MenuScreen extends Phaser.Scene
 // title, map and first room open without a wait. A tap, click or key skips a card.
 export const AI_NOTE = 'Grisaille is made with the help of AI tools. Its paintings begin in Gemini, '
     + 'Carré\'s walk was animated with Kling, and much of its code is written with Claude.';
+const AI_CHOICE = 'We know that isn\'t for everyone, and we respect that. If you would rather not play '
+    + 'games made this way, we would rather you knew now than found out later.';
 
+// The AI card holds until the player moves on, so nobody misses it.
 const CARDS = [
     { head: 'Made with Phaser', body: '', hold: 1.6 },
-    { head: 'A note on how this game is made', body: AI_NOTE, hold: 3.6 }
+    { head: 'Before you begin', body: AI_NOTE + '\n\n' + AI_CHOICE, hold: 9, pane: true, wait: true }
 ];
 
 export class SplashScene extends Phaser.Scene
@@ -184,6 +187,14 @@ export class SplashScene extends Phaser.Scene
         this.diamond = g;
         this.head = this.add.text(W / 2, H / 2, '', { fontFamily: TITLE_FONT, fontSize: '42px', color: '#dfe2e8', align: 'center' }).setOrigin(0.5, 0).setAlpha(0);
         this.body = this.add.text(W / 2, H / 2 + 64, '', { fontFamily: FONT, fontSize: '21px', color: '#c9ced8', align: 'center', lineSpacing: 6, wordWrap: { width: 760 } }).setOrigin(0.5, 0).setAlpha(0);
+        // The rose window fades in faintly behind the cards once it has loaded.
+        this.load.once('filecomplete-image-rose', () =>
+        {
+            this.roseBg = this.add.image(0, 0, 'rose').setOrigin(0, 0).setScale(0.5).setAlpha(0).setDepth(-2);
+        });
+        this.paneG = this.add.graphics().setDepth(-1).setAlpha(0);
+        glassPane(this.paneG, W / 2 - 430, H / 2 - 150, 860, 290);
+        this.cont = this.add.text(W / 2, H / 2 + 160, '', { fontFamily: CAPS_FONT, fontSize: '17px', color: '#e8c27a' }).setOrigin(0.5, 0).setAlpha(0);
         this.bar = this.add.graphics();
         this.card = -1;
         this.t = 0;
@@ -198,10 +209,17 @@ export class SplashScene extends Phaser.Scene
         this.card += 1;
         this.t = 0;
         this.skip = false;
+        this.going = false;
         const c = CARDS[this.card];
         if (!c) { return; }
         this.head.setText(c.head);
         this.body.setText(c.body);
+        this.cont.setText(c.wait ? (this.registry.get('touch') ? 'Tap to continue' : 'Press any key to continue') : '');
+        const up = c.pane ? 60 : 0;
+        this.diamond.setY(H / 2 - 70 - up - 40 * (c.pane ? 1 : 0));
+        this.spark.setY(this.diamond.y);
+        this.head.setY(H / 2 - up - (c.pane ? 60 : 0));
+        this.body.setY(this.head.y + 64);
     }
 
     update (time, delta)
@@ -214,8 +232,13 @@ export class SplashScene extends Phaser.Scene
             const fade = 0.45;
             const a = Math.min(1, this.t / fade, Math.max(0, (c.hold + fade * 2 - this.t) / fade));
             for (const o of [ this.head, this.body, this.diamond ]) { o.setAlpha(a); }
+            this.paneG.setAlpha(c.pane ? a : 0);
+            this.cont.setAlpha(c.wait ? a * (0.6 + 0.4 * Math.sin(this.t * 3)) : 0);
+            if (this.roseBg) { this.roseBg.setAlpha(0.18 * (c.pane ? a : 0)); }
+            // A card marked wait stays up until the player moves on.
+            if (c.wait && !this.skip && !this.going && this.t > c.hold) { this.t = c.hold; }
             this.spark.setAlpha(a * (0.6 + 0.2 * Math.sin(this.t * 3)));
-            if (this.skip && this.t < c.hold + fade) { this.t = c.hold + fade; this.skip = false; }
+            if (this.skip && this.t < c.hold + fade) { this.t = c.hold + fade; this.skip = false; this.going = true; }
             if (this.t >= c.hold + fade * 2) { this.next(); }
         }
         // Thin amber line at the foot of the screen while the paintings load.
