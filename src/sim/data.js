@@ -132,7 +132,8 @@ function paintedRoom (a)
         layers: a.layers.map(l => ({ ...l, x: l.x * k, y: l.y * k, sortY: l.sortY * k })),
         start: a.start ? { x: a.start[0] * k, y: a.start[1] * k } : null,
         exit: a.exit ? { x: a.exit[0] * k, y: a.exit[1] * k } : null,
-        door: a.door ? a.door.map(([ x, y ]) => ({ x: x * k, y: y * k })) : null
+        door: a.door ? a.door.map(([ x, y ]) => ({ x: x * k, y: y * k })) : null,
+        doorDir: a.doorDir || null
     };
 }
 
@@ -193,6 +194,7 @@ export const ARENAS = {
     paintedNave: paintedRoom({
         name: 'The Nave', hazard: 'glassfall', art: 'nave', artW: 2986, traceW: 1493, traceH: 640, worldW: 2560, start: [ 800, 560 ], exit: [ 275, 400 ],
         door: [ [ 203, 370 ], [ 203, 265 ], [ 210, 240 ], [ 225, 218 ], [ 240, 235 ], [ 250, 262 ], [ 250, 383 ] ],
+        doorDir: [ 0.75, 0.66 ],   // the door is in the left wall, which faces down and to the right
         floor: [ [ 55, 640 ], [ 55, 600 ], [ 95, 602 ], [ 175, 606 ], [ 265, 600 ], [ 347, 556 ], [ 367, 505 ], [ 347, 468 ], [ 287, 435 ],
             [ 255, 420 ], [ 245, 405 ], [ 270, 375 ], [ 310, 348 ], [ 360, 315 ], [ 410, 285 ], [ 470, 272 ], [ 600, 285 ], [ 760, 290 ],
             [ 1000, 305 ], [ 1200, 318 ], [ 1400, 345 ], [ 1493, 355 ], [ 1493, 640 ] ],

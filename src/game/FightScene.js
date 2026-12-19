@@ -339,10 +339,26 @@ export class FightScene extends Phaser.Scene
             const hgt = Math.max(A.y, B.y) - top;
             // Floor patch: the threshold pushed out into the room, widening as it goes.
             const mx = (A.x + B.x) / 2; const my = (A.y + B.y) / 2;
-            let dx = ex.x - mx; let dy = ex.y - my; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+            // Straight out of the doorway into the room. doorDir (set per room) is the way the
+            // door's wall faces on screen; without it, square to the traced threshold.
+            let dx; let dy;
+            const tl = Math.hypot(B.x - A.x, B.y - A.y) || 1;
+            if (this.arena.doorDir) { [ dx, dy ] = this.arena.doorDir; }
+            else
+            {
+                dx = -(B.y - A.y) / tl; dy = (B.x - A.x) / tl;
+                if (dx * (ex.x - mx) + dy * (ex.y - my) < 0) { dx = -dx; dy = -dy; }
+                dx = dx * 0.6; dy = dy * 0.6 + 0.4;
+            }
+            const l = Math.hypot(dx, dy); dx /= l; dy /= l;
             const reach = hgt * 1.1;
-            const C = { x: B.x + dx * reach + (B.x - mx) * 0.9, y: B.y + dy * reach + (B.y - my) * 0.9 };
-            const D = { x: A.x + dx * reach + (A.x - mx) * 0.9, y: A.y + dy * reach + (A.y - my) * 0.9 };
+            // The patch starts as wide as the door, square to the light, and both edges flare
+            // out by the same amount so it spreads evenly.
+            const ux = -dy; const uy = dx;
+            const half = tl / 2; const spread = tl * 0.55;
+            const P = { x: mx - ux * half, y: my - uy * half }; const Q = { x: mx + ux * half, y: my + uy * half };
+            const C = { x: Q.x + dx * reach + ux * spread, y: Q.y + dy * reach + uy * spread };
+            const D = { x: P.x + dx * reach - ux * spread, y: P.y + dy * reach - uy * spread };
             const pts = [ ...door, C, D ];
             const pad = 60;
             const x0 = Math.min(...pts.map(p => p.x)) - pad; const y0 = Math.min(...pts.map(p => p.y)) - pad;
@@ -357,7 +373,7 @@ export class FightScene extends Phaser.Scene
                 const g1 = ctx.createLinearGradient(mx - x0, my - y0, mx + dx * reach - x0, my + dy * reach - y0);
                 g1.addColorStop(0, 'rgba(255,200,120,0.85)');
                 g1.addColorStop(1, 'rgba(255,150,60,0)');
-                ctx.filter = 'blur(6px)'; ctx.fillStyle = g1; path(ctx, [ A, B, C, D ]); ctx.fill();
+                ctx.filter = 'blur(6px)'; ctx.fillStyle = g1; path(ctx, [ P, Q, C, D ]); ctx.fill();
                 // Orange halo around the frame.
                 ctx.filter = 'blur(22px)'; ctx.fillStyle = 'rgba(255,140,40,0.9)'; path(ctx, door); ctx.fill();
                 ctx.filter = 'blur(8px)'; ctx.fillStyle = 'rgba(255,170,70,0.9)'; path(ctx, door); ctx.fill();
