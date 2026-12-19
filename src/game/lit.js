@@ -108,7 +108,7 @@ export class Lit
             c.fillStyle = grd; c.fillRect(0, 0, 640, 360); v.refresh();
         }
         // In a painted room the vignette sits over Carre too (screen space), so he shares the room's falloff.
-        scene.add.image(0, 0, 'vignette').setOrigin(0).setDisplaySize(scene.scale.width, scene.scale.height).setDepth(room ? 9 : 1.6).setAlpha(room ? 0.55 : 1);
+        scene.add.image(0, 0, 'vignette').setOrigin(0).setDisplaySize(1280, 720).setDepth(room ? 9 : 1.6).setAlpha(room ? 0.55 : 1);
         makeShadow(scene);
         // Two shadows: a wide soft one, and a tight dark one where the robe meets the floor.
         this.shadow = scene.add.image(0, 0, 'contact').setAlpha(room ? 0.6 : 0.7).setDepth(1.5);

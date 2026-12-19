@@ -6,6 +6,7 @@ import { traceBeam } from '../beam.js';
 import * as R from '../sim/run.js';
 import { LIT, Lit, preloadLit } from './lit.js';
 import { PAINTED, Room, preloadRoom } from './room.js';
+import { fitScene, px, py } from './res.js';
 import { Menu, sfxOf, bar, fmtTime, drawShape, FONT, UI_FONT, INK, DIM } from './ui.js';
 
 const C = {
@@ -25,6 +26,7 @@ export class FightScene extends Phaser.Scene
 
     create ()
     {
+        fitScene(this);
         this.run = this.registry.get('run');
         this.sfx = sfxOf(this);
         this.settings = Object.assign({ shake: true, muted: false, assist: true }, loadSettings());
@@ -94,8 +96,9 @@ export class FightScene extends Phaser.Scene
         ];
     }
 
-    touchDown (p)
+    touchDown (ptr)
     {
+        const p = { id: ptr.id, x: px(ptr), y: py(ptr) };
         const T = this.touch;
         this.updateHelp();
         if (this.paused || this.f.over) { return; }
@@ -113,8 +116,9 @@ export class FightScene extends Phaser.Scene
         else if (p.x >= W / 2 && !T.aim) { T.aim = { id: p.id, ox: p.x, oy: p.y, x: p.x, y: p.y }; }
     }
 
-    touchMove (p)
+    touchMove (ptr)
     {
+        const p = { id: ptr.id, x: px(ptr), y: py(ptr) };
         const T = this.touch;
         if (T.stick && T.stick.id === p.id) { T.stick.x = p.x; T.stick.y = p.y; }
         if (T.aim && T.aim.id === p.id) { T.aim.x = p.x; T.aim.y = p.y; }

@@ -121,7 +121,7 @@ function paintedRoom (a)
 {
     const k = ART_SCALE;
     return {
-        ...a, artScale: k, lead: [], pews: [],
+        ...a, artScale: k, imgScale: W / a.artW, lead: [], pews: [],
         floor: a.floor.map(([ x, y ]) => ({ x: x * k, y: y * k })),
         pillars: a.pillars.map(p => ({ x: p.x * k, y: p.y * k, r: p.r * k })),
         shafts: a.shafts.map(s => ({ x: s.x * k, y: s.y * k, w: s.w * k, h: s.h * k })),
@@ -166,10 +166,11 @@ export const ARENAS = {
         pews: [ { x: 470, y: 470, w: 80, h: 14 }, { x: 730, y: 250, w: 80, h: 14 } ],
         shafts: [ { x: 160, y: 470, w: 110, h: 120 }, { x: 1010, y: 130, w: 110, h: 120 }, { x: 580, y: 300, w: 120, h: 120, lens: true } ]
     },
-    // Test room on a painted background (public/art/rooms/chapel_bg.jpg, 1344 x 756).
-    // Shapes are traced on the painting in its own pixels, then scaled to the arena.
+    // Test room on a painted background (public/art/rooms/chapel_bg.jpg, 2688 wide: Gemini's
+    // 1344 x 756 painting upscaled 4x in Upscayl, then halved). Shapes are traced in the
+    // original 1344 pixels, then scaled to the arena.
     painted: paintedRoom({
-        name: 'Side Chapel', hazard: 'fire', art: 'chapel',
+        name: 'Side Chapel', hazard: 'fire', art: 'chapel', artW: 2688,
         floor: [ [ 60, 265 ], [ 210, 215 ], [ 300, 175 ], [ 440, 150 ], [ 560, 160 ], [ 680, 200 ], [ 760, 238 ], [ 1010, 320 ], [ 1120, 360 ],
             [ 1344, 400 ], [ 1344, 756 ], [ 735, 756 ], [ 730, 715 ], [ 690, 692 ], [ 500, 608 ], [ 395, 600 ], [ 395, 560 ], [ 190, 455 ],
             [ 135, 445 ], [ 130, 350 ], [ 60, 330 ] ],
