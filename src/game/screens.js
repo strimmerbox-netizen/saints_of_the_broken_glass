@@ -81,6 +81,8 @@ export class TitleScene extends Screen
 
 // ---------------------------------------------------------------------- map
 
+const FLOOR_TOP = 130, FLOOR_H = 476;
+
 const NODE_LABEL = { fight: 'Fight', elite: 'Elite', shop: 'Shop', rest: 'Rest', event: 'Event', boss: 'The Carillon' };
 
 export class MapScene extends Screen
@@ -92,8 +94,8 @@ export class MapScene extends Screen
         fitScene(this);
         const run = this.run;
         R.save(run);
-        this.add.text(W / 2, 16, 'Act 1: Matins', { fontFamily: FONT, fontSize: '26px', color: INK }).setOrigin(0.5, 0);
-        this.add.text(W / 2, 50, 'Colored doors lead to a saint\'s Panes. The ring is a Roundel.',
+        this.add.text(W / 2, 10, 'Act 1: Matins', { fontFamily: FONT, fontSize: '26px', color: INK }).setOrigin(0.5, 0);
+        this.add.text(W / 2, 42, 'Colored doors lead to a saint\'s Panes. The ring is a Roundel.',
             { fontFamily: UI_FONT, fontSize: '14px', color: DIM, align: 'center', wordWrap: { width: 1100 } }).setOrigin(0.5, 0);
 
         const flat = new URLSearchParams(location.search).get('map') === 'flat';
@@ -108,9 +110,16 @@ export class MapScene extends Screen
         else
         {
             // Diorama: the nave floor seen from the front and above. Far lanes sit higher and smaller.
-            const proj = (u, v) => { const s = 0.78 + 0.22 * v; return { x: W / 2 + (u - W / 2) * s, y: 150 + v * 420, s }; };
+            // The route climbs from the near left corner (the door Carré comes in by) to the far right
+            // corner, where the Carillon waits under the rose window. Lanes of one depth fan out across
+            // that line, from upper left to lower right.
+            const proj = (u, v) => { const s = 0.74 + 0.26 * v; return { x: W / 2 + (u - W / 2) * s, y: FLOOR_TOP + v * FLOOR_H, s }; };
             this.proj = proj;
-            pos = (r, i, n) => proj(110 + r * (W - 220) / (cols - 1), (i + 0.5) / n);
+            pos = (r, i, n) =>
+            {
+                const t = r / (cols - 1), lane = n === 1 ? 0 : (i + 0.5) / n - 0.5;
+                return proj(170 + t * (W - 360) + lane * 250, 0.84 - t * 0.7 - 0.07 * Math.sin(Math.PI * t) + lane * 0.46);
+            };
             this.drawNave(proj);
         }
         const g = this.add.graphics();
@@ -140,7 +149,7 @@ export class MapScene extends Screen
         }
         if (!flat && run.row < 0)
         {
-            this.trails = R.reachable(run).map(i => ({ a: this.proj(30, 0.5), b: pos(0, i, run.map[0].length), col: this.nodeColor(run.map[0][i]) }));
+            this.trails = R.reachable(run).map(i => ({ a: this.proj(50, 1), b: pos(0, i, run.map[0].length), col: this.nodeColor(run.map[0][i]) }));
             this.trails.forEach(t => this.trail(g, t.a, t.b, t.col, 0.95));
         }
         const next = R.reachable(run);
@@ -171,7 +180,7 @@ export class MapScene extends Screen
             });
         });
         this.runBar();
-        this.focusText = this.add.text(W / 2, 612, '', { fontFamily: UI_FONT, fontSize: '17px', color: INK, align: 'center' }).setOrigin(0.5);
+        this.focusText = this.add.text(W / 2, 630, '', { fontFamily: UI_FONT, fontSize: '17px', color: INK, align: 'center' }).setOrigin(0.5);
         this.menu(items);
         this.m.g.setDepth(flat ? -1 : 0.5);
         this.m.g.setAlpha(flat ? 0.55 : 0.35);
@@ -216,20 +225,20 @@ export class MapScene extends Screen
         g.lineStyle(1, 0x22242a, 1);
         for (let k = 0; k <= 16; k++) { const a = proj(40 + k * (W - 80) / 16, 0), b = proj(40 + k * (W - 80) / 16, 1); g.lineBetween(a.x, a.y, b.x, b.y); }
         for (let k = 0; k <= 8; k++) { const a = proj(40, k / 8), b = proj(W - 40, k / 8); g.lineBetween(a.x, a.y, b.x, b.y); }
-        const top = 96, base = c[0].y, span = c[1].x - c[0].x - 80;
+        const top = 72, base = c[0].y, span = c[1].x - c[0].x - 80;
         g.fillStyle(0x101114, 1); g.fillRect(c[0].x, top, c[1].x - c[0].x, base - top);
         const glass = [ 0x6a4fa0, 0x2f6fb0, 0xb0473a, 0xc9a23a, 0x3d8a5a ];
+        const rose = proj(W - 150, 0);
         for (let k = 0; k < 9; k++)
         {
             const x = c[0].x + 40 + k * span / 8;
-            if (k < 8)
+            if (k < 8 && Math.abs(x + span / 16 - rose.x) > 40)
             {
                 const wx = x + span / 16;
                 g.fillStyle(glass[k % glass.length], 0.35); g.fillRect(wx - 7, top + 14, 14, 28); g.fillCircle(wx, top + 14, 7);
             }
             g.fillStyle(0x24262c, 1); g.fillRect(x - 6, top - 6, 12, base - top + 6);
         }
-        const rose = proj(W - 110, 0);
         g.fillStyle(0x101114, 1); g.fillCircle(rose.x, top + 6, 34);
         for (let k = 0; k < 8; k++) { g.fillStyle(glass[k % glass.length], 0.55); g.slice(rose.x, top + 6, 28, k * Math.PI / 4, (k + 1) * Math.PI / 4, false); g.fillPath(); }
         g.lineStyle(2, 0x08090b, 1); g.strokeCircle(rose.x, top + 6, 28); g.strokeCircle(rose.x, top + 6, 10);
