@@ -11,7 +11,7 @@ export const HERO = new URLSearchParams(location.search).get('hero') === 'aurel'
 // Two facings, both drawn facing right and mirrored for left: toward the camera and away from it.
 const CARRE = {
     front: { key: 'carre_walk', url: 'art/carre_walk_SW.png', fw: 90, fh: 160, frames: 49 },
-    back: { key: 'carre_walk_back', url: 'art/carre_walk_NE.png', fw: 85, fh: 160, frames: 36 },
+    back: { key: 'carre_walk_back', url: 'art/carre_walk_NE.png', fw: 80, fh: 160, frames: 55 },
     fps: 24
 };
 
