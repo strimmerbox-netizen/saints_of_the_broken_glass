@@ -8,7 +8,7 @@ import { LIT, Lit, preloadLit } from './lit.js';
 import { PAINTED, Room, paintedPick, preloadRoom } from './room.js';
 import { fitScene, px, py } from './res.js';
 import { Menu, sfxOf, bar, fmtTime, drawShape, FONT, UI_FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
-import { GLASS, glassBar, roundel, medallion, glassButton } from './hud.js';
+import { Hud } from './hud.js';
 
 const C = {
     bg: 0x16171b, floor: 0x1f2127, stone: 0x3d4048, stoneEdge: 0x5a5e68, lead: 0x6f7a90, pew: 0x3a3430,
@@ -57,15 +57,14 @@ export class FightScene extends Phaser.Scene
 
         const font = { fontFamily: UI_FONT, fontSize: '15px', color: '#d8cfbd' };
         const shadow = (t, b = 4) => t.setShadow(0, 2, '#000000', b, false, true);
-        this.portrait = this.add.image(0, 0, 'carre_portrait').setDepth(11);
         this.txtTop = shadow(this.add.text(W / 2, 8, '', { fontFamily: TITLE_FONT, fontSize: '30px', color: '#f1dfb6', align: 'center' }).setOrigin(0.5, 0).setDepth(11), 6);
         this.txtSub = shadow(this.add.text(W / 2, 44, '', { fontFamily: CAPS_FONT, fontSize: '15px', color: '#cfc6b4', align: 'center' }).setOrigin(0.5, 0).setDepth(11));
-        this.txtHp = shadow(this.add.text(0, 0, '', { fontFamily: CAPS_FONT, fontSize: '15px', color: '#f1dfb6' }).setOrigin(0, 0.5).setDepth(11));
         this.txtPips = shadow(this.add.text(16, 70, '', { fontFamily: CAPS_FONT, fontSize: '15px', color: '#d8cfbd' }).setDepth(11));
         this.txtHelp = shadow(this.add.text(16, H - 10, '', { ...font, fontSize: '14px', color: '#9a9284' }).setOrigin(0, 1).setDepth(11));
         this.txtLine = shadow(this.add.text(W / 2, H - 84, '', { fontFamily: FONT, fontSize: '22px', color: INK, align: 'center', fontStyle: 'italic' }).setOrigin(0.5).setDepth(11), 6);
         this.txtBig = shadow(this.add.text(W / 2, H / 2 - 40, '', { fontFamily: TITLE_FONT, fontSize: '56px', color: '#f1dfb6', align: 'center' }).setOrigin(0.5).setDepth(21), 8);
-        this.txtBoss = shadow(this.add.text(W / 2, H - 40, '', { fontFamily: TITLE_FONT, fontSize: '22px', color: '#f1dfb6' }).setOrigin(0.5, 1).setDepth(11));
+        this.txtBoss = shadow(this.add.text(W / 2, H - 48, '', { fontFamily: TITLE_FONT, fontSize: '22px', color: '#f1dfb6' }).setOrigin(0.5, 1).setDepth(11));
+        this.hud = new Hud(this);
         this.hurtT = 0;
         this.lastHp = null;
 
@@ -787,28 +786,20 @@ export class FightScene extends Phaser.Scene
         const run = this.run;
         g.clear();
         const big = this.isTouch() ? 1.3 : 1;
-        // Portrait medallion, then Integrity (rose glass, one pane per 10) and Ardor (amber glass).
-        const mr = 36 * big;
-        const mx = 18 + mr;
-        const my = 16 + mr;
-        medallion(g, mx, my, mr);
-        this.portrait.setPosition(mx, my).setDisplaySize(mr * 2, mr * 2);
+        // Portrait medallion, Integrity, Ardor, cooldown jewels and touch buttons (hud.js).
         const hp = Math.max(0, p.integrity);
+        const dt = this.game.loop.delta / 1000;
         if (this.lastHp !== null && hp < this.lastHp) { this.hurtT = 1; }
         this.lastHp = hp;
-        this.hurtT = Math.max(0, this.hurtT - this.game.loop.delta / 300);
-        const bx = mx + mr + 22;
-        const bw = 250 * big;
-        glassBar(g, bx, my - 24 * big, bw, 16 * big, hp / p.maxIntegrity, { color: GLASS.rose, n: Math.max(1, Math.round(p.maxIntegrity / 10)), flash: this.hurtT, cracks: true });
-        this.txtHp.setPosition(bx + bw + 32 * big, my - 16 * big).setFontSize(Math.round(15 * big)).setText(`${Math.ceil(hp)}`);
-        const low = p.ardor < 15 ? 0.55 + 0.45 * Math.sin(f.time * 12) : 1;
-        const aw = 200 * big;
-        glassBar(g, bx, my + 4 * big, aw, 10 * big, p.ardor / LIGHT.maxArdor, { color: GLASS.amber, n: 12, glow: f.beamFiring ? 1 : 0.6, alpha: low });
-        // Dash and Flare cooldown jewels at the end of the Ardor bar.
-        const ry = my + 9 * big;
-        roundel(g, bx + aw + 32 * big, ry, 9 * big, 1 - p.dashCd / PLAYER.dash.cooldown, [ 0xf4f0e6, 0xcfd6e0, 0x6f7a90 ]);
-        roundel(g, bx + aw + 60 * big, ry, 9 * big, 1 - p.flareCd / LIGHT.flare.cooldown, GLASS.amber);
-        this.txtPips.setPosition(bx, my + 24 * big).setFontSize(Math.round(15 * big));
+        this.hurtT = Math.max(0, this.hurtT - dt / 0.3);
+        const boss = f.enemies.find(e => e.boss);
+        this.hud.update(dt, {
+            big, hp, maxHp: p.maxIntegrity, hurt: this.hurtT,
+            ardor: Math.max(0, Math.min(1, p.ardor / LIGHT.maxArdor)), ardorAlpha: p.ardor < 15 ? 0.55 + 0.45 * Math.sin(f.time * 12) : 1, beam: f.beamFiring,
+            dashK: Math.max(0, Math.min(1, 1 - p.dashCd / PLAYER.dash.cooldown)), flareK: Math.max(0, Math.min(1, 1 - p.flareCd / LIGHT.flare.cooldown)),
+            boss: boss ? Math.max(0, boss.hp / boss.maxHp) : null, touch: this.isTouch(), buttons: this.buttons(), W, H
+        });
+        this.txtPips.setPosition(14 + 80 * big, this.hud.below + 6 * big).setFontSize(Math.round(15 * big));
 
         // Trigger counters show as pips, so nothing is a dice roll.
         const c = run.counters;
@@ -826,10 +817,8 @@ export class FightScene extends Phaser.Scene
         // The fight's own time still shows on the Cleared banner.
         this.txtSub.setText(`Depth ${f.depth}${f.kind === 'elite' ? ' · Elite' : ''} · ${fmtTime(f.clockStart + f.time)} · ${lvl.name}`);
 
-        const boss = f.enemies.find(e => e.boss);
         if (boss)
         {
-            glassBar(g, W / 2 - 250, H - 32, 500, 12, boss.hp / boss.maxHp, { color: GLASS.bronze, n: 20 });
             this.txtBoss.setText(`The Carillon · ${[ '', 'The Hours', 'The Ropes', 'The Crack' ][boss.phase]}`);
         }
         else { this.txtBoss.setText(''); }
@@ -845,43 +834,6 @@ export class FightScene extends Phaser.Scene
     drawTouch (g)
     {
         const T = this.touch;
-        const p = this.f.player;
-        for (const b of this.buttons())
-        {
-            const ready = b.id === 'dash' ? p.dashCd <= 0 : b.id === 'flare' ? p.flareCd <= 0 : true;
-            const k = b.id === 'dash' ? 1 - p.dashCd / PLAYER.dash.cooldown : b.id === 'flare' ? 1 - p.flareCd / LIGHT.flare.cooldown : 1;
-            glassButton(g, b.x, b.y, b.r, ready, k, b.id === 'flare' ? GLASS.amber : null);
-            const ink = b.id === 'flare' && ready ? 0x3a220a : 0xe8d9b4;
-            const a = ready ? 0.95 : 0.35;
-            if (b.id === 'pause') { g.fillStyle(ink, 0.9); g.fillRect(b.x - 8, b.y - 10, 5, 20); g.fillRect(b.x + 3, b.y - 10, 5, 20); }
-            if (b.id === 'dash')
-            {
-                // A gold arrow: the dash is a straight lunge.
-                const c = ready ? 0xe8c06a : 0x7a6a4a;
-                g.fillStyle(c, a); g.fillRect(b.x - 24, b.y - 4, 26, 8);
-                g.fillTriangle(b.x, b.y - 16, b.x + 26, b.y, b.x, b.y + 16);
-                g.fillTriangle(b.x - 30, b.y - 10, b.x - 18, b.y, b.x - 30, b.y + 10);
-            }
-            if (b.id === 'flare')
-            {
-                // A sunburst rose: the flare is a burst of light.
-                g.fillStyle(ink, a);
-                for (let i = 0; i < 12; i++)
-                {
-                    const t = i * Math.PI / 6;
-                    const c = Math.cos(t); const sn = Math.sin(t);
-                    g.fillTriangle(b.x + c * 34, b.y + sn * 34, b.x + Math.cos(t + 0.26) * 16, b.y + Math.sin(t + 0.26) * 16, b.x + Math.cos(t - 0.26) * 16, b.y + Math.sin(t - 0.26) * 16);
-                }
-                g.fillCircle(b.x, b.y, 12);
-                g.fillStyle(ready ? 0xfff3c4 : 0x4a4252, 1); g.fillCircle(b.x, b.y, 7);
-            }
-            if (b.id !== 'pause')
-            {
-                if (!this.btnLabels) { this.btnLabels = {}; }
-                if (!this.btnLabels[b.id]) { this.btnLabels[b.id] = this.add.text(b.x, b.y + b.r + 12, b.id === 'dash' ? 'Dash' : 'Flare', { fontFamily: CAPS_FONT, fontSize: '17px', color: '#e8d9b4' }).setOrigin(0.5, 0).setDepth(11).setShadow(0, 2, '#000000', 4, false, true); }
-                this.btnLabels[b.id].setAlpha(ready ? 1 : 0.5);
-            }
-        }
         if (T.stick)
         {
             g.lineStyle(2, 0xffffff, 0.25); g.strokeCircle(T.stick.ox, T.stick.oy, 70);
