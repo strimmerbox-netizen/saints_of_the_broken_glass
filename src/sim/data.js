@@ -184,6 +184,25 @@ export const ARENAS = {
         layers: [ { key: 'pillar1', x: 448, y: 0, sortY: 287 }, { key: 'pillar2', x: 805, y: 0, sortY: 425 },
             { key: 'pewsL', x: 0, y: 416, sortY: 9999 }, { key: 'pewsB', x: 282, y: 572, sortY: 9999 } ]
     }),
+    // Second painted room: a ruined nave two screens wide (Gemini 1493 x 640, Upscayl 4x,
+    // stored 2986 wide). The roof broke over the middle, so ceiling rubble lies in heaps.
+    paintedNave: paintedRoom({
+        name: 'The Nave', hazard: 'glassfall', art: 'nave', artW: 2986, traceW: 1493, traceH: 640, worldW: 2560, start: [ 800, 560 ],
+        floor: [ [ 55, 640 ], [ 55, 600 ], [ 95, 602 ], [ 175, 606 ], [ 265, 600 ], [ 347, 556 ], [ 367, 505 ], [ 347, 468 ], [ 287, 435 ],
+            [ 255, 420 ], [ 245, 405 ], [ 270, 375 ], [ 310, 348 ], [ 360, 315 ], [ 410, 285 ], [ 470, 272 ], [ 600, 285 ], [ 760, 290 ],
+            [ 1000, 305 ], [ 1200, 318 ], [ 1400, 345 ], [ 1493, 355 ], [ 1493, 640 ] ],
+        // Three arcade pillars, then the rubble heaps as clusters of stones.
+        pillars: [ { x: 532, y: 345, r: 36 }, { x: 812, y: 372, r: 38 }, { x: 1092, y: 396, r: 38 },
+            { x: 615, y: 440, r: 28 }, { x: 680, y: 428, r: 40 }, { x: 745, y: 437, r: 30 },
+            { x: 1025, y: 480, r: 24 }, { x: 1085, y: 475, r: 32 }, { x: 410, y: 535, r: 26 }, { x: 468, y: 532, r: 28 } ],
+        // Window light on the floor, plus the daylight under the hole in the roof.
+        shafts: [ { x: 380, y: 285, w: 110, h: 70 }, { x: 600, y: 300, w: 160, h: 55 }, { x: 860, y: 315, w: 150, h: 60 },
+            { x: 1150, y: 340, w: 200, h: 80 }, { x: 700, y: 470, w: 200, h: 60 } ],
+        layers: [ { key: 'pillar1', x: 486, y: 0, sortY: 362 }, { key: 'pillar2', x: 764, y: 0, sortY: 390 },
+            { key: 'pillar3', x: 1046, y: 0, sortY: 414 }, { key: 'heap1', x: 558, y: 353, sortY: 460 },
+            { key: 'heap2', x: 978, y: 433, sortY: 505 }, { key: 'heap3', x: 358, y: 493, sortY: 558 },
+            { key: 'pews', x: 83, y: 416, sortY: 595 } ]
+    }),
     tower: {
         name: 'The Bell Tower', hazard: 'none',
         pillars: [ { x: 200, y: 360, r: 22 }, { x: 1080, y: 360, r: 22 } ],

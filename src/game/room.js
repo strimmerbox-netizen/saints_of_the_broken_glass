@@ -1,7 +1,7 @@
 // Painted room test: a Gemini-painted background with cut-out pillars and pews that
 // Carre can walk behind, a camera that follows him around a room bigger than the screen,
 // a tint taken from the painted floor under his feet, and dust drifting in the window light.
-// ?room=old goes back to the grey-box arenas. ?zoom=1 shows the whole room at once.
+// ?room=old goes back to the grey-box arenas, ?room=chapel or ?room=nave picks a room. ?zoom=1 shows the whole room at once.
 import Phaser from 'phaser';
 import { RES } from './res.js';
 
@@ -10,6 +10,15 @@ export const PAINTED = Q.get('room') !== 'old';
 const ZOOM = Math.max(1, Math.min(2.5, Number(Q.get('zoom')) || 1.35));
 const DEBUG = Q.get('debug') === 'room';
 const UI_DEPTH = 9;        // objects at or above this depth are screen space (HUD, menus)
+
+// Which painted room a fight uses: ?room=chapel or ?room=nave picks one, otherwise either at random.
+export function paintedPick ()
+{
+    const r = Q.get('room');
+    if (r === 'chapel') { return 'painted'; }
+    if (r === 'nave') { return 'paintedNave'; }
+    return Math.random() < 0.5 ? 'painted' : 'paintedNave';
+}
 
 export function preloadRoom (scene, arena)
 {

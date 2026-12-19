@@ -34,6 +34,18 @@ describe('painted rooms', () =>
         }
     });
 
+    it('bots clear the ruined nave and stay on its floor', () =>
+    {
+        expect(ARENAS.paintedNave.w).toBe(2560);
+        for (let seed = 1; seed <= 4; seed++)
+        {
+            const f = fightIn('paintedNave', seed);
+            playFight(f);
+            expect(f.over).toBe('cleared');
+            expect(pointInPolygon(f.player.x, f.player.y, f.floor)).toBe(true);
+        }
+    });
+
     it('a room twice the screen uses its own size', () =>
     {
         // A made-up big room: the chapel's outline traced at double size.
