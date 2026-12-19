@@ -4,7 +4,8 @@ import { makeRng } from '../rng.js';
 import { ROUTES } from './routes.js';
 import { ACT, PANES, ROUNDELS, TEMPERS, ECONOMY, FIGHT, PLAYER, SAINTS } from './data.js';
 
-const FIGHT_ARENAS = [ 'nave', 'chapel', 'cloister', 'belfry' ];
+// The painted rooms. Consecutive depths swap rooms so two fights in a row never share one.
+const FIGHT_ARENAS = [ 'painted', 'paintedNave' ];
 const SAINT_IDS = Object.keys(SAINTS);
 
 export function rngFor (run, ...salt)
@@ -50,6 +51,7 @@ function makeMap (run)
     const counts = route ? route.rows.map(row => row.length) : ACT.nodesPerRow;
     const depths = counts.length;
     const rows = [];
+    const roomShift = rngFor(run, 'rooms').int(0, 1);
     for (let r = 0; r < depths; r++)
     {
         const rng = rngFor(run, 'map', r);
@@ -76,9 +78,9 @@ function makeMap (run)
             if (nd.type === 'fight')
             {
                 nd.reward = rng.next() < 0.75 ? rng.pick(SAINT_IDS) : 'roundel';
-                nd.arena = r === depths - 1 ? 'gallery' : rng.pick(FIGHT_ARENAS);
+                nd.arena = FIGHT_ARENAS[(r + roomShift) % FIGHT_ARENAS.length];
             }
-            if (nd.type === 'elite') { nd.arena = rng.pick(FIGHT_ARENAS); nd.reward = 'roundel'; }
+            if (nd.type === 'elite') { nd.arena = FIGHT_ARENAS[(r + roomShift) % FIGHT_ARENAS.length]; nd.reward = 'roundel'; }
         }
         // Spread the two saints across the first row so the first door is a real choice.
         if (r === 0 && n > 1) { row[0].reward = 'aurel'; row[1].reward = 'cendre'; }

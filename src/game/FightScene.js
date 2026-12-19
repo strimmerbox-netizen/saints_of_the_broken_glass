@@ -4,8 +4,8 @@ import { Fight, STEP, shieldSeg } from '../sim/fight.js';
 import { W, H, WALL, PLAYER, LIGHT, ENEMIES, ARENAS, SAINTS, PANES, ROUNDELS, TOOLS, clockLevel } from '../sim/data.js';
 import * as R from '../sim/run.js';
 import { LIT, Lit, preloadLit } from './lit.js';
-import { PAINTED, Room, ZOOM, paintedPick, preloadRoom } from './room.js';
-import { fitScene, px, py } from './res.js';
+import { PAINTED, Room, ZOOM, roomFor, preloadRoom } from './room.js';
+import { fitScene, px, py, loadBar } from './res.js';
 import { Menu, glassPane, sfxOf, bar, fmtTime, drawShape, FONT, UI_FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
 import { Hud, preloadHud } from './hud.js';
 import { loadSettings, fxVolume, flashLevel } from './settings.js';
@@ -22,7 +22,7 @@ export class FightScene extends Phaser.Scene
 {
     constructor () { super('Fight'); }
 
-    preload () { preloadHud(this); preloadLit(this); if (PAINTED) { preloadRoom(this, ARENAS.painted); preloadRoom(this, ARENAS.paintedNave); } }
+    preload () { loadBar(this); preloadHud(this); preloadLit(this); if (PAINTED) { preloadRoom(this, ARENAS.painted); preloadRoom(this, ARENAS.paintedNave); } }
 
     create ()
     {
@@ -42,8 +42,7 @@ export class FightScene extends Phaser.Scene
         this.padAim = undefined;
         this.exitMode = false;
         const opts = R.fightOptions(this.run, (name, d) => this.onFx(name, d));
-        // Painted room test: every fight but the boss happens in a painted room.
-        if (PAINTED && opts.kind !== 'boss') { opts.arena = paintedPick(this.run); }
+        if (opts.kind !== 'boss') { opts.arena = roomFor(this.run, opts.arena); }
         this.f = new Fight(opts);
         // A button still held from the screen before (a reward click, the end of the last fight)
         // must be let go once before the beam fires.
@@ -82,7 +81,8 @@ export class FightScene extends Phaser.Scene
             if (p.wasTouch) { this.registry.set('touch', true); this.touchDown(p); return; }
             if (p.rightButtonDown()) { this.toolPress = true; }
         });
-        this.input.on('pointermove', (p) => { if (p.wasTouch) { this.touchMove(p); } });
+        // Moving the mouse hands aiming back to it after a gamepad's right stick.
+        this.input.on('pointermove', (p) => { if (p.wasTouch) { this.touchMove(p); } else { this.padAim = undefined; } });
         this.input.on('pointerup', (p) => this.touchUp(p));
         this.input.on('pointerupoutside', (p) => this.touchUp(p));
         this.padPrev = {};
@@ -90,6 +90,8 @@ export class FightScene extends Phaser.Scene
         this.flarePress = false;
         this.toolPress = false;
         this.updateHelp();
+        const onPad = () => this.updateHelp();
+        if (this.input.gamepad) { this.input.gamepad.on('connected', onPad); this.events.once('shutdown', () => this.input.gamepad.off('connected', onPad)); }
         // A phone call or a switched tab pauses the fight instead of letting it run on.
         this.onHide = () => { if (document.hidden && !this.paused && !this.f.over) { this.togglePause(); } };
         document.addEventListener('visibilitychange', this.onHide);
@@ -138,7 +140,7 @@ export class FightScene extends Phaser.Scene
         }
         const moveHalf = this.settings.touchSide === 'left' ? p.x >= W / 2 : p.x < W / 2;
         if (moveHalf && !T.stick) { T.stick = { id: p.id, ox: p.x, oy: p.y, x: p.x, y: p.y }; }
-        else if (!moveHalf && !T.aim) { T.aim = { id: p.id, ox: p.x, oy: p.y, x: p.x, y: p.y }; }
+        else if (!moveHalf && !T.aim) { T.aim = { id: p.id, ox: p.x, oy: p.y, x: p.x, y: p.y, moved: false }; }
     }
 
     touchMove (ptr)
@@ -146,23 +148,34 @@ export class FightScene extends Phaser.Scene
         const p = { id: ptr.id, x: px(ptr), y: py(ptr) };
         const T = this.touch;
         if (T.stick && T.stick.id === p.id) { T.stick.x = p.x; T.stick.y = p.y; }
-        if (T.aim && T.aim.id === p.id) { T.aim.x = p.x; T.aim.y = p.y; }
+        if (T.aim && T.aim.id === p.id) { T.aim.x = p.x; T.aim.y = p.y; if (Math.hypot(p.x - T.aim.ox, p.y - T.aim.oy) > 16) { T.aim.moved = true; } }
     }
 
     touchUp (p)
     {
         const T = this.touch;
         if (T.stick && T.stick.id === p.id) { T.stick = null; }
-        if (T.aim && T.aim.id === p.id) { T.aim = null; }
+        if (T.aim && T.aim.id === p.id)
+        {
+            // Beam set to stay on: a drag leaves it firing, a tap turns it off.
+            T.beamOn = !!this.settings.beamToggle && T.aim.moved;
+            T.aim = null;
+        }
     }
 
     isTouch () { return !!this.registry.get('touch'); }
 
+    // The controls, once: only in a run's first fight, only for the input in use, and they fade.
     updateHelp ()
     {
-        this.txtHelp.setText(this.isTouch()
-            ? ''
-            : 'WASD move · Space/Shift dash · hold left mouse: beam · right mouse/Q: tool · E/F: Flare · P/Esc pause · Gamepad: sticks, RT beam, RB/X tool, A dash, B/LB Flare, Start pause');
+        const pad = this.input.gamepad && this.input.gamepad.total > 0;
+        let text = '';
+        if (!this.isTouch() && this.f.depth <= 1)
+        {
+            text = pad ? 'Left stick move · right stick aim · RT beam · RB tool · A dash · B Flare · Start pause'
+                : 'WASD move · hold left mouse: beam · right mouse: tool · Space dash · E Flare · Esc pause';
+        }
+        this.txtHelp.setText(text);
     }
 
     readInput ()
@@ -195,6 +208,7 @@ export class FightScene extends Phaser.Scene
                 const ay = T.aim.y - T.aim.oy;
                 if (Math.hypot(ax, ay) > 16) { aim = Math.atan2(ay, ax); T.lastAim = aim; beam = true; assist = 0.22; }
             }
+            else if (T.beamOn && this.settings.beamToggle) { beam = true; }
         }
         else
         {
@@ -358,6 +372,7 @@ export class FightScene extends Phaser.Scene
             if (this.endT <= 0 && !this.left) { this.leave(); }
         }
         if (!this.f.beamFiring || f.over) { this.sfx.setHum(false); }
+        this.txtHelp.setAlpha(Math.max(0, Math.min(1, (14 - f.time) / 2)));
         this.updateParticles(delta / 1000);
         this.litDt = delta / 1000;
         this.render();
@@ -545,7 +560,20 @@ export class FightScene extends Phaser.Scene
             const lit = s.dousedT <= 0;
             const col = s.lens ? 0xfff3c0 : C.shaft;
             // The painting already shows the window light; a doused shaft just goes dark.
-            if (this.room) { if (!lit) { g.fillStyle(0x05050a, 0.55); g.fillEllipse(s.x + s.w / 2, s.y + s.h / 2, s.w * 1.3, s.h * 1.5); } continue; }
+            if (this.room)
+            {
+                const cx = s.x + s.w / 2; const cy = s.y + s.h / 2;
+                if (!lit) { g.fillStyle(0x05050a, 0.55); g.fillEllipse(cx, cy, s.w * 1.3, s.h * 1.5); continue; }
+                // The painting has more window light than real shafts, so the ones that fill
+                // Ardor shimmer softly, and brighten while Carré stands in them gathering.
+                const inside = f.inShaft(p.x, p.y) === s && !f.beamFiring;
+                const k = 0.5 + 0.5 * Math.sin(t * 2.2 + s.x * 0.01);
+                g.fillStyle(col, (inside ? 0.16 : 0.07) + 0.05 * k);
+                g.fillEllipse(cx, cy, s.w * 1.05, s.h * 1.05);
+                g.lineStyle(2, col, (inside ? 0.55 : 0.22) + 0.15 * k);
+                g.strokeEllipse(cx, cy, s.w * 1.05, s.h * 1.05);
+                continue;
+            }
             g.fillStyle(col, lit ? (s.lens ? 0.16 : 0.1) : 0.02);
             g.fillRect(s.x, s.y, s.w, s.h);
             g.lineStyle(1, col, lit ? 0.4 : 0.12);
@@ -735,12 +763,21 @@ export class FightScene extends Phaser.Scene
         const a0 = e.spawnT > 0 ? 1 - e.spawnT / 0.25 : 1;
         const fl = e.flash > 0;
         const D = ENEMIES[e.type];
+        // Placeholder enemies over a busy painting: a ground shadow and a dark rim keep them
+        // readable against the floor and its window light.
+        if (!D.boss)
+        {
+            const R0 = e.type === 'shardling' ? e.r * 1.9 : e.r;
+            g.fillStyle(0x000000, 0.4 * a0); g.fillEllipse(e.x, e.y + R0 * 0.7, R0 * 2.8, R0 * 1.2);
+            g.fillStyle(0x0b0c0e, 0.55 * a0); g.fillCircle(e.x, e.y, R0 + 4);
+            g.lineStyle(1.5, 0xf1e6cc, 0.5 * a0); g.strokeCircle(e.x, e.y, R0 + 4);
+        }
         switch (e.type)
         {
             case 'shardling':
             {
                 const a = Math.atan2(e.vy, e.vx);
-                const r = e.r + 2;
+                const r = e.r * 1.9;
                 g.fillStyle(fl ? C.flash : C.shardling, 0.9 * a0);
                 g.fillTriangle(e.x + Math.cos(a) * r * 1.3, e.y + Math.sin(a) * r * 1.3, e.x + Math.cos(a + 2.4) * r, e.y + Math.sin(a + 2.4) * r, e.x + Math.cos(a - 2.4) * r, e.y + Math.sin(a - 2.4) * r);
                 break;

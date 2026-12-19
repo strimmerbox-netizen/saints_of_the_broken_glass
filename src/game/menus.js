@@ -5,7 +5,7 @@ import Phaser from 'phaser';
 import { W, H, TOOLS, LENSES } from '../sim/data.js';
 import * as R from '../sim/run.js';
 import { Menu, glassPane, sfxOf, fmtTime, FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
-import { fitScene } from './res.js';
+import { fitScene, loadBar } from './res.js';
 import { preloadHud } from './hud.js';
 import { makeGlow, preloadLit } from './lit.js';
 import { PAINTED, preloadRoom } from './room.js';
@@ -147,7 +147,7 @@ class MenuScreen extends Phaser.Scene
 // The cards before the title. They cover the time it takes to load the paintings, so the
 // title, map and first room open without a wait. A tap, click or key skips a card.
 // Tool by tool credit lives on the Credits screen; the card stays general.
-export const AI_NOTE = 'Grisaille is made with the help of AI tools, in its art, its animation and its code, and shaped and polished by human hands.';
+export const AI_NOTE = 'Grisaille is made with the help of AI tools, in its art, its animation and its code. People shape and polish all of it.';
 const AI_CHOICE = 'We know that isn\'t for everyone, and we respect that. If you would rather not play '
     + 'games made this way, we would rather you knew now than found out later.';
 
@@ -167,6 +167,7 @@ export class SplashScene extends Phaser.Scene
         makeGlow(this);
         this.cameras.main.setBackgroundColor('#050507');
         // Everything the opening screens and the first fight need, loaded behind the cards.
+        loadBar(this);
         preloadRose(this);
         preloadLit(this);
         if (PAINTED) { preloadRoom(this, ARENAS.painted); preloadRoom(this, ARENAS.paintedNave); }
@@ -389,7 +390,7 @@ export class NewRunScene extends MenuScreen
         const pick = (tool) => this.scene.restart({ tool });
         this.menu([
             { x: 190, y: 170, w: 430, h: 300, title: 'Shardcast', body: TOOLS.shardcast.text + '\n\nThe starting tool. Panes and Roundels change how it behaves.', color: 0xd0d8e0, onPick: () => pick('shardcast') },
-            { x: 660, y: 170, w: 430, h: 300, title: 'Kiln Embers', body: TOOLS.embers.text + '\n\nThe safest pick for new players.', color: 0xff9a3c, onPick: () => pick('embers') },
+            { x: 660, y: 170, w: 430, h: 300, title: 'Kiln Embers', body: TOOLS.embers.text, color: 0xff9a3c, onPick: () => pick('embers') },
             { style: 'list', x: W / 2 - 90, y: 520, w: 180, h: 46, size: 24, title: 'Back', onPick: () => this.back() }
         ]);
         hint(this, chooseHint(this));
@@ -471,7 +472,7 @@ export class SavesScene extends MenuScreen
         if (!d || (!d.run && !d.meta.runs))
         {
             tx(x + 26, y + 22, `Save ${n}`, { fontFamily: TITLE_FONT, fontSize: '40px', color: '#c9ced8' });
-            tx(x + w / 2, y + 160, 'Empty\nA fresh start begins here', { fontFamily: FONT, fontStyle: 'italic', fontSize: '20px', color: DIM, align: 'center', lineSpacing: 6 }).setOrigin(0.5);
+            tx(x + w / 2, y + 160, 'Empty', { fontFamily: FONT, fontStyle: 'italic', fontSize: '20px', color: DIM, align: 'center', lineSpacing: 6 }).setOrigin(0.5);
             return;
         }
         const m = d.meta;
@@ -609,7 +610,7 @@ export class OptionsScene extends MenuScreen
         if (this.from === 'Fight') { this.add.rectangle(0, 0, W, H, 0x050507, 0.82).setOrigin(0, 0); }
         else { roseBackdrop(this); }
         heading(this, 'Options', 22);
-        const px = 300, pw = 680, py = 96, ph = 504;
+        const px = 300, pw = 680, py = 80, ph = 546;
         const g = this.add.graphics();
         glassPane(g, px, py, pw, ph);
         const items = [];
@@ -632,6 +633,7 @@ export class OptionsScene extends MenuScreen
         y += 6;
         head('Controls');
         row('Aim help (touch and gamepad)', 'Nudges your aim toward a nearby enemy when you aim with a thumb or a stick.', flag('assist', 'On', 'Off'));
+        row('Beam on touch', 'Hold: the beam fires while your thumb drags. Stays on: it keeps firing after you lift your thumb, so the same thumb can dash. Tap to stop it.', { value: () => s.beamToggle ? 'Stays on' : 'Hold', onAdjust: () => { s.beamToggle = !s.beamToggle; saveSettings(); } });
         row('Touch buttons', 'Which thumb gets Dash, Flare and Tool on a phone. Left side swaps the screen halves too.', { value: () => s.touchSide === 'left' ? 'Left side' : 'Right side', onAdjust: () => { s.touchSide = s.touchSide === 'left' ? 'right' : 'left'; saveSettings(); } });
         items.push({ style: 'list', x: W / 2 - 70, y: py + ph + 6, w: 140, h: 44, size: 24, title: 'Back', desc: '', onPick: () => this.back() });
         this.descT = this.add.text(W / 2, H - 14, '', { fontFamily: FONT, fontStyle: 'italic', fontSize: '17px', color: '#c9ced8', align: 'center', wordWrap: { width: 1000 } }).setOrigin(0.5, 1);

@@ -288,6 +288,9 @@ export class Fight
             {
                 const i = this.rng.int(0, F.length - 1);
                 const a = F[i]; const b = F[(i + 1) % F.length]; const u = this.rng.range(0.15, 0.85);
+                // Only real walls: not the open picture edge (the room goes on past it), not tiny nooks.
+                const edgeOfPicture = (a.y >= this.H - 2 && b.y >= this.H - 2) || (a.x >= this.W - 2 && b.x >= this.W - 2) || (a.x <= 2 && b.x <= 2);
+                if (edgeOfPicture || Math.hypot(b.x - a.x, b.y - a.y) < 120) { continue; }
                 let x = a.x + (b.x - a.x) * u; let y = a.y + (b.y - a.y) * u;
                 const nx = -(b.y - a.y); const ny = b.x - a.x; const l = Math.hypot(nx, ny) || 1;
                 for (const sgn of [ 1, -1 ]) { const tx = x + sgn * nx / l * 22; const ty = y + sgn * ny / l * 22; if (!this.blocked(tx, ty, 14)) { x = tx; y = ty; break; } }

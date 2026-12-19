@@ -12,21 +12,21 @@ export const ZOOM = Math.max(1, Math.min(2.5, Number(Q.get('zoom')) || 1.1));
 const DEBUG = Q.get('debug') === 'room';
 const UI_DEPTH = 9;        // objects at or above this depth are screen space (HUD, menus)
 
-// Which painted room a fight uses. ?room=chapel or ?room=nave forces one. Otherwise each
-// fight's room comes from the run's seed (same run, same rooms), never the room just played.
+// Which room a fight uses. The map already names a painted room for each fight, so the
+// room shown on the map is the room you get. ?room=chapel or ?room=nave forces one,
+// ?room=old goes back to the grey-box arenas, and a run saved before rooms were on the
+// map gets a painted room from its seed.
 const PAINTED_ROOMS = [ 'painted', 'paintedNave' ];
-export function paintedPick (run)
+const OLD_ROOM = { painted: 'chapel', paintedNave: 'nave' };
+export function roomFor (run, arena)
 {
     const r = Q.get('room');
     if (r === 'chapel') { return 'painted'; }
     if (r === 'nave') { return 'paintedNave'; }
+    if (!PAINTED) { return OLD_ROOM[arena] || arena; }
+    if (PAINTED_ROOMS.includes(arena)) { return arena; }
     const nd = R.node(run);
-    if (!nd.room)
-    {
-        const pool = PAINTED_ROOMS.filter(k => k !== run.lastRoom);
-        nd.room = R.rngFor(run, 'room', run.row, run.col).pick(pool);
-    }
-    run.lastRoom = nd.room;
+    if (!nd.room) { nd.room = R.rngFor(run, 'room', run.row, run.col).pick(PAINTED_ROOMS); }
     return nd.room;
 }
 

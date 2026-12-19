@@ -15,3 +15,21 @@ export function fitScene (scene)
 // A pointer's position in layout units (pointer.x is in canvas pixels).
 export function px (p) { return p.x / RES; }
 export function py (p) { return p.y / RES; }
+
+// A thin amber bar while a scene's art downloads, so a slow phone connection shows
+// progress instead of a black screen. Call at the top of preload().
+export function loadBar (scene)
+{
+    const w = 1280; const h = 720;
+    const g = scene.add.graphics().setDepth(100);
+    scene.cameras.main.setOrigin(0, 0).setZoom(RES);
+    const draw = (v) =>
+    {
+        g.clear();
+        g.fillStyle(0x2a2216, 1); g.fillRect(w / 2 - 160, h / 2 - 2, 320, 4);
+        g.fillStyle(0xffd98a, 1); g.fillRect(w / 2 - 160, h / 2 - 2, 320 * v, 4);
+    };
+    draw(0);
+    scene.load.on('progress', draw);
+    scene.load.once('complete', () => { scene.load.off('progress', draw); g.destroy(); });
+}

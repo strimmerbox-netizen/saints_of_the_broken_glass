@@ -1,6 +1,6 @@
 // Screens outside the fights: title, map, rewards, shop, rest, events and the run summary.
 import Phaser from 'phaser';
-import { W, H, PANES, ROUNDELS, SAINTS, TOOLS, LENSES, ECONOMY, LINES, clockLevel } from '../sim/data.js';
+import { W, H, PANES, ROUNDELS, SAINTS, TOOLS, LENSES, ECONOMY, LINES, ARENAS, clockLevel } from '../sim/data.js';
 import * as R from '../sim/run.js';
 import { ROUTES, routeFor } from '../sim/routes.js';
 import { Menu, drawShape, bar, fmtTime, sfxOf, FONT, UI_FONT, TITLE_FONT, INK, DIM } from './ui.js';
@@ -34,9 +34,11 @@ class Screen extends Phaser.Scene
         const lvl = clockLevel(run.clock);
         const roundels = Object.entries(run.roundels).map(([ id, n ]) => `${ROUNDELS[id].name.replace(' Roundel', '').replace("'s", '')} x${n}`).join(', ');
         const panes = run.panes.map(id => PANES[id].name).join(', ');
-        this.add.text(232, H - 52, `Integrity ${Math.ceil(run.integrity)}/${run.maxIntegrity}   Jewels ${run.jewels}   Clock ${fmtTime(run.clock)} (${lvl.name}, enemies ${Math.round((lvl.hp - 1) * 100)}% tougher)   ${TOOLS[run.tool].name}${run.tempers.length ? ' (' + run.tempers.join(', ') + ')' : ''}`,
-            { fontFamily: UI_FONT, fontSize: '14px', color: '#c9ced8' });
-        this.add.text(232, H - 32, `Panes: ${panes || 'none yet'}${roundels ? '   ·   Roundels: ' + roundels : ''}`, { fontFamily: UI_FONT, fontSize: '13px', color: DIM, wordWrap: { width: W - 260 } });
+        // Route planning needs these four: how cracked Carré is, what he can spend, how late it is, what he carries.
+        const sh = (t) => t.setShadow(0, 2, '#000000', 4, false, true);
+        sh(this.add.text(232, H - 56, `Integrity ${Math.ceil(run.integrity)}/${run.maxIntegrity}   ·   ${run.jewels} Jewels   ·   ${fmtTime(run.clock)} ${lvl.name}   ·   ${TOOLS[run.tool].name}${run.tempers.length ? ' (' + run.tempers.join(', ') + ')' : ''}`,
+            { fontFamily: UI_FONT, fontSize: '18px', color: '#e8e2d4' }));
+        if (panes || roundels) { sh(this.add.text(232, H - 32, [ panes, roundels ].filter(Boolean).join('   ·   '), { fontFamily: UI_FONT, fontSize: '16px', color: '#cfc6b4', wordWrap: { width: W - 260 } })); }
     }
 
     menu (items, opts) { this.m = new Menu(this, items, opts); return this.m; }
@@ -87,8 +89,6 @@ export class MapScene extends Screen
         const actQ = +new URLSearchParams(location.search).get('act');
         this.look = ACT_LOOK[actQ] || ACT_LOOK[run.act || 1];
         this.add.text(W / 2, 6, this.look.name, { fontFamily: TITLE_FONT, fontSize: '32px', color: '#f1dfb6' }).setOrigin(0.5, 0);
-        this.add.text(W / 2, 44, 'Colored doors lead to a saint\'s Panes. The ring is a Roundel.',
-            { fontFamily: UI_FONT, fontSize: '14px', color: DIM, align: 'center', wordWrap: { width: 1100 } }).setOrigin(0.5, 0);
 
         const flat = new URLSearchParams(location.search).get('map') === 'flat';
         const mapQ = new URLSearchParams(location.search).get('map');
@@ -508,7 +508,7 @@ export class MapScene extends Screen
         const it = this.m && this.m.items[this.m.focus];
         if (it)
         {
-            const arena = it.arena ? ` · ${{ nave: 'The Nave', chapel: 'Side Chapel', cloister: 'The Cloister', belfry: 'Belfry Stair', gallery: 'Rose Window Gallery', tower: 'The Bell Tower' }[it.arena]}` : '';
+            const arena = it.arena && ARENAS[it.arena] ? ` · ${ARENAS[it.arena].name}` : '';
             this.focusText.setText(`${it.label}${arena}`);
         }
     }

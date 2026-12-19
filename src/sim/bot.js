@@ -120,6 +120,27 @@ export function botInput (f, mem)
             const side = (mem.side = mem.side || 1);
             mx += -(e.y - p.y) / d * side; my += (e.x - p.x) / d * side;
         }
+        else if (mem.unseen > 3)
+        {
+            // Walls in the way for a while: go to a spot the beam can reach it from.
+            if (!mem.spot || mem.spot.id !== e.id || f.time > mem.spot.t)
+            {
+                let best = null;
+                for (let i = 0; i < 40; i++)
+                {
+                    const x = 60 + ((i * 7919 + Math.floor(f.time * 13)) % 997) / 997 * (f.W - 120);
+                    const y = 60 + ((i * 104729 + Math.floor(f.time * 7)) % 991) / 991 * (f.H - 120);
+                    if (f.blocked(x, y, 20)) { continue; }
+                    const tr = traceBeam(world, x, y, Math.atan2(e.y - y, e.x - x), LIGHT.beam);
+                    if (!tr.hits.some(h => h.id === e.id)) { continue; }
+                    const c = Math.hypot(x - p.x, y - p.y);
+                    if (!best || c < best.c) { best = { x, y, c }; }
+                }
+                mem.spot = { id: e.id, t: f.time + 2, x: best ? best.x : e.x, y: best ? best.y : e.y };
+            }
+            const sx = mem.spot.x - p.x; const sy = mem.spot.y - p.y; const sd = Math.hypot(sx, sy) || 1;
+            mx += sx / sd * 2; my += sy / sd * 2;
+        }
         else if (d > 160) { const k = mem.unseen > 1.5 ? 2 : 0.8; mx += (e.x - p.x) / d * k; my += (e.y - p.y) / d * k; }
     }
     [ mx, my ] = f.steer(p, mx, my);
