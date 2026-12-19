@@ -82,7 +82,7 @@ export class TitleScene extends Screen
 // ---------------------------------------------------------------------- map
 
 // Depth map camera. Units: one depth step = 1. focal sets how big the near steps look.
-const DEPTH = { horizon: 90, focal: 250, height: 3, near: 0.35, step: 1.7, back: 0.35, soft: 0.7, lean: 1.3, laneX: 2.9, laneZ: 0.45, follow: 2.2, nodeScale: 2.6, glide: 0.9 };
+const DEPTH = { horizon: 90, focal: 250, height: 3, near: 0.35, step: 2.3, back: 0.1, soft: 0.7, lean: 1.6, laneX: 4.2, laneZ: 0.6, follow: 2.2, nodeScale: 2.6, glide: 0.9 };
 
 // Each act dresses the map differently. Matins: grey stone at dawn, warm light from the far end.
 // The Held Breath: the choir under still black water. Nearer the Stars: open roof, night sky.
