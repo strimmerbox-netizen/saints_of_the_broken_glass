@@ -9,6 +9,7 @@ import { fitScene, px, py, loadBar } from './res.js';
 import { Menu, glassPane, sfxOf, bar, fmtTime, drawShape, FONT, UI_FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
 import { Hud, preloadHud } from './hud.js';
 import { Foes, preloadFoes } from './foes.js';
+import { ToolArt, preloadTools, TOOL_ART } from './tools.js';
 import { loadSettings, fxVolume, flashLevel } from './settings.js';
 
 const C = {
@@ -23,7 +24,7 @@ export class FightScene extends Phaser.Scene
 {
     constructor () { super('Fight'); }
 
-    preload () { loadBar(this); preloadHud(this); preloadLit(this); preloadFoes(this); if (PAINTED) { preloadRoom(this, ARENAS.painted); preloadRoom(this, ARENAS.paintedNave); } }
+    preload () { loadBar(this); preloadHud(this); preloadLit(this); preloadFoes(this); preloadTools(this); if (PAINTED) { preloadRoom(this, ARENAS.painted); preloadRoom(this, ARENAS.paintedNave); } }
 
     create ()
     {
@@ -57,6 +58,7 @@ export class FightScene extends Phaser.Scene
         if (!this.room) { this.drawStatic(); }
         this.lit = LIT ? new Lit(this, this.room) : null;
         this.foes = new Foes(this);
+        this.toolArt = new ToolArt(this);
         this.litDt = 0;
 
         const font = { fontFamily: UI_FONT, fontSize: '15px', color: '#d8cfbd' };
@@ -649,6 +651,7 @@ export class FightScene extends Phaser.Scene
 
         for (const e of f.enemies) { this.drawEnemy(g, e, t); }
         this.foes.draw(f, t, this.paused ? 0 : this.litDt);
+        this.toolArt.draw(f, t);
 
         for (const h of f.hostile)
         {
@@ -668,8 +671,8 @@ export class FightScene extends Phaser.Scene
             g.lineStyle(2, 0xd0b080, 0.8); g.strokeCircle(w.x, w.y, w.r);
         }
 
-        for (const b of f.shots) { g.lineStyle(2, C.bolt, 1); g.lineBetween(b.x - b.dx * 10, b.y - b.dy * 10, b.x, b.y); }
-        if (f.embers) { for (const em of f.embers) { const a = Math.min(1, em.life); g.fillStyle(0xff7a20, 0.16 * a); g.fillCircle(em.x, em.y, em.r); g.lineStyle(2, 0xffa050, 0.5 * a); g.strokeCircle(em.x, em.y, em.r); for (let i = 0; i < 5; i++) { const q = t * 3 + i * 1.26; g.fillStyle(0xffc070, a); g.fillCircle(em.x + Math.cos(q) * em.r * 0.35, em.y + Math.sin(q * 1.3) * em.r * 0.25, 4); } } }
+        if (!TOOL_ART) { for (const b of f.shots) { g.lineStyle(2, C.bolt, 1); g.lineBetween(b.x - b.dx * 10, b.y - b.dy * 10, b.x, b.y); } }
+        if (f.embers) { for (const em of f.embers) { const a = Math.min(1, em.life); g.fillStyle(0xff7a20, 0.16 * a); g.fillCircle(em.x, em.y, em.r); g.lineStyle(2, 0xffa050, 0.5 * a); g.strokeCircle(em.x, em.y, em.r); if (!TOOL_ART) { for (let i = 0; i < 5; i++) { const q = t * 3 + i * 1.26; g.fillStyle(0xffc070, a); g.fillCircle(em.x + Math.cos(q) * em.r * 0.35, em.y + Math.sin(q * 1.3) * em.r * 0.25, 4); } } } }
 
         for (const q of this.particles)
         {

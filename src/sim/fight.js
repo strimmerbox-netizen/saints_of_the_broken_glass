@@ -973,8 +973,8 @@ export class Fight
                 if (this.temper('splinter'))
                 {
                     const a = Math.atan2(b.dy, b.dx);
-                    this.addLitter(e.x, e.y, Math.cos(a + 0.7), Math.sin(a + 0.7), LIGHT.litter.toolLife);
-                    this.addLitter(e.x, e.y, Math.cos(a - 0.7), Math.sin(a - 0.7), LIGHT.litter.toolLife);
+                    this.addLitter(e.x, e.y, Math.cos(a + 0.7), Math.sin(a + 0.7), LIGHT.litter.toolLife, true);
+                    this.addLitter(e.x, e.y, Math.cos(a - 0.7), Math.sin(a - 0.7), LIGHT.litter.toolLife, true);
                 }
                 if (b.pierce-- <= 0) { gone = true; break; }
             }
@@ -982,7 +982,7 @@ export class Fight
             const out = b.x < WALL || b.y < WALL || b.x > this.W - WALL || b.y > this.H - WALL || this.blocked(b.x, b.y, 0);
             if (out || b.dist >= S.range)
             {
-                if (!out) { this.addLitter(b.x, b.y, b.dx, b.dy, LIGHT.litter.toolLife); }
+                if (!out) { this.addLitter(b.x, b.y, b.dx, b.dy, LIGHT.litter.toolLife, true); }
                 this.shots.splice(i, 1);
             }
         }
@@ -1513,13 +1513,14 @@ export class Fight
         }
     }
 
-    addLitter (x, y, dx, dy, life)
+    // tool: a Shardcast sliver stuck in the floor (drawn as Carre's clean glass, not enemy cullet).
+    addLitter (x, y, dx, dy, life, tool = false)
     {
         const L = LIGHT.litter;
         const l = Math.hypot(dx, dy) || 1;
         const hx = dx / l * L.length / 2;
         const hy = dy / l * L.length / 2;
-        this.litter.push({ ax: x - hx, ay: y - hy, bx: x + hx, by: y + hy, life, total: life });
+        this.litter.push({ ax: x - hx, ay: y - hy, bx: x + hx, by: y + hy, life, total: life, tool });
         while (this.litter.length > L.max) { this.litter.shift(); }
     }
 
