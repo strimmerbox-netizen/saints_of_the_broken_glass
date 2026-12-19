@@ -2,7 +2,7 @@
 import Phaser from 'phaser';
 import { W, H, PANES, ROUNDELS, SAINTS, TOOLS, ECONOMY, LINES, clockLevel } from '../sim/data.js';
 import * as R from '../sim/run.js';
-import { Menu, drawShape, bar, fmtTime, sfxOf, FONT, UI_FONT, INK, DIM } from './ui.js';
+import { Menu, drawShape, bar, fmtTime, sfxOf, FONT, UI_FONT, TITLE_FONT, INK, DIM } from './ui.js';
 import { fitScene } from './res.js';
 
 const SLOT_NAMES = { beam: 'Beam', flare: 'Flare', dash: 'Dash', tool: 'Tool', passive: 'Passive' };
@@ -17,7 +17,7 @@ class Screen extends Phaser.Scene
 
     title (text, sub)
     {
-        this.add.text(W / 2, 40, text, { fontFamily: FONT, fontSize: '34px', color: INK }).setOrigin(0.5, 0);
+        this.add.text(W / 2, 34, text, { fontFamily: TITLE_FONT, fontSize: '44px', color: '#f1dfb6' }).setOrigin(0.5, 0);
         if (sub) { this.add.text(W / 2, 86, sub, { fontFamily: UI_FONT, fontSize: '16px', color: DIM, align: 'center', wordWrap: { width: 1000 } }).setOrigin(0.5, 0); }
     }
 
@@ -92,8 +92,8 @@ export class MapScene extends Screen
         fitScene(this);
         const run = this.run;
         R.save(run);
-        this.add.text(W / 2, 16, 'Act 1: Matins', { fontFamily: FONT, fontSize: '26px', color: INK }).setOrigin(0.5, 0);
-        this.add.text(W / 2, 50, 'Colored doors lead to a saint\'s Panes. The ring is a Roundel.',
+        this.add.text(W / 2, 16, 'Act 1: Matins', { fontFamily: TITLE_FONT, fontSize: '32px', color: '#f1dfb6' }).setOrigin(0.5, 0);
+        this.add.text(W / 2, 54, 'Colored doors lead to a saint\'s Panes. The ring is a Roundel.',
             { fontFamily: UI_FONT, fontSize: '14px', color: DIM, align: 'center', wordWrap: { width: 1100 } }).setOrigin(0.5, 0);
 
         const flat = new URLSearchParams(location.search).get('map') === 'flat';

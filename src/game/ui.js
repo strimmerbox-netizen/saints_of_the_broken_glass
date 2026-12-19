@@ -4,8 +4,12 @@ import Phaser from 'phaser';
 import { Sfx } from '../audio.js';
 import { px, py } from './res.js';
 
-export const FONT = 'Georgia, "Times New Roman", serif';
-export const UI_FONT = 'system-ui, sans-serif';
+// Fonts (SIL Open Font License, bundled through @fontsource, see fonts.js):
+// Grenze Gotisch for names and titles, Alegreya for reading, Alegreya SC for small labels.
+export const TITLE_FONT = '"Grenze Gotisch", Georgia, serif';
+export const FONT = 'Alegreya, Georgia, serif';
+export const UI_FONT = FONT;
+export const CAPS_FONT = '"Alegreya SC", Alegreya, Georgia, serif';
 export const INK = '#e8e2d4';
 export const DIM = '#8d93a0';
 

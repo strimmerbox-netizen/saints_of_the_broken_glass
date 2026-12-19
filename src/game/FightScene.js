@@ -7,7 +7,8 @@ import * as R from '../sim/run.js';
 import { LIT, Lit, preloadLit } from './lit.js';
 import { PAINTED, Room, paintedPick, preloadRoom } from './room.js';
 import { fitScene, px, py } from './res.js';
-import { Menu, sfxOf, bar, fmtTime, drawShape, FONT, UI_FONT, INK, DIM } from './ui.js';
+import { Menu, sfxOf, bar, fmtTime, drawShape, FONT, UI_FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
+import { GLASS, glassBar, roundel, medallion, glassButton } from './hud.js';
 
 const C = {
     bg: 0x16171b, floor: 0x1f2127, stone: 0x3d4048, stoneEdge: 0x5a5e68, lead: 0x6f7a90, pew: 0x3a3430,
@@ -22,7 +23,7 @@ export class FightScene extends Phaser.Scene
 {
     constructor () { super('Fight'); }
 
-    preload () { preloadLit(this); if (PAINTED) { preloadRoom(this, ARENAS.painted); preloadRoom(this, ARENAS.paintedNave); } }
+    preload () { if (!this.textures.exists('carre_portrait')) { this.load.image('carre_portrait', 'art/carre_portrait.png'); } preloadLit(this); if (PAINTED) { preloadRoom(this, ARENAS.painted); preloadRoom(this, ARENAS.paintedNave); } }
 
     create ()
     {
@@ -54,13 +55,19 @@ export class FightScene extends Phaser.Scene
         this.lit = LIT ? new Lit(this, this.room) : null;
         this.litDt = 0;
 
-        const font = { fontFamily: UI_FONT, fontSize: '15px', color: '#c9ced8' };
-        this.txtTop = this.add.text(W / 2, 8, '', { ...font, fontSize: '16px', align: 'center' }).setOrigin(0.5, 0).setDepth(11);
-        this.txtPips = this.add.text(16, 70, '', { ...font, fontSize: '13px', color: DIM }).setDepth(11);
-        this.txtHelp = this.add.text(16, H - 10, '', { ...font, fontSize: '13px', color: '#7d838f' }).setOrigin(0, 1).setDepth(11);
-        this.txtLine = this.add.text(W / 2, H - 84, '', { fontFamily: FONT, fontSize: '20px', color: INK, align: 'center', fontStyle: 'italic' }).setOrigin(0.5).setDepth(11);
-        this.txtBig = this.add.text(W / 2, H / 2 - 40, '', { fontFamily: FONT, fontSize: '40px', color: INK, align: 'center' }).setOrigin(0.5).setDepth(21);
-        this.txtBoss = this.add.text(W / 2, H - 34, '', { ...font, fontSize: '13px' }).setOrigin(0.5, 1).setDepth(11);
+        const font = { fontFamily: UI_FONT, fontSize: '15px', color: '#d8cfbd' };
+        const shadow = (t, b = 4) => t.setShadow(0, 2, '#000000', b, false, true);
+        this.portrait = this.add.image(0, 0, 'carre_portrait').setDepth(11);
+        this.txtTop = shadow(this.add.text(W / 2, 8, '', { fontFamily: TITLE_FONT, fontSize: '30px', color: '#f1dfb6', align: 'center' }).setOrigin(0.5, 0).setDepth(11), 6);
+        this.txtSub = shadow(this.add.text(W / 2, 44, '', { fontFamily: CAPS_FONT, fontSize: '15px', color: '#cfc6b4', align: 'center' }).setOrigin(0.5, 0).setDepth(11));
+        this.txtHp = shadow(this.add.text(0, 0, '', { fontFamily: CAPS_FONT, fontSize: '15px', color: '#f1dfb6' }).setOrigin(0, 0.5).setDepth(11));
+        this.txtPips = shadow(this.add.text(16, 70, '', { fontFamily: CAPS_FONT, fontSize: '15px', color: '#d8cfbd' }).setDepth(11));
+        this.txtHelp = shadow(this.add.text(16, H - 10, '', { ...font, fontSize: '14px', color: '#9a9284' }).setOrigin(0, 1).setDepth(11));
+        this.txtLine = shadow(this.add.text(W / 2, H - 84, '', { fontFamily: FONT, fontSize: '22px', color: INK, align: 'center', fontStyle: 'italic' }).setOrigin(0.5).setDepth(11), 6);
+        this.txtBig = shadow(this.add.text(W / 2, H / 2 - 40, '', { fontFamily: TITLE_FONT, fontSize: '56px', color: '#f1dfb6', align: 'center' }).setOrigin(0.5).setDepth(21), 8);
+        this.txtBoss = shadow(this.add.text(W / 2, H - 40, '', { fontFamily: TITLE_FONT, fontSize: '22px', color: '#f1dfb6' }).setOrigin(0.5, 1).setDepth(11));
+        this.hurtT = 0;
+        this.lastHp = null;
 
         this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,SHIFT,E,Q,P,ESC,K,M,F1');
         this.input.keyboard.addCapture('SPACE,UP,DOWN,LEFT,RIGHT,F1');
@@ -304,9 +311,9 @@ export class FightScene extends Phaser.Scene
         this.sfx.setHum(false);
         if (f.over === 'cleared')
         {
-            this.txtBig.setText(f.kind === 'boss' ? 'THE CARILLON FALLS' : `CLEARED  ${fmtTime(f.time)}\n+${run.jewels - jBefore} Jewels`);
+            this.txtBig.setText(f.kind === 'boss' ? 'The Carillon Falls' : `Cleared  ${fmtTime(f.time)}\n+${run.jewels - jBefore} Jewels`);
         }
-        else { this.txtBig.setText('CARRÉ SHATTERED'); }
+        else { this.txtBig.setText('Carré Shattered'); }
     }
 
     leave ()
@@ -779,13 +786,29 @@ export class FightScene extends Phaser.Scene
         const p = f.player;
         const run = this.run;
         g.clear();
-        const big = this.isTouch() ? 1.4 : 1;
-        bar(g, 16, 16, 240 * big, 12 * big, Math.max(0, p.integrity) / p.maxIntegrity, 0xd5d9e0);
-        bar(g, 16, 16 + 18 * big, 70 * big, 6 * big, 1 - p.dashCd / PLAYER.dash.cooldown, 0x9aa1ad);
-        bar(g, 16 + 80 * big, 16 + 18 * big, 160 * big, 6 * big, 1 - p.flareCd / LIGHT.flare.cooldown, 0xfff1c1);
-        const low = p.ardor < 15 ? 0.6 + 0.4 * Math.sin(f.time * 12) : 1;
-        bar(g, 16, 16 + 30 * big, 240 * big, 12 * big, p.ardor / LIGHT.maxArdor, C.beamGlow, low);
-        this.txtPips.setY(16 + 48 * big).setFontSize(Math.round(13 * big));
+        const big = this.isTouch() ? 1.3 : 1;
+        // Portrait medallion, then Integrity (rose glass, one pane per 10) and Ardor (amber glass).
+        const mr = 36 * big;
+        const mx = 18 + mr;
+        const my = 16 + mr;
+        medallion(g, mx, my, mr);
+        this.portrait.setPosition(mx, my).setDisplaySize(mr * 2, mr * 2);
+        const hp = Math.max(0, p.integrity);
+        if (this.lastHp !== null && hp < this.lastHp) { this.hurtT = 1; }
+        this.lastHp = hp;
+        this.hurtT = Math.max(0, this.hurtT - this.game.loop.delta / 300);
+        const bx = mx + mr + 22;
+        const bw = 250 * big;
+        glassBar(g, bx, my - 24 * big, bw, 16 * big, hp / p.maxIntegrity, { color: GLASS.rose, n: Math.max(1, Math.round(p.maxIntegrity / 10)), flash: this.hurtT });
+        this.txtHp.setPosition(bx + bw + 32 * big, my - 16 * big).setFontSize(Math.round(15 * big)).setText(`${Math.ceil(hp)}`);
+        const low = p.ardor < 15 ? 0.55 + 0.45 * Math.sin(f.time * 12) : 1;
+        const aw = 200 * big;
+        glassBar(g, bx, my + 4 * big, aw, 10 * big, p.ardor / LIGHT.maxArdor, { color: GLASS.amber, n: 12, glow: f.beamFiring ? 1 : 0.6, alpha: low });
+        // Dash and Flare cooldown jewels at the end of the Ardor bar.
+        const ry = my + 9 * big;
+        roundel(g, bx + aw + 32 * big, ry, 9 * big, 1 - p.dashCd / PLAYER.dash.cooldown, [ 0xf4f0e6, 0xcfd6e0, 0x6f7a90 ]);
+        roundel(g, bx + aw + 60 * big, ry, 9 * big, 1 - p.flareCd / LIGHT.flare.cooldown, GLASS.amber);
+        this.txtPips.setPosition(bx, my + 24 * big).setFontSize(Math.round(15 * big));
 
         // Trigger counters show as pips, so nothing is a dice roll.
         const c = run.counters;
@@ -798,12 +821,13 @@ export class FightScene extends Phaser.Scene
         this.txtPips.setText(pips.join('   '));
 
         const lvl = clockLevel(f.clockStart + f.time);
-        this.txtTop.setText(`${this.arena.name} · depth ${f.depth}${f.kind === 'elite' ? ' · ELITE' : ''}   ${fmtTime(f.time)}\nClock ${fmtTime(f.clockStart + f.time)} · ${lvl.name}${this.paused ? '   PAUSED' : ''}`);
+        this.txtTop.setText(this.paused ? 'Paused' : this.arena.name);
+        this.txtSub.setText(`Depth ${f.depth}${f.kind === 'elite' ? ' · Elite' : ''} · ${fmtTime(f.time)} · Clock ${fmtTime(f.clockStart + f.time)} · ${lvl.name}`);
 
         const boss = f.enemies.find(e => e.boss);
         if (boss)
         {
-            bar(g, W / 2 - 250, H - 30, 500, 10, boss.hp / boss.maxHp, C.bronze);
+            glassBar(g, W / 2 - 250, H - 32, 500, 12, boss.hp / boss.maxHp, { color: GLASS.bronze, n: 20 });
             this.txtBoss.setText(`The Carillon · ${[ '', 'The Hours', 'The Ropes', 'The Crack' ][boss.phase]}`);
         }
         else { this.txtBoss.setText(''); }
@@ -823,16 +847,21 @@ export class FightScene extends Phaser.Scene
         for (const b of this.buttons())
         {
             const ready = b.id === 'dash' ? p.dashCd <= 0 : b.id === 'flare' ? p.flareCd <= 0 : true;
-            g.fillStyle(0xffffff, ready ? 0.12 : 0.04); g.fillCircle(b.x, b.y, b.r);
-            g.lineStyle(3, b.id === 'flare' ? C.beamGlow : 0xd5d9e0, ready ? 0.75 : 0.25); g.strokeCircle(b.x, b.y, b.r);
-            if (b.id === 'pause') { g.fillStyle(0xd5d9e0, 0.8); g.fillRect(b.x - 8, b.y - 10, 5, 20); g.fillRect(b.x + 3, b.y - 10, 5, 20); }
-            else if (!ready)
+            const k = b.id === 'dash' ? 1 - p.dashCd / PLAYER.dash.cooldown : b.id === 'flare' ? 1 - p.flareCd / LIGHT.flare.cooldown : 1;
+            glassButton(g, b.x, b.y, b.r, ready, k, b.id === 'flare' ? GLASS.amber : null);
+            const ink = b.id === 'flare' && ready ? 0x3a220a : 0xe8d9b4;
+            const a = ready ? 0.95 : 0.35;
+            if (b.id === 'pause') { g.fillStyle(ink, 0.9); g.fillRect(b.x - 8, b.y - 10, 5, 20); g.fillRect(b.x + 3, b.y - 10, 5, 20); }
+            if (b.id === 'dash') { g.fillStyle(ink, a); g.fillTriangle(b.x - 18, b.y - 16, b.x + 20, b.y, b.x - 18, b.y + 16); g.fillStyle(0x2c2733, 1); g.fillTriangle(b.x - 18, b.y - 16, b.x - 8, b.y, b.x - 18, b.y + 16); }
+            if (b.id === 'flare')
             {
-                const k = b.id === 'dash' ? 1 - p.dashCd / PLAYER.dash.cooldown : 1 - p.flareCd / LIGHT.flare.cooldown;
-                g.lineStyle(5, 0xffffff, 0.5); g.beginPath(); g.arc(b.x, b.y, b.r - 7, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); g.strokePath();
+                g.lineStyle(3, ink, a); g.strokeCircle(b.x, b.y, 10); g.strokeCircle(b.x, b.y, 21);
+                for (let i = 0; i < 8; i++)
+                {
+                    const t = i * Math.PI / 4;
+                    g.lineBetween(b.x + Math.cos(t) * 26, b.y + Math.sin(t) * 26, b.x + Math.cos(t) * 33, b.y + Math.sin(t) * 33);
+                }
             }
-            if (b.id === 'dash') { g.fillStyle(0xd5d9e0, ready ? 0.8 : 0.3); g.fillTriangle(b.x - 14, b.y - 14, b.x + 16, b.y, b.x - 14, b.y + 14); }
-            if (b.id === 'flare') { g.lineStyle(3, C.beamGlow, ready ? 0.9 : 0.3); g.strokeCircle(b.x, b.y, 14); g.strokeCircle(b.x, b.y, 24); }
         }
         if (T.stick)
         {
