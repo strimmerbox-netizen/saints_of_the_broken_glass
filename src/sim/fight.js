@@ -3,7 +3,7 @@
 import { makeRng } from '../rng.js';
 import { traceBeam } from '../beam.js';
 import { pushCircleFromCircle, pushCircleFromSegment, pointInPolygon, nearestOnPolygon, containCircleInPolygon } from '../geom.js';
-import { W, H, WALL, PLAYER, LIGHT, STATUS, TOOLS, ENEMIES, ARENAS, DEPTH_POOL, FIGHT, PANES, LINES, clockLevel } from './data.js';
+import { W, H, WALL, PLAYER, LIGHT, STATUS, TOOLS, LENSES, ENEMIES, ARENAS, DEPTH_POOL, FIGHT, PANES, LINES, clockLevel } from './data.js';
 
 export const STEP = 1 / 60;
 
@@ -39,7 +39,7 @@ export class Fight
             ardor: Math.max(LIGHT.startArdor, c.ardor),
             speed: PLAYER.speed * (1 + 0.06 * pil),
             dashT: 0, dashCd: 0, dashDx: 1, dashDy: 0, invuln: 0, hurtFlash: 0,
-            slowT: 0, pushX: 0, pushY: 0, flareCd: 0, toolT: 0.5, beamLocked: false, aim: -Math.PI / 2,
+            slowT: 0, pushX: 0, pushY: 0, flareCd: 0, toolT: 0, beamLocked: false, brimT: 0, burnT: 0, burnId: null, aim: -Math.PI / 2,
             beamHeld: 0, pulseT: 0, haloCd: 0, emberA: 0, trail: []
         };
         if (this.arenaId === 'tower') { this.player.y = this.H - 120; }
@@ -60,7 +60,10 @@ export class Fight
         this.lines = [];       // saint lines on screen
         this.dashQueued = -99;
         this.flareQueued = -99;
+        this.toolQueued = null;
+        this.embers = [];      // Kiln Embers fires on the floor
         this.beamTrace = null;
+        this.beamTraces = [];
         this.beamFiring = false;
         this.lastToll = -99;
         this.reflectGate = 0;
@@ -169,6 +172,7 @@ export class Fight
         this.time += dt;
         if (input.dash) { this.dashQueued = this.time; }
         if (input.flare) { this.flareQueued = this.time; }
+        if (input.tool) { this.toolQueued = this.time; }
         this.inp = input;
 
         this.updateSpawns(dt);
@@ -206,7 +210,7 @@ export class Fight
         this.time += dt;
         if (input.dash) { this.dashQueued = this.time; }
         // No firing on the way out: the beam only exists during the fight.
-        this.inp = { ...input, beam: false, flare: false };
+        this.inp = { ...input, beam: false, flare: false, tool: false };
         this.updatePlayer(dt);
     }
 
@@ -217,6 +221,9 @@ export class Fight
         // Drop the beam outright, or its last trace keeps being drawn while Carre walks out.
         this.beamFiring = false;
         this.beamTrace = null;
+        this.beamTraces = [];
+        this.beamDim = false;
+        this.beamBrim = false;
         this.player.beamHeld = 0;
         this.player.pulseT = 0;
         this.fx('hum', { level: 0 });
@@ -540,43 +547,85 @@ export class Fight
         return { walls: this.walls, litter: mirrors, pillars: this.pillars, enemies: this.enemies.filter(e => !e.dead && e.spawnT <= 0) };
     }
 
+    // The beam traces this frame: one, or three for the Prism. Dim when the gauge is empty.
+    beamShape (dim)
+    {
+        const p = this.player;
+        const L = LENSES[this.build.lens || 'clear'];
+        const lens = this.build.lens || 'clear';
+        let opts = LIGHT.beam;
+        if (lens === 'burning') { opts = { ...opts, maxGlassBends: L.bends }; }
+        if (lens === 'prism') { opts = { ...opts, maxLen: opts.maxLen * L.lenMul }; }
+        if (dim) { opts = { ...opts, maxLen: opts.maxLen * LIGHT.dim.lenMul, maxGlassBends: 0, maxTotal: 0, stopAtFirst: true }; }
+        const world = this.beamWorld();
+        if (lens !== 'prism') { return [ traceBeam(world, p.x, p.y, p.aim, opts) ]; }
+        const out = [];
+        const step = L.spreadDeg * Math.PI / 180;
+        for (let i = 0; i < L.count; i++) { out.push(traceBeam(world, p.x, p.y, p.aim + (i - (L.count - 1) / 2) * step, opts)); }
+        return out;
+    }
+
     updateBeam (dt)
     {
         const p = this.player;
-        if (!this.inp.beam) { p.beamLocked = false; }
-        const firing = this.inp.beam && p.dashT <= 0 && !p.beamLocked && p.ardor > 0;
+        p.beamLocked = false;
+        const firing = this.inp.beam && p.dashT <= 0;
         const wasFiring = this.beamFiring;
         this.beamFiring = firing;
 
         if (firing)
         {
-            p.ardor = Math.max(0, p.ardor - LIGHT.beamDrain * dt);
-            if (p.ardor <= 0) { p.beamLocked = true; }
+            if (!wasFiring) { p.brimT = p.ardor >= LIGHT.maxArdor - 0.5 ? LIGHT.brim.time : 0; }
+            const dim = p.ardor <= 0;
+            this.beamDim = dim;
+            p.brimT = dim ? 0 : Math.max(0, (p.brimT || 0) - dt);
+            this.beamBrim = p.brimT > 0;
+            if (!dim) { p.ardor = Math.max(0, p.ardor - LIGHT.beamDrain * dt); }
             p.beamHeld += dt;
-            const tr = traceBeam(this.beamWorld(), p.x, p.y, p.aim, LIGHT.beam);
+            const lens = this.build.lens || 'clear';
+            const traces = this.beamShape(dim);
+            this.beamTraces = traces;
+            const tr = traces[0];
             this.beamTrace = tr;
+            // Burning Glass heats up while the beam stays on the same first enemy.
+            let mul = dim ? LIGHT.dim.dpsMul : 1;
+            if (this.beamBrim) { mul *= LIGHT.brim.dpsMul; }
+            if (lens === 'prism') { mul *= LENSES.prism.dpsMul; }
+            if (lens === 'burning')
+            {
+                const B = LENSES.burning;
+                const first = tr.hits.length ? tr.hits[0].id : null;
+                if (first !== null && first === p.burnId) { p.burnT += dt; }
+                else { p.burnId = first; p.burnT = 0; }
+                this.beamHeat = Math.min(1, p.burnT / B.rampTime);
+                mul *= B.rampMin + (B.rampMax - B.rampMin) * this.beamHeat;
+            }
             const byId = new Map(this.enemies.map(e => [ e.id, e ]));
             const touched = new Set();
-            for (const h of tr.hits)
+            for (const t of traces)
             {
-                const e = byId.get(h.id);
-                if (!e || e.dead) { continue; }
-                touched.add(e.id);
-                let dmg = LIGHT.beam.dps * dt;
-                if (this.has('prismPride') && h.bendsBefore >= 2) { dmg *= 2; }
-                if (this.has('heraldsGilt') && e.mat === 'glass') { this.glare(e, STATUS.glare.time); }
-                this.damage(e, dmg, 'beam', h.dx, h.dy, 0.6);
-                e.beamContact += dt;
-                if (e.beamContact >= 0.25) { e.beamContact -= 0.25; this.beamHit(e); }
+                for (const h of t.hits)
+                {
+                    const e = byId.get(h.id);
+                    if (!e || e.dead) { continue; }
+                    touched.add(e.id);
+                    let dmg = LIGHT.beam.dps * dt * mul;
+                    if (this.has('prismPride') && h.bendsBefore >= 2) { dmg *= 2; }
+                    if (this.has('heraldsGilt') && e.mat === 'glass') { this.glare(e, STATUS.glare.time); }
+                    this.damage(e, dmg, 'beam', h.dx, h.dy, 0.6);
+                    e.beamContact += dt;
+                    if (e.beamContact >= 0.25) { e.beamContact -= 0.25; this.beamHit(e); }
+                }
             }
             for (const e of this.enemies) { if (!touched.has(e.id)) { e.beamContact = 0; } }
-            if (this.has('mirrorOfVanity') && tr.reflectPts.length)
+            const reflectPts = traces.flatMap(t => t.reflectPts);
+            if (this.has('mirrorOfVanity') && reflectPts.length)
             {
                 this.reflectGate -= dt;
                 if (this.reflectGate <= 0)
                 {
                     this.reflectGate = 0.5;
-                    for (const q of tr.reflectPts) { this.glareArea(q.x, q.y, 50); this.rings.push(ring(q.x, q.y, 50, 0.2, 'aurel')); }
+                    for (const q of reflectPts) { this.glareArea(q.x, q.y, 50); this.rings.push(ring(q.x, q.y, 50, 0.2, 'aurel')); }
                 }
             }
             if (this.has('bronzePeal'))
@@ -589,7 +638,7 @@ export class Fight
                     this.toll(end.x, end.y, 60, 0.65);
                 }
             }
-            this.fx('hum', { level: 0.4 + 0.6 * (tr.bends + tr.reflections) / LIGHT.beam.maxTotal });
+            this.fx('hum', { level: dim ? 0.2 : 0.4 + 0.6 * (tr.bends + tr.reflections) / LIGHT.beam.maxTotal });
         }
         else
         {
@@ -600,16 +649,28 @@ export class Fight
             }
             p.beamHeld = 0;
             p.pulseT = 0;
+            p.brimT = 0;
+            p.burnT = 0; p.burnId = null;
             this.beamTrace = null;
+            this.beamTraces = [];
+            this.beamDim = false;
+            this.beamBrim = false;
+            this.beamHeat = 0;
             this.fx('hum', { level: 0 });
             const s = this.inShaft(p.x, p.y);
             if (s) { p.ardor = Math.min(LIGHT.maxArdor, p.ardor + (s.lens ? LIGHT.lensFill : LIGHT.shaftFill) * dt); }
-            if (this.build.tool === 'embers')
+            if (this.inFirelight(p.x, p.y))
             {
                 const trickle = this.temper('banked') ? 8 : TOOLS.embers.trickle;
                 p.ardor = Math.min(LIGHT.maxArdor, p.ardor + trickle * dt);
             }
         }
+    }
+
+    inFirelight (x, y)
+    {
+        for (const f of this.embers) { if (Math.hypot(x - f.x, y - f.y) < f.r) { return true; } }
+        return false;
     }
 
     // Counted beam hits drive the Lantern Roundel: every 8th fires a jumping mote.
@@ -767,45 +828,55 @@ export class Fight
 
     // ------------------------------------------------------------------ tool
 
+    // The tool is pressed, never automatic. A press shortly before the cooldown ends still goes off.
     updateTool (dt)
     {
         const p = this.player;
+        p.toolT = Math.max(0, p.toolT - dt);
+        const T = TOOLS[this.build.tool];
+        if (this.build.tool === 'embers') { this.updateFires(dt); }
+        if (this.toolQueued === null || this.time - this.toolQueued > PLAYER.dash.buffer || p.toolT > 0) { return; }
+        this.toolQueued = null;
+        p.toolT = T.cooldown;
         if (this.build.tool === 'embers')
         {
-            const E = TOOLS.embers;
-            const n = E.count + (this.temper('stoked') ? 1 : 0);
-            p.emberA += E.spin * dt;
-            this.embers = [];
-            for (let i = 0; i < n; i++)
-            {
-                const a = p.emberA + i * Math.PI * 2 / n;
-                const ex = p.x + Math.cos(a) * E.orbit;
-                const ey = p.y + Math.sin(a) * E.orbit;
-                this.embers.push({ x: ex, y: ey });
-                for (const e of this.enemies)
-                {
-                    if (e.dead || e.spawnT > 0 || Math.hypot(e.x - ex, e.y - ey) > e.r + 7) { continue; }
-                    const key = e.id * 8 + i;
-                    if ((this.contact.get(key) || 0) > this.time) { continue; }
-                    this.contact.set(key, this.time + E.hitGap);
-                    const dx = e.x - p.x;
-                    const dy = e.y - p.y;
-                    const d = Math.hypot(dx, dy) || 1;
-                    this.damage(e, E.damage, 'tool', dx / d, dy / d, 40);
-                    this.toolHit(e, p.x, p.y);
-                }
-            }
+            let tx = p.x + Math.cos(p.aim) * T.throw;
+            let ty = p.y + Math.sin(p.aim) * T.throw;
+            // Land on the floor: step back toward Carre until the spot is open.
+            for (let k = 1; k > 0 && this.blocked(tx, ty, 0); k -= 0.1) { tx = p.x + Math.cos(p.aim) * T.throw * k; ty = p.y + Math.sin(p.aim) * T.throw * k; }
+            this.embers.push({ x: tx, y: ty, r: T.radius * (this.temper('stoked') ? 4 / 3 : 1), life: T.life, total: T.life });
+            this.fx('shot');
             return;
         }
-        const S = TOOLS.shardcast;
-        p.toolT -= dt;
-        if (p.toolT > 0) { return; }
-        const target = this.nearest(p.x, p.y, S.range);
-        p.toolT = S.interval;
-        if (!target) { p.toolT = 0.1; return; }
-        const a = Math.atan2(target.y - p.y, target.x - p.x);
-        this.shots.push({ x: p.x, y: p.y, dx: Math.cos(a), dy: Math.sin(a), dist: 0, pierce: this.temper('keen') ? 1 : 0, hit: new Set() });
+        for (let i = 0; i < T.count; i++)
+        {
+            const a = p.aim + (i - (T.count - 1) / 2) * T.spread;
+            this.shots.push({ x: p.x, y: p.y, dx: Math.cos(a), dy: Math.sin(a), dist: 0, pierce: this.temper('keen') ? 1 : 0, hit: new Set() });
+        }
         this.fx('shot');
+    }
+
+    updateFires (dt)
+    {
+        const T = TOOLS.embers;
+        for (let i = this.embers.length - 1; i >= 0; i--)
+        {
+            const f = this.embers[i];
+            f.life -= dt;
+            if (f.life <= 0) { this.embers.splice(i, 1); continue; }
+            for (const e of this.enemies)
+            {
+                if (e.dead || e.spawnT > 0 || Math.hypot(e.x - f.x, e.y - f.y) > f.r + e.r) { continue; }
+                const key = 'fire' + e.id;
+                if ((this.contact.get(key) || 0) > this.time) { continue; }
+                this.contact.set(key, this.time + T.hitGap);
+                const dx = e.x - f.x;
+                const dy = e.y - f.y;
+                const d = Math.hypot(dx, dy) || 1;
+                this.damage(e, T.damage, 'tool', dx / d, dy / d, 30);
+                this.toolHit(e, e.x, e.y);
+            }
+        }
     }
 
     toolHit (e, x, y)
@@ -911,6 +982,10 @@ export class Fight
             for (const e of this.enemies) { if (e !== w && Math.hypot(e.x - w.x, e.y - w.y) < ENEMIES.wraith.aura) { e.buffT = 0.3; } }
         }
 
+        // Attack tokens: only a few enemies wind up at the same moment, so every warning reads.
+        let windups = this.enemies.filter(e => !e.dead && !e.boss && !e.elite && (e.state === 'windup' || e.state === 'charge')).length;
+        const token = () => { if (windups >= FIGHT.maxWindups) { return false; } windups++; return true; };
+
         for (const e of this.enemies)
         {
             if (e.dead) { continue; }
@@ -962,19 +1037,12 @@ export class Fight
                     }
                     else
                     {
-                        if (!glared && pdist > d.shaftSeek)
-                        {
-                            const s = this.nearestShaft(e.x, e.y);
-                            if (s)
-                            {
-                                const sx = s.x + s.w / 2 + e.jx - e.x;
-                                const sy = s.y + s.h / 2 + e.jy - e.y;
-                                const sd = Math.hypot(sx, sy);
-                                tx = sd > 6 ? sx / sd * speed : 0; ty = sd > 6 ? sy / sd * speed : 0;
-                            }
-                        }
+                        // Every enemy comes for Carre. Close in, a Hollow lunges a short way.
+                        e.lungeCd = Math.max(0, (e.lungeCd || 0) - dt);
+                        if (e.lungeT > 0) { e.lungeT -= dt; tx *= d.lungeMul; ty *= d.lungeMul; turn = 10; }
+                        else if (!glared && e.lungeCd <= 0 && pdist < d.lungeRange && pdist > d.grabRange + p.r && e.staggerT <= 0) { e.lungeT = d.lungeTime; e.lungeCd = d.lungeCd; }
                         this.separate(e, 'hollow', e.r * 2.2, 40, (sx, sy) => { tx += sx; ty += sy; });
-                        if (pdist < d.grabRange + p.r && e.cd <= 0 && e.staggerT <= 0) { e.state = 'windup'; e.stateT = d.windup * windMul; this.fx('grasp'); }
+                        if (pdist < d.grabRange + p.r && e.cd <= 0 && e.staggerT <= 0 && token()) { e.state = 'windup'; e.stateT = d.windup * windMul; this.fx('grasp'); }
                     }
                     break;
 
@@ -994,7 +1062,7 @@ export class Fight
                             this.fx('spit');
                         }
                     }
-                    else if (e.cd <= 0 && e.staggerT <= 0)
+                    else if (e.cd <= 0 && e.staggerT <= 0 && token())
                     {
                         e.state = 'windup'; e.stateT = d.windup * windMul; e.aimX = p.x; e.aimY = p.y;
                     }
@@ -1017,7 +1085,7 @@ export class Fight
                         if (pdist < e.r + p.r + 4) { this.hurt(d.contact, 'Censer Bearer charge', e); }
                         if (e.stateT <= 0) { e.state = 'walk'; e.cd = d.cd; }
                     }
-                    else if (pdist < d.range && e.cd <= 0 && e.staggerT <= 0)
+                    else if (pdist < d.range && e.cd <= 0 && e.staggerT <= 0 && token())
                     {
                         // Smoke trails toward where it will charge: the aim locks now.
                         e.state = 'windup'; e.stateT = d.windup * windMul;

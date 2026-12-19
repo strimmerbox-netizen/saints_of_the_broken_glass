@@ -2,7 +2,6 @@
 import Phaser from 'phaser';
 import { Fight, STEP, shieldSeg } from '../sim/fight.js';
 import { W, H, WALL, PLAYER, LIGHT, ENEMIES, ARENAS, SAINTS, PANES, ROUNDELS, TOOLS, clockLevel } from '../sim/data.js';
-import { traceBeam } from '../beam.js';
 import * as R from '../sim/run.js';
 import { LIT, Lit, preloadLit } from './lit.js';
 import { PAINTED, Room, ZOOM, paintedPick, preloadRoom } from './room.js';
@@ -72,7 +71,7 @@ export class FightScene extends Phaser.Scene
         this.hurtT = 0;
         this.lastHp = null;
 
-        this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,SHIFT,E,Q,P,ESC,K,M,F1');
+        this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,SHIFT,E,F,Q,P,ESC,K,M,F1');
         this.input.keyboard.addCapture('SPACE,UP,DOWN,LEFT,RIGHT,F1');
         this.input.mouse.disableContextMenu();
         this.input.addPointer(3);
@@ -81,7 +80,7 @@ export class FightScene extends Phaser.Scene
         {
             this.sfx.unlock();
             if (p.wasTouch) { this.registry.set('touch', true); this.touchDown(p); return; }
-            if (p.rightButtonDown()) { this.flarePress = true; }
+            if (p.rightButtonDown()) { this.toolPress = true; }
         });
         this.input.on('pointermove', (p) => { if (p.wasTouch) { this.touchMove(p); } });
         this.input.on('pointerup', (p) => this.touchUp(p));
@@ -89,6 +88,7 @@ export class FightScene extends Phaser.Scene
         this.padPrev = {};
         this.dashPress = false;
         this.flarePress = false;
+        this.toolPress = false;
         this.updateHelp();
         this.events.once('shutdown', () => { this.sfx.setHum(false); if (this.pauseMenu) { this.pauseMenu.destroy(); } });
     }
@@ -102,6 +102,7 @@ export class FightScene extends Phaser.Scene
         return [
             { id: 'dash', x: W - 105, y: H - 175, r: 64, label: 'DASH' },
             { id: 'flare', x: W - 245, y: H - 88, r: 56, label: 'FLARE' },
+            { id: 'tool', x: W - 250, y: H - 230, r: 50, label: 'TOOL' },
             { id: 'pause', x: W - 46, y: 46, r: 32, label: 'II' }
         ];
     }
@@ -118,6 +119,7 @@ export class FightScene extends Phaser.Scene
             {
                 if (b.id === 'dash') { this.dashPress = true; }
                 else if (b.id === 'flare') { this.flarePress = true; }
+                else if (b.id === 'tool') { this.toolPress = true; }
                 else { this.togglePause(); }
                 return;
             }
@@ -147,7 +149,7 @@ export class FightScene extends Phaser.Scene
     {
         this.txtHelp.setText(this.isTouch()
             ? ''
-            : 'WASD move · Space/Shift dash · hold left mouse: beam · right mouse/E: Flare · P/Esc pause · Gamepad: sticks, RT beam, A dash, B/LB Flare, Start pause');
+            : 'WASD move · Space/Shift dash · hold left mouse: beam · right mouse/Q: tool · E/F: Flare · P/Esc pause · Gamepad: sticks, RT beam, RB/X tool, A dash, B/LB Flare, Start pause');
     }
 
     readInput ()
@@ -189,7 +191,8 @@ export class FightScene extends Phaser.Scene
         }
         const JD = Phaser.Input.Keyboard.JustDown;
         if (JD(k.SPACE) || JD(k.SHIFT)) { this.dashPress = true; }
-        if (JD(k.E) || JD(k.Q)) { this.flarePress = true; }
+        if (JD(k.E) || JD(k.F)) { this.flarePress = true; }
+        if (JD(k.Q)) { this.toolPress = true; }
 
         const gp = this.input.gamepad;
         const pad = gp && gp.total > 0 ? gp.getPad(0) : null;
@@ -204,10 +207,12 @@ export class FightScene extends Phaser.Scene
             const a = pad.buttons[0] && pad.buttons[0].pressed;
             const b = (pad.buttons[1] && pad.buttons[1].pressed) || (pad.buttons[4] && pad.buttons[4].pressed);
             const st = pad.buttons[9] && pad.buttons[9].pressed;
+            const x = (pad.buttons[2] && pad.buttons[2].pressed) || (pad.buttons[5] && pad.buttons[5].pressed);
+            if (x && !this.padPrev.x) { this.toolPress = true; }
             if (a && !this.padPrev.a) { this.dashPress = true; }
             if (b && !this.padPrev.b) { this.flarePress = true; }
             if (st && !this.padPrev.st) { this.togglePause(); }
-            this.padPrev = { a, b, st };
+            this.padPrev = { a, b, st, x };
         }
 
         // Aim assist for thumbs and sticks: nudge toward an enemy close to the aim line.
@@ -215,7 +220,7 @@ export class FightScene extends Phaser.Scene
 
         const len = Math.hypot(mx, my);
         if (len > 1) { mx /= len; my /= len; }
-        const inp = { mx, my, aim, beam, dash: this.dashPress, flare: this.flarePress };
+        const inp = { mx, my, aim, beam, dash: this.dashPress, flare: this.flarePress, tool: this.toolPress };
         return inp;
     }
 
@@ -284,13 +289,13 @@ export class FightScene extends Phaser.Scene
                 if (this.hitStop > 0) { this.hitStop -= STEP; }
                 else
                 {
-                    f.step(STEP, stepped ? { ...inp, dash: false, flare: false } : inp);
+                    f.step(STEP, stepped ? { ...inp, dash: false, flare: false, tool: false } : inp);
                     stepped = true;
                 }
                 this.acc -= STEP;
                 if (f.over) { break; }
             }
-            if (stepped) { this.dashPress = false; this.flarePress = false; }
+            if (stepped) { this.dashPress = false; this.flarePress = false; this.toolPress = false; }
             if (f.over) { this.onEnd(); }
         }
         else if (this.exitMode)
@@ -301,7 +306,7 @@ export class FightScene extends Phaser.Scene
             this.acc += Math.min(delta / 1000, 0.1);
             let stepped = false;
             while (this.acc >= STEP) { f.stroll(STEP, stepped ? { ...inp, dash: false } : inp); stepped = true; this.acc -= STEP; }
-            if (stepped) { this.dashPress = false; this.flarePress = false; }
+            if (stepped) { this.dashPress = false; this.flarePress = false; this.toolPress = false; }
             const ex = this.arena.exit;
             if (Math.hypot(f.player.x - ex.x, f.player.y - ex.y) < 60 && !this.left) { this.leave(); }
         }
@@ -588,7 +593,7 @@ export class FightScene extends Phaser.Scene
         }
 
         for (const b of f.shots) { g.lineStyle(2, C.bolt, 1); g.lineBetween(b.x - b.dx * 10, b.y - b.dy * 10, b.x, b.y); }
-        if (f.embers) { for (const em of f.embers) { g.fillStyle(0xff9a3c, 0.3); g.fillCircle(em.x, em.y, 9); g.fillStyle(0xffc070, 1); g.fillCircle(em.x, em.y, 4); } }
+        if (f.embers) { for (const em of f.embers) { const a = Math.min(1, em.life); g.fillStyle(0xff7a20, 0.16 * a); g.fillCircle(em.x, em.y, em.r); g.lineStyle(2, 0xffa050, 0.5 * a); g.strokeCircle(em.x, em.y, em.r); for (let i = 0; i < 5; i++) { const q = t * 3 + i * 1.26; g.fillStyle(0xffc070, a); g.fillCircle(em.x + Math.cos(q) * em.r * 0.35, em.y + Math.sin(q * 1.3) * em.r * 0.25, 4); } } }
 
         for (const q of this.particles)
         {
@@ -601,23 +606,33 @@ export class FightScene extends Phaser.Scene
         const beamCol = beamPane ? SAINTS[PANES[beamPane].saint].color : C.beamGlow;
         if (!f.beamFiring && !f.over)
         {
-            const tr = traceBeam(f.beamWorld(), p.x, p.y, p.aim, LIGHT.beam);
-            const pts = tr.points.slice(0, 3);
-            g.lineStyle(1, beamCol, 0.3);
-            for (let i = 0; i < pts.length - 1; i++) { g.lineBetween(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y); }
+            // Aim preview up to the first bend, in the shape the beam will take (lens, dim or full).
+            for (const tr of f.beamShape(p.ardor <= 0))
+            {
+                const pts = tr.points.slice(0, 3);
+                g.lineStyle(1, beamCol, 0.3);
+                for (let i = 0; i < pts.length - 1; i++) { g.lineBetween(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y); }
+            }
         }
-        if (f.beamTrace)
+        for (const tr of (f.beamTraces || []))
         {
-            const pts = f.beamTrace.points;
+            const pts = tr.points;
             const pulse = beamPane === 'bronzePeal' ? 1 + 0.6 * Math.max(0, 1 - p.pulseT * 4) : 1;
-            g.lineStyle(12 * pulse, beamCol, 0.13 * (0.85 + 0.15 * Math.sin(t * 50)));
-            for (let i = 0; i < pts.length - 1; i++) { g.lineBetween(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y); }
-            g.lineStyle(5, beamCol, 0.45);
-            for (let i = 0; i < pts.length - 1; i++) { g.lineBetween(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y); }
-            g.lineStyle(2, C.beamCore, 1);
-            for (let i = 0; i < pts.length - 1; i++) { g.lineBetween(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y); }
+            // Dim beam: thin and pale. Brimming: wide. Burning Glass: narrow, whiter as it heats.
+            const lens = this.run.lens || 'clear';
+            const wide = (f.beamDim ? 0.4 : f.beamBrim ? 2 : lens === 'burning' ? 0.6 : lens === 'prism' ? 0.7 : 1) * pulse;
+            const alpha = f.beamDim ? 0.45 : 1;
+            const line = (w, c, a) => { g.lineStyle(w, c, a); for (let i = 0; i < pts.length - 1; i++) { g.lineBetween(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y); } };
+            line(12 * wide, beamCol, 0.13 * alpha * (0.85 + 0.15 * Math.sin(t * 50)));
+            line(5 * wide, beamCol, 0.45 * alpha);
+            line(Math.max(1, 2 * wide), C.beamCore, alpha);
+            if (lens === 'burning' && f.beamHeat > 0 && tr.hits.length)
+            {
+                const h = tr.hits[0];
+                g.fillStyle(0xfff4d0, 0.3 + 0.6 * f.beamHeat); g.fillCircle(h.x, h.y, 6 + 12 * f.beamHeat);
+            }
             // The saint's shape rides along the beam, so the tint reads without color too.
-            if (beamPane)
+            if (beamPane && !f.beamDim)
             {
                 const shape = SAINTS[PANES[beamPane].saint].shape;
                 for (let i = 0; i < pts.length - 1; i++)
@@ -849,7 +864,7 @@ export class FightScene extends Phaser.Scene
         this.hud.update(dt, {
             big, hp, maxHp: p.maxIntegrity, hurt: this.hurtT,
             ardor: Math.max(0, Math.min(1, p.ardor / LIGHT.maxArdor)), ardorAlpha: p.ardor < 15 ? 0.55 + 0.45 * Math.sin(f.time * 12) : 1, beam: f.beamFiring,
-            dashK: Math.max(0, Math.min(1, 1 - p.dashCd / PLAYER.dash.cooldown)), flareK: Math.max(0, Math.min(1, 1 - p.flareCd / LIGHT.flare.cooldown)),
+            dashK: Math.max(0, Math.min(1, 1 - p.dashCd / PLAYER.dash.cooldown)), flareK: Math.max(0, Math.min(1, 1 - p.flareCd / LIGHT.flare.cooldown)), toolK: Math.max(0, Math.min(1, 1 - p.toolT / TOOLS[run.tool].cooldown)),
             boss: boss ? Math.max(0, boss.hp / boss.maxHp) : null, touch: this.isTouch(), buttons: this.buttons(), W, H
         });
         this.txtPips.setPosition(14 + 80 * big, this.hud.below + 6 * big).setFontSize(Math.round(15 * big));

@@ -137,7 +137,16 @@ export function botInput (f, mem)
         mx = dx / d; my = dy / d;
     }
     else if (dash && mem.cross && mem.cross.t === f.time) { mx = mem.cross.x; my = mem.cross.y; }
-    return { mx, my, aim, beam, dash, flare };
+    // The tool is pressed: shards when something is in reach, a fire where the crowd is.
+    let tool = false;
+    if (p.toolT <= 0 && sorted.length)
+    {
+        const d0 = Math.hypot(sorted[0].x - p.x, sorted[0].y - p.y);
+        tool = f.build.tool === 'embers' ? (close >= 2 || (needLight && d0 < 300)) : d0 < 450;
+    }
+    // With an empty gauge the beam is dim but still worth holding while walking to the light.
+    if (needLight && seen && Math.hypot(seen.x - p.x, seen.y - p.y) < 400 && !f.inShaft(p.x, p.y)) { beam = true; }
+    return { mx, my, aim, beam, dash, flare, tool };
 }
 
 export function playFight (fight, maxTime = 400)
@@ -175,10 +184,10 @@ function best (opts, score, rng)
 
 const TYPE_PREF = { fight: 3, elite: 1, shop: 2, rest: 2, event: 1, boss: 9 };
 
-export function playRun (seed, tool, strategyName)
+export function playRun (seed, tool, strategyName, lens = 'clear')
 {
     const S = STRATEGIES[strategyName];
-    const run = R.newRun(seed, tool);
+    const run = R.newRun(seed, tool, lens);
     const rng = R.rngFor(run, 'bot', strategyName);
     const log = { held: new Set(), roundels: {}, toolShare: 0, depth: 0 };
     while (!run.result)

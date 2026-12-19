@@ -4,7 +4,7 @@ import * as R from '../src/sim/run.js';
 import { PANES } from '../src/sim/data.js';
 import { botInput } from '../src/sim/bot.js';
 
-const build = (panes = []) => ({ panes, roundels: {}, tempers: [], tool: 'shardcast', counters: {} });
+const build = (panes = [], tool = 'shardcast', lens = 'clear') => ({ panes, roundels: {}, tempers: [], tool, lens, counters: {} });
 const carry = { integrity: 100, maxIntegrity: 100, ardor: 30 };
 
 function play (opts, seconds)
@@ -17,6 +17,72 @@ function play (opts, seconds)
 
 describe('fight simulation', () =>
 {
+    const idle = { mx: 0, my: 0, aim: 0, beam: false, dash: false, flare: false, tool: false };
+
+    it('keeps a dim beam on at an empty gauge, weaker and with no bends', () =>
+    {
+        const f = new Fight({ arena: 'nave', depth: 1, kind: 'fight', build: build(), carry: { ...carry, ardor: 0 }, clock: 0, seed: 3 });
+        f.player.ardor = 0;
+        const e = f.spawn('hollow', f.player.x + 200, f.player.y); e.spawnT = 0;
+        const e2 = f.spawn('hollow', f.player.x + 320, f.player.y); e2.spawnT = 0;
+        f.step(1 / 60, { ...idle, beam: true });
+        expect(f.beamFiring).toBe(true);
+        expect(f.beamDim).toBe(true);
+        expect(f.beamTrace.bends).toBe(0);
+        expect(f.beamTrace.hits.length).toBe(1);
+        expect(e.hp).toBeLessThan(e.maxHp);
+        expect(e2.hp).toBe(e2.maxHp);
+    });
+
+    it('opens with a brimming blast from a full gauge', () =>
+    {
+        const f = new Fight({ arena: 'nave', depth: 1, kind: 'fight', build: build(), carry: { ...carry, ardor: 100 }, clock: 0, seed: 3 });
+        f.step(1 / 60, { ...idle, beam: true });
+        expect(f.beamBrim).toBe(true);
+        for (let i = 0; i < 70; i++) { f.step(1 / 60, { ...idle, beam: true }); }
+        expect(f.beamBrim).toBe(false);
+    });
+
+    it('fires the tool only when pressed', () =>
+    {
+        const f = new Fight({ arena: 'nave', depth: 1, kind: 'fight', build: build(), carry, clock: 0, seed: 3 });
+        for (let i = 0; i < 120; i++) { f.step(1 / 60, idle); }
+        expect(f.shots.length).toBe(0);
+        f.step(1 / 60, { ...idle, tool: true });
+        expect(f.shots.length).toBe(3);
+        f.step(1 / 60, { ...idle, tool: true });
+        expect(f.shots.length).toBeLessThanOrEqual(3);
+    });
+
+    it('throws a Kiln fire that gives light to stand in', () =>
+    {
+        const f = new Fight({ arena: 'nave', depth: 1, kind: 'fight', build: build([], 'embers'), carry, clock: 0, seed: 3 });
+        f.player.aim = 0;
+        f.step(1 / 60, { ...idle, tool: true });
+        expect(f.embers.length).toBe(1);
+        f.player.x = f.embers[0].x; f.player.y = f.embers[0].y;
+        const a = f.player.ardor;
+        for (let i = 0; i < 30; i++) { f.step(1 / 60, idle); }
+        expect(f.player.ardor).toBeGreaterThan(a);
+    });
+
+    it('splits the Prism lens into three beams', () =>
+    {
+        const f = new Fight({ arena: 'nave', depth: 1, kind: 'fight', build: build([], 'shardcast', 'prism'), carry, clock: 0, seed: 3 });
+        f.step(1 / 60, { ...idle, beam: true });
+        expect(f.beamTraces.length).toBe(3);
+    });
+
+    it('sends Hollows at Carre instead of parking them in shafts', () =>
+    {
+        const f = new Fight({ arena: 'nave', depth: 1, kind: 'fight', build: build(), carry, clock: 0, seed: 3 });
+        f.schedule = []; f.enemies = [];
+        const e = f.spawn('hollow', f.player.x + 600, f.player.y); e.spawnT = 0;
+        const d0 = Math.hypot(e.x - f.player.x, e.y - f.player.y);
+        for (let i = 0; i < 120; i++) { f.step(1 / 60, idle); }
+        expect(Math.hypot(e.x - f.player.x, e.y - f.player.y)).toBeLessThan(d0 - 50);
+    });
+
     it('replays exactly from the same seed and inputs', () =>
     {
         const o = { arena: 'nave', depth: 3, kind: 'fight', carry, clock: 120, seed: 42 };

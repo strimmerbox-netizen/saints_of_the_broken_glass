@@ -19,10 +19,10 @@ export function rngFor (run, ...salt)
     return makeRng(h);
 }
 
-export function newRun (seed, tool)
+export function newRun (seed, tool, lens = 'clear')
 {
     const run = {
-        v: 1, seed: seed >>> 0, tool,
+        v: 1, seed: seed >>> 0, tool, lens,
         panes: [], slots: { beam: null, flare: null, dash: null, tool: null },
         roundels: {}, tempers: [], counters: {},
         integrity: PLAYER.integrity, maxIntegrity: PLAYER.integrity, ardor: 30,
@@ -36,7 +36,7 @@ export function newRun (seed, tool)
 
 export function buildOf (run)
 {
-    return { panes: run.panes, roundels: run.roundels, tempers: run.tempers, tool: run.tool, counters: run.counters };
+    return { panes: run.panes, roundels: run.roundels, tempers: run.tempers, tool: run.tool, lens: run.lens || 'clear', counters: run.counters };
 }
 
 // ---------------------------------------------------------------------- map

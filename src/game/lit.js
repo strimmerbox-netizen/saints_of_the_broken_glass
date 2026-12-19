@@ -178,9 +178,10 @@ export class Lit
         const top = p.y + p.r - 0.95 * SH;
         this.glow(p.x, top + (HERO === 'carre' ? 0.38 * SH : 14), (46 + 20 * k) * SH / SPRITE_H, 0xffe7a8, 0.25 + 0.3 * k);
 
-        if (f.beamTrace)
+        for (const tr of (f.beamTraces || []))
         {
-            const pts = f.beamTrace.points;
+            const pts = tr.points;
+            const k = f.beamDim ? 0.35 : f.beamBrim ? 1.6 : 1;
             for (let i = 0; i < pts.length - 1; i++)
             {
                 const len = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
@@ -188,19 +189,19 @@ export class Lit
                 {
                     const x = pts[i].x + (pts[i + 1].x - pts[i].x) * d / len;
                     const y = pts[i].y + (pts[i + 1].y - pts[i].y) * d / len;
-                    this.pool(x, y, 110, ctx.beamCol, 0.22);
-                    this.glow(x, y, 34, ctx.beamCol, 0.35);
+                    this.pool(x, y, 110 * Math.sqrt(k), ctx.beamCol, 0.22 * k);
+                    this.glow(x, y, 34 * Math.sqrt(k), ctx.beamCol, 0.35 * k);
                 }
             }
             const end = pts[pts.length - 1];
             const fl = 0.8 + 0.2 * Math.sin(t * 40);
-            this.glow(end.x, end.y, 120 * fl, ctx.beamCol, 0.7);
-            this.pool(end.x, end.y, 200, ctx.beamCol, 0.4);
-            if (Math.random() < 0.6) { ctx.spark(end.x, end.y, ctx.beamCol); }
+            this.glow(end.x, end.y, 120 * fl * Math.sqrt(k), ctx.beamCol, 0.7 * Math.min(1, k));
+            this.pool(end.x, end.y, 200, ctx.beamCol, 0.4 * Math.min(1, k));
+            if (!f.beamDim && Math.random() < 0.6) { ctx.spark(end.x, end.y, ctx.beamCol); }
         }
 
         for (const m of f.motes) { this.glow(m.x, m.y, m.big ? 60 : 38, 0xffe08a, 0.45 * Math.min(1, m.life)); }
-        if (f.embers) { for (const em of f.embers) { this.glow(em.x, em.y, 70, 0xff8a30, 0.55); this.pool(em.x, em.y, 120, 0xff7a20, 0.25); } }
+        if (f.embers) { for (const em of f.embers) { const a = Math.min(1, em.life); this.glow(em.x, em.y, em.r, 0xff8a30, 0.55 * a); this.pool(em.x, em.y, em.r * 2, 0xff7a20, 0.3 * a); } }
         for (const z of f.zones) { if (z.kind === 'fire') { this.pool(z.x, z.y, z.r * 3, 0xff6a20, 0.3); } }
         for (const e of f.enemies) { if (e.flash > 0) { this.glow(e.x, e.y, e.r * 5, 0xffffff, 0.6); } }
 

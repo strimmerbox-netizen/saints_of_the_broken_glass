@@ -114,6 +114,7 @@ export function traceBeam (world, ox, oy, angle, opts)
         passed.add(target.id);
         lastMirror = null;
         hits.push({ id: target.id, x: hx, y: hy, dx, dy, bendsBefore: bends });
+        if (opts.stopAtFirst) { points.push({ x: hx, y: hy }); stoppedBy = target; break; }
 
         const along = Math.max(0, (target.x - hx) * dx + (target.y - hy) * dy);
         const step = Math.min(along, remaining);
