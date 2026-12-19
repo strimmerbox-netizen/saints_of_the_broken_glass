@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { W, H } from '../sim/data.js';
 import { MapScene, ChoiceScene } from './screens.js';
-import { TitleScene, NewRunScene, SavesScene, OptionsScene, CreditsScene } from './menus.js';
+import { SplashScene, TitleScene, NewRunScene, SavesScene, OptionsScene, CreditsScene } from './menus.js';
 import { FightScene } from './FightScene.js';
 import { RES } from './res.js';
 import { loadFonts } from './fonts.js';
@@ -17,7 +17,7 @@ const game = new Phaser.Game({
     backgroundColor: '#0d0e11',
     input: { gamepad: true, activePointers: 4 },
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, fullscreenTarget: 'wrap' },
-    scene: [ TitleScene, NewRunScene, SavesScene, OptionsScene, CreditsScene, MapScene, ChoiceScene, FightScene ]
+    scene: [ SplashScene, TitleScene, NewRunScene, SavesScene, OptionsScene, CreditsScene, MapScene, ChoiceScene, FightScene ]
 });
 
 // Touch devices get the touch layout from the first tap on any screen.

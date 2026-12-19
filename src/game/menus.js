@@ -7,7 +7,10 @@ import * as R from '../sim/run.js';
 import { Menu, glassPane, sfxOf, fmtTime, FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
 import { fitScene } from './res.js';
 import { preloadHud } from './hud.js';
-import { makeGlow } from './lit.js';
+import { makeGlow, preloadLit } from './lit.js';
+import { PAINTED, preloadRoom } from './room.js';
+import { ARENAS } from '../sim/data.js';
+import { ROUTES } from '../sim/routes.js';
 import { loadSettings, saveSettings, fxVolume } from './settings.js';
 
 // The rose window painting (Gemini, Upscayl 4x, stored 2560 x 1440) and a grey cut of each
@@ -136,6 +139,121 @@ class MenuScreen extends Phaser.Scene
         const t = this.add.text(W / 2, H - 64, text, { fontFamily: FONT, fontSize: '19px', color: '#fff3d6', backgroundColor: '#15171dee', padding: { x: 16, y: 8 } }).setOrigin(0.5).setDepth(70);
         this.toastT = t;
         this.tweens.add({ targets: t, alpha: 0, delay: 2600, duration: 500, onComplete: () => t.destroy() });
+    }
+}
+
+// ---------------------------------------------------------------------- splash
+
+// The cards before the title. They cover the time it takes to load the paintings, so the
+// title, map and first room open without a wait. A tap, click or key skips a card.
+// Tool by tool credit lives on the Credits screen; the card stays general.
+export const AI_NOTE = 'Grisaille is made with the help of AI tools, in its art, its animation and its code, and shaped and polished by human hands.';
+const AI_CHOICE = 'We know that isn\'t for everyone, and we respect that. If you would rather not play '
+    + 'games made this way, we would rather you knew now than found out later.';
+
+// The AI card holds until the player moves on, so nobody misses it.
+const CARDS = [
+    { head: 'Made with Phaser', body: '', hold: 1.6 },
+    { head: 'Before you begin', body: AI_NOTE + '\n\n' + AI_CHOICE, hold: 9, pane: true, wait: true }
+];
+
+export class SplashScene extends Phaser.Scene
+{
+    constructor () { super('Splash'); }
+
+    create ()
+    {
+        fitScene(this);
+        makeGlow(this);
+        this.cameras.main.setBackgroundColor('#050507');
+        // Everything the opening screens and the first fight need, loaded behind the cards.
+        preloadRose(this);
+        preloadLit(this);
+        if (PAINTED) { preloadRoom(this, ARENAS.painted); preloadRoom(this, ARENAS.paintedNave); }
+        for (const list of Object.values(ROUTES)) { for (const rt of list) { if (!this.textures.exists(`map_${rt.id}`)) { this.load.image(`map_${rt.id}`, rt.image); } } }
+        this.loaded = false;
+        this.load.once('complete', () => { this.loaded = true; });
+        this.load.on('progress', (v) => { this.progress = v; });
+        this.load.start();
+        if (!this.load.isLoading() && this.load.totalToLoad === 0) { this.loaded = true; }
+        this.progress = 0;
+
+        // The Clear Window's spark, the game's first and last image.
+        this.spark = this.add.image(W / 2, H / 2 - 70, 'glow').setBlendMode(Phaser.BlendModes.ADD).setTint(0xffc860).setDisplaySize(60, 60).setAlpha(0);
+        const g = this.add.graphics();
+        g.lineStyle(2, 0xbfe0ff, 0.9);
+        g.strokePoints([ { x: 0, y: -26 }, { x: 18, y: 0 }, { x: 0, y: 26 }, { x: -18, y: 0 } ], true);
+        g.setPosition(W / 2, H / 2 - 70).setAlpha(0);
+        this.diamond = g;
+        this.head = this.add.text(W / 2, H / 2, '', { fontFamily: TITLE_FONT, fontSize: '42px', color: '#dfe2e8', align: 'center' }).setOrigin(0.5, 0).setAlpha(0);
+        this.body = this.add.text(W / 2, H / 2 + 64, '', { fontFamily: FONT, fontSize: '21px', color: '#c9ced8', align: 'center', lineSpacing: 6, wordWrap: { width: 760 } }).setOrigin(0.5, 0).setAlpha(0);
+        // The rose window fades in faintly behind the cards once it has loaded.
+        this.load.once('filecomplete-image-rose', () =>
+        {
+            this.roseBg = this.add.image(0, 0, 'rose').setOrigin(0, 0).setScale(0.5).setAlpha(0).setDepth(-2);
+        });
+        this.paneG = this.add.graphics().setDepth(-1).setAlpha(0);
+        glassPane(this.paneG, W / 2 - 430, H / 2 - 150, 860, 290);
+        this.cont = this.add.text(W / 2, H / 2 + 160, '', { fontFamily: CAPS_FONT, fontSize: '17px', color: '#e8c27a' }).setOrigin(0.5, 0).setAlpha(0);
+        this.bar = this.add.graphics();
+        this.card = -1;
+        this.t = 0;
+        this.skip = false;
+        this.input.on('pointerup', () => { this.skip = true; });
+        this.input.keyboard.on('keydown', () => { this.skip = true; });
+        this.next();
+    }
+
+    next ()
+    {
+        this.card += 1;
+        this.t = 0;
+        this.skip = false;
+        this.going = false;
+        const c = CARDS[this.card];
+        if (!c) { return; }
+        this.head.setText(c.head);
+        this.body.setText(c.body);
+        this.cont.setText(c.wait ? (this.registry.get('touch') ? 'Tap to continue' : 'Press any key to continue') : '');
+        const up = c.pane ? 60 : 0;
+        this.diamond.setY(H / 2 - 70 - up - 40 * (c.pane ? 1 : 0));
+        this.spark.setY(this.diamond.y);
+        this.head.setY(H / 2 - up - (c.pane ? 60 : 0));
+        this.body.setY(this.head.y + 64);
+    }
+
+    update (time, delta)
+    {
+        const dt = delta / 1000;
+        this.t += dt;
+        const c = CARDS[this.card];
+        if (c)
+        {
+            const fade = 0.45;
+            const a = Math.min(1, this.t / fade, Math.max(0, (c.hold + fade * 2 - this.t) / fade));
+            for (const o of [ this.head, this.body, this.diamond ]) { o.setAlpha(a); }
+            this.paneG.setAlpha(c.pane ? a : 0);
+            this.cont.setAlpha(c.wait ? a * (0.6 + 0.4 * Math.sin(this.t * 3)) : 0);
+            if (this.roseBg) { this.roseBg.setAlpha(0.18 * (c.pane ? a : 0)); }
+            // A card marked wait stays up until the player moves on.
+            if (c.wait && !this.skip && !this.going && this.t > c.hold) { this.t = c.hold; }
+            this.spark.setAlpha(a * (0.6 + 0.2 * Math.sin(this.t * 3)));
+            if (this.skip && this.t < c.hold + fade) { this.t = c.hold + fade; this.skip = false; this.going = true; }
+            if (this.t >= c.hold + fade * 2) { this.next(); }
+        }
+        // Thin amber line at the foot of the screen while the paintings load.
+        this.bar.clear();
+        if (!this.loaded)
+        {
+            this.bar.fillStyle(0x2a2216, 1).fillRect(W / 2 - 160, H - 40, 320, 2);
+            this.bar.fillStyle(0xe8c27a, 1).fillRect(W / 2 - 160, H - 40, 320 * this.progress, 2);
+        }
+        if (!c && this.loaded && !this.leaving)
+        {
+            this.leaving = true;
+            this.cameras.main.fadeOut(400, 5, 5, 7);
+            this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Title'));
+        }
     }
 }
 
@@ -545,19 +663,20 @@ export class CreditsScene extends MenuScreen
         roseBackdrop(this);
         heading(this, 'Credits');
         const g = this.add.graphics();
-        glassPane(g, 290, 120, 700, 420);
+        glassPane(g, 290, 104, 700, 446);
         const lines = [
             [ 'Engine', 'Phaser' ],
             [ 'Type', 'Grenze Gotisch, Alegreya and Alegreya SC, under the SIL Open Font License' ],
             [ 'Paintings', 'Made with Gemini and upscaled with Upscayl' ],
-            [ 'Animation', 'Carré\'s walk made with Kling' ]
+            [ 'Animation', 'Carré\'s walk made with Kling' ],
+            [ 'About AI', 'Paintings, animation and much of the code were made with the help of AI tools (Gemini, Kling, Claude).' ]
         ];
-        let y = 150;
+        let y = 124;
         for (const [ a, b ] of lines)
         {
             this.add.text(330, y, a, { fontFamily: CAPS_FONT, fontSize: '18px', color: '#e8c27a' });
             this.add.text(330, y + 24, b, { fontFamily: FONT, fontSize: '21px', color: INK, wordWrap: { width: 620 } });
-            y += 92;
+            y += b.length > 60 ? 98 : 80;
         }
         this.menu([ { style: 'list', x: W / 2 - 70, y: 560, w: 140, h: 44, size: 24, title: 'Back', onPick: () => this.back() } ]);
     }
