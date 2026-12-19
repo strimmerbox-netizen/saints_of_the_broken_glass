@@ -4,20 +4,30 @@
 // ?room=old goes back to the grey-box arenas, ?room=chapel or ?room=nave picks a room. ?zoom=1 shows the whole room at once.
 import Phaser from 'phaser';
 import { RES } from './res.js';
+import * as R from '../sim/run.js';
 
 const Q = new URLSearchParams(location.search);
 export const PAINTED = Q.get('room') !== 'old';
-const ZOOM = Math.max(1, Math.min(2.5, Number(Q.get('zoom')) || 1.1));
+export const ZOOM = Math.max(1, Math.min(2.5, Number(Q.get('zoom')) || 1.1));
 const DEBUG = Q.get('debug') === 'room';
 const UI_DEPTH = 9;        // objects at or above this depth are screen space (HUD, menus)
 
-// Which painted room a fight uses: ?room=chapel or ?room=nave picks one, otherwise either at random.
-export function paintedPick ()
+// Which painted room a fight uses. ?room=chapel or ?room=nave forces one. Otherwise each
+// fight's room comes from the run's seed (same run, same rooms), never the room just played.
+const PAINTED_ROOMS = [ 'painted', 'paintedNave' ];
+export function paintedPick (run)
 {
     const r = Q.get('room');
     if (r === 'chapel') { return 'painted'; }
     if (r === 'nave') { return 'paintedNave'; }
-    return Math.random() < 0.5 ? 'painted' : 'paintedNave';
+    const nd = R.node(run);
+    if (!nd.room)
+    {
+        const pool = PAINTED_ROOMS.filter(k => k !== run.lastRoom);
+        nd.room = R.rngFor(run, 'room', run.row, run.col).pick(pool);
+    }
+    run.lastRoom = nd.room;
+    return nd.room;
 }
 
 export function preloadRoom (scene, arena)

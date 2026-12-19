@@ -198,9 +198,21 @@ export class Fight
         }
     }
 
+    // After a win Carre can still walk (and dash) to the exit door. Nothing else moves.
+    stroll (dt, input)
+    {
+        if (this.over !== 'cleared') { return; }
+        this.zones.length = 0;
+        this.time += dt;
+        if (input.dash) { this.dashQueued = this.time; }
+        this.inp = input;
+        this.updatePlayer(dt);
+    }
+
     end (result)
     {
         this.over = result;
+        this.endTime = this.time;
         this.beamFiring = false;
         this.fx(result === 'cleared' ? 'clear' : 'shatter-player');
     }
