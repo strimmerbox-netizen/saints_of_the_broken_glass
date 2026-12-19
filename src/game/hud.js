@@ -34,7 +34,7 @@ export class Hud
         const D = 10.2;
         this.medal = scene.add.image(0, 0, 'hud_medallion').setDepth(D + 0.3);
         this.bars = { hp: this.makeBar('hp', 20, D), ar: this.makeBar('ar', 14, D), boss: this.makeBar('ar', 20, D) };
-        this.jewels = [ scene.add.image(0, 0, 'hud_jewel_pearl').setDepth(D + 0.1), scene.add.image(0, 0, 'hud_jewel_amber').setDepth(D + 0.1) ];
+        this.jewels = [ scene.add.image(0, 0, 'hud_jewel_pearl').setDepth(D + 0.1), scene.add.image(0, 0, 'hud_jewel_amber').setDepth(D + 0.1), scene.add.image(0, 0, 'hud_jewel_pearl').setDepth(D + 0.1).setTint(0x9fc4e0) ];
         this.btn = {};
         for (const id of [ 'dash', 'flare', 'pause' ])
         {
@@ -43,11 +43,14 @@ export class Hud
                 .setOrigin(0.5, 0).setDepth(11).setShadow(0, 2, '#000000', 5, false, true).setVisible(false);
             this.btn[id] = { img, label, wasReady: true };
         }
+        // The tool button has no painted art yet: a dark glass disc with a clear shard, drawn in code.
+        this.btn.tool = { img: null, label: scene.add.text(0, 0, 'Tool', { fontFamily: TITLE_FONT, fontSize: '22px', color: '#efe2c4' })
+            .setOrigin(0.5, 0).setDepth(11).setShadow(0, 2, '#000000', 5, false, true).setVisible(false), wasReady: true };
         this.g = scene.add.graphics().setDepth(D + 0.5);       // cooldown shading, hit flash
         this.fx = scene.add.graphics().setDepth(D + 0.6);      // shards, ready rings
         this.shards = [];
         this.rings = [];
-        this.jewelReady = [ true, true ];
+        this.jewelReady = [ true, true, true ];
         scene.events.once('shutdown', () => { for (const b of Object.values(this.bars)) { b.t.destroy(); } });
     }
 
@@ -124,7 +127,7 @@ export class Hud
 
     ready (x, y, r) { this.rings.push({ x, y, r, t: 0 }); }
 
-    // d: { big, hp, maxHp, hurt, ardor (0..1), ardorAlpha, beam, dashK, flareK, boss (0..1 or null), touch, buttons, W, H }
+    // d: { big, hp, maxHp, hurt, ardor (0..1), ardorAlpha, beam, dashK, flareK, toolK, boss (0..1 or null), touch, buttons, W, H }
     update (dt, d)
     {
         const s = d.big;
@@ -163,11 +166,11 @@ export class Hud
         if (d.beam) { g.fillStyle(0xffd27a, 0.12); g.fillRect(bx, ay, AG.w * d.ardor, AG.h); }
         this.below = ay + AG.h;
 
-        // Dash and Flare jewels: a dark slice while recharging, a ring when ready again.
+        // Dash, Flare and tool jewels: a dark slice while recharging, a ring when ready again.
         const jr = 12 * s;
         const jy = ay + AG.h / 2;
-        const ks = [ d.dashK, d.flareK ];
-        for (let i = 0; i < 2; i++)
+        const ks = [ d.dashK, d.flareK, d.toolK ];
+        for (let i = 0; i < 3; i++)
         {
             const jx = bx + AG.w + 8 * s + jr + i * (jr * 2 + 6 * s);
             this.jewels[i].setPosition(jx, jy).setScale(jr / JEWEL_R);
@@ -194,6 +197,27 @@ export class Hud
         else { this.bars.boss.img.setVisible(false); }
 
         // Touch buttons
+        {
+            const B = this.btn.tool;
+            const b = d.touch ? d.buttons.find(x => x.id === 'tool') : null;
+            B.label.setVisible(!!b);
+            if (b)
+            {
+                const rd = d.toolK >= 1;
+                g.fillStyle(0x15121a, 0.85); g.fillCircle(b.x, b.y, b.r);
+                g.lineStyle(4, 0xc9a04a, rd ? 1 : 0.5); g.strokeCircle(b.x, b.y, b.r - 2);
+                g.fillStyle(0xcfe4f2, rd ? 0.95 : 0.35);
+                g.fillTriangle(b.x - b.r * 0.12, b.y - b.r * 0.5, b.x + b.r * 0.3, b.y + b.r * 0.35, b.x - b.r * 0.32, b.y + b.r * 0.2);
+                B.label.setPosition(b.x, b.y + b.r + 6).setAlpha(rd ? 1 : 0.55);
+                if (!rd)
+                {
+                    g.lineStyle(5, 0xf4c440, 0.85);
+                    g.beginPath(); g.arc(b.x, b.y, b.r + 3, -Math.PI / 2, -Math.PI / 2 + d.toolK * Math.PI * 2); g.strokePath();
+                }
+                if (rd && !B.wasReady) { this.ready(b.x, b.y, b.r); }
+                B.wasReady = rd;
+            }
+        }
         for (const id of [ 'dash', 'flare', 'pause' ])
         {
             const B = this.btn[id];

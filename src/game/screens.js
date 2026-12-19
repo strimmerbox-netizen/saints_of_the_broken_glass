@@ -1,6 +1,6 @@
 // Screens outside the fights: title, map, rewards, shop, rest, events and the run summary.
 import Phaser from 'phaser';
-import { W, H, PANES, ROUNDELS, SAINTS, TOOLS, ECONOMY, LINES, clockLevel } from '../sim/data.js';
+import { W, H, PANES, ROUNDELS, SAINTS, TOOLS, LENSES, ECONOMY, LINES, clockLevel } from '../sim/data.js';
 import * as R from '../sim/run.js';
 import { ROUTES, routeFor } from '../sim/routes.js';
 import { Menu, drawShape, bar, fmtTime, sfxOf, FONT, UI_FONT, TITLE_FONT, INK, DIM } from './ui.js';
@@ -651,7 +651,7 @@ export class ChoiceScene extends Screen
             '',
             `Panes: ${run.panes.map(id => PANES[id].name).join(', ') || 'none'}`,
             `Roundels: ${Object.entries(run.roundels).map(([ id, n ]) => ROUNDELS[id].name + ' x' + n).join(', ') || 'none'}`,
-            `Tool: ${TOOLS[run.tool].name}${run.tempers.length ? ', tempered ' + run.tempers.join(', ') : ''}`
+            `Tool: ${TOOLS[run.tool].name}${run.tempers.length ? ', tempered ' + run.tempers.join(', ') : ''}. Lens: ${LENSES[run.lens || 'clear'].name}`
         ];
         this.add.text(W / 2, 170, lines.join('\n'), { fontFamily: UI_FONT, fontSize: '18px', color: '#c9ced8', align: 'center', lineSpacing: 8, wordWrap: { width: 1100 } }).setOrigin(0.5, 0);
         this.summaryText = lines.join('\n');

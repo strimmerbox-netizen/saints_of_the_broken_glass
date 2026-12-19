@@ -26,6 +26,7 @@ export function traceBeam (world, ox, oy, angle, opts)
     let reflections = 0;
     let lastMirror = null;
     const reflectPts = [];
+    const bendPts = [];
 
     const points = [ { x, y } ];
     const hits = [];
@@ -114,6 +115,7 @@ export function traceBeam (world, ox, oy, angle, opts)
         passed.add(target.id);
         lastMirror = null;
         hits.push({ id: target.id, x: hx, y: hy, dx, dy, bendsBefore: bends });
+        if (opts.stopAtFirst) { points.push({ x: hx, y: hy }); stoppedBy = target; break; }
 
         const along = Math.max(0, (target.x - hx) * dx + (target.y - hy) * dy);
         const step = Math.min(along, remaining);
@@ -134,6 +136,7 @@ export function traceBeam (world, ox, oy, angle, opts)
             const s = Math.sin(turn);
             const ndx = dx * c - dy * s;
             const ndy = dx * s + dy * c;
+            bendPts.push({ x: px, y: py, a: Math.atan2(ndy, ndx) });
             dx = ndx; dy = ndy;
             bends++;
         }
@@ -141,5 +144,5 @@ export function traceBeam (world, ox, oy, angle, opts)
         x = px; y = py;
     }
 
-    return { points, hits, bends, reflections, stoppedBy, reflectPts };
+    return { points, hits, bends, reflections, stoppedBy, reflectPts, bendPts };
 }

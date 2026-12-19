@@ -19,7 +19,22 @@ export const LIGHT = {
     litter: { life: 4, max: 30, length: 30, toolLife: 2 },
     flare: { cooldown: 10, baseRadius: 70, radiusPerArdor: 1.6, baseDamage: 6, damagePerArdor: 0.9, knockback: 520, emptyShove: 260 },
     lensFill: 80, lensCrack: 4,                      // doc: twice as fast; crack rate is a guess
-    shardlingChaseMin: 0.85, shardlingChaseMax: 1.3
+    shardlingChaseMin: 0.85, shardlingChaseMax: 1.3,
+    // At 0 Ardor the beam stays on, dim: weaker, shorter, no bends, stops at the first enemy.
+    dim: { dpsMul: 0.35, lenMul: 0.5 },
+    // Firing from a full gauge opens with a short, wide blast.
+    brim: { time: 1, dpsMul: 1.6 },
+    // Saint beam shapes. Herald's Gilt: rays fan out at each bend. Bronze Peal: a peal rolls down the beam.
+    gildRay: { len: 170, deg: 28, dpsMul: 0.4 },
+    peal: { speed: 1100, radius: 26, damage: 8, shove: 260 }
+};
+
+// Lenses: picked with the tool before the run, like a weapon aspect in Hades.
+// Each one changes the beam's shape and job.
+export const LENSES = {
+    clear: { name: 'Clear Lens', text: 'The plain beam. Bends four times through glass and reaches far.' },
+    burning: { name: 'Burning Glass', text: 'A narrow beam that bends twice. It gets hotter the longer it stays on one enemy, up to double damage after 2 seconds.', bends: 2, rampMin: 0.7, rampMax: 2, rampTime: 2 },
+    prism: { name: 'Prism', text: 'Splits into three shorter beams that fan out. Each deals less, so it suits crowds.', count: 3, spreadDeg: 11, dpsMul: 0.45, lenMul: 0.55 }
 };
 
 export const STATUS = {
@@ -35,7 +50,7 @@ export const SAINTS = {
 
 // slot: beam, flare, dash, tool, passive. req: what must be held first (doc, "When Panes unlock").
 export const PANES = {
-    heraldsGilt: { saint: 'aurel', slot: 'beam', name: "Herald's Gilt", text: 'The beam turns gold and Glares every enemy it bends through.' },
+    heraldsGilt: { saint: 'aurel', slot: 'beam', name: "Herald's Gilt", text: 'The beam turns gold and fans out two short rays at every bend. Everything it bends through and every ray it touches is Glared.' },
     proclamation: { saint: 'aurel', slot: 'dash', name: 'Proclamation', text: 'Dashing leaves a flash of light that Glares nearby enemies.' },
     sunburst: { saint: 'aurel', slot: 'flare', name: 'Sunburst', text: 'The Flare Glares everything it reaches.' },
     giltEdge: { saint: 'aurel', slot: 'tool', name: 'Gilt Edge', text: 'Tool hits Glare.' },
@@ -44,7 +59,7 @@ export const PANES = {
     gildedPride: { saint: 'aurel', slot: 'passive', name: 'Gilded Pride', text: 'Glared enemies take 10% more damage, +5% for each other Aurel Pane.', req: { anySlot: 1 } },
     traceryHalo: { saint: 'aurel', slot: 'passive', name: 'Tracery Halo', text: 'When hit, a flash Glares attackers (every 8 s).', req: { panes: [ 'proclamation' ] } },
 
-    bronzePeal: { saint: 'cendre', slot: 'beam', name: 'Bronze Peal', text: 'The beam turns amber and pulses once a second; each pulse rings a small Toll where it ends.' },
+    bronzePeal: { saint: 'cendre', slot: 'beam', name: 'Bronze Peal', text: 'The beam turns amber. Once a second a heavy peal rolls down it, hitting and shoving every enemy it passes, and rings a small Toll where the beam ends.' },
     bellRope: { saint: 'cendre', slot: 'dash', name: 'Bell Rope', text: 'The dash ends in a Toll ring.' },
     greatBell: { saint: 'cendre', slot: 'flare', name: 'Great Bell', text: 'The Flare drops a bronze bell that tolls three times.' },
     bellClapper: { saint: 'cendre', slot: 'tool', name: 'Bell Clapper', text: 'Every 4th tool hit rings a small Toll.' },
@@ -57,8 +72,8 @@ export const PANES = {
 };
 
 export const TOOLS = {
-    shardcast: { name: 'Shardcast', text: 'Auto-fires a clear shard at the nearest enemy every 1.2 s. Misses leave shard litter.', interval: 1.2, damage: 6, speed: 620, range: 520 },
-    embers: { name: 'Kiln Embers', text: 'Embers orbit you and burn what they touch. Their firelight trickles 5 Ardor a second while the beam is off.', count: 2, orbit: 95, spin: 3.2, damage: 16, hitGap: 0.3, trickle: 5 }
+    shardcast: { name: 'Shardcast', text: 'Press to throw three clear shards where you aim (every 1.5 s). Shards that miss stick in the floor as mirrors for the beam.', cooldown: 1.5, count: 3, spread: 0.16, damage: 7, speed: 620, range: 520 },
+    embers: { name: 'Kiln Embers', text: 'Press to throw embers that land as a small fire for 6 s (every 4 s) and burn what touches it. Standing in its light gives 5 Ardor a second while the beam is off.', cooldown: 4, life: 6, throw: 230, radius: 75, damage: 14, hitGap: 0.35, trickle: 5 }
 };
 
 export const TEMPERS = {
@@ -67,7 +82,7 @@ export const TEMPERS = {
         { id: 'keen', name: 'Keen', text: 'Shards pierce one enemy.' }
     ],
     embers: [
-        { id: 'stoked', name: 'Stoked', text: 'One more ember.' },
+        { id: 'stoked', name: 'Stoked', text: 'The fire is a third wider.' },
         { id: 'banked', name: 'Banked Fire', text: 'Firelight trickles 8 Ardor a second instead of 5.' }
     ]
 };
@@ -105,7 +120,7 @@ export function clockLevel (seconds)
 // mat: glass bends the beam; stone, lead and bronze stop it and take full damage.
 export const ENEMIES = {
     shardling: { name: 'Shardling', mat: 'glass', weight: 3, radius: 7, hp: 5, speed: 150, contact: 5, knock: 1.4, cost: 0.5 },
-    hollow: { name: 'Hollow', mat: 'glass', weight: 3, radius: 16, hp: 40, speed: 48, grab: 12, grabRange: 34, grabReach: 42, windup: 0.55, cd: 1.4, slow: 0.45, slowTime: 0.6, knock: 0.6, shaftSeek: 280, cost: 2 },
+    hollow: { name: 'Hollow', mat: 'glass', weight: 3, radius: 16, hp: 40, speed: 48, grab: 12, grabRange: 34, grabReach: 42, windup: 0.55, cd: 1.4, slow: 0.45, slowTime: 0.6, knock: 0.6, lungeRange: 170, lungeMul: 3.4, lungeTime: 0.3, lungeCd: 2.6, cost: 2 },
     leadspout: { name: 'Leadspout', mat: 'lead', weight: 1.2, radius: 15, hp: 45, speed: 0, spitEvery: 2.8, windup: 0.8, flight: 0.9, splash: 34, damage: 12, knock: 0, cost: 4 },
     censer: { name: 'Censer Bearer', mat: 'glass', weight: 1.2, radius: 14, hp: 55, speed: 70, range: 300, windup: 0.9, chargeSpeed: 560, chargeTime: 0.5, contact: 14, cd: 2.2, knock: 0.7, cost: 4 },
     effigy: { name: 'Tomb Effigy', mat: 'stone', weight: 0.8, radius: 18, hp: 110, speed: 38, contact: 10, shieldArc: 1.2, knock: 0.35, stagger: 1.5, cost: 6 },
@@ -234,6 +249,7 @@ export const DEPTH_POOL = [
 
 export const FIGHT = {
     spawnWarning: 0.9, maxAlive: 40,
+    maxWindups: 3,                          // at most this many enemies wind up an attack at once
     length: (depth) => 38 + depth * 4,      // seconds of spawning; shorter early in the act
     budget: (depth) => 40 + depth * 9,      // enemy cost spread over the fight
     groupSize: { shardling: [ 5, 9 ], hollow: [ 3, 5 ], leadspout: [ 1, 2 ], censer: [ 1, 2 ], effigy: [ 1, 1 ], wraith: [ 1, 1 ] }

@@ -2,7 +2,7 @@
 // Every menu screen sits on the cracked rose window from the title, so the game opens and
 // closes on the same picture.
 import Phaser from 'phaser';
-import { W, H, TOOLS } from '../sim/data.js';
+import { W, H, TOOLS, LENSES } from '../sim/data.js';
 import * as R from '../sim/run.js';
 import { Menu, glassPane, sfxOf, fmtTime, FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
 import { fitScene } from './res.js';
@@ -82,7 +82,7 @@ function fullscreen (scene)
 
 function runLine (run)
 {
-    return `Matins, depth ${run.row + 1} · ${TOOLS[run.tool].name} · ${fmtTime(run.clock)} on the clock`;
+    return `Matins, depth ${run.row + 1} · ${TOOLS[run.tool].name} · ${LENSES[run.lens || 'clear'].name} · ${fmtTime(run.clock)} on the clock`;
 }
 
 class MenuScreen extends Phaser.Scene
@@ -259,24 +259,39 @@ export class NewRunScene extends MenuScreen
 {
     constructor () { super('NewRun'); }
 
-    create ()
+    // Pick a tool, then a lens: Grisaille's bench in the Leadworks, before every run.
+    create (data)
     {
         fitScene(this);
         roseBackdrop(this);
+        this.tool = data && data.tool;
+        if (this.tool) { this.pickLens(); return; }
         heading(this, 'Choose a tool');
-        this.add.text(W / 2, 104, 'The tool fires on its own beside the beam. You keep it for the whole run.', { fontFamily: FONT, fontSize: '18px', color: '#c9ced8' }).setOrigin(0.5, 0);
-        const pick = (tool) =>
-        {
-            this.run = R.newRun((Date.now() ^ (Math.random() * 1e9)) >>> 0, tool);
-            R.updateMeta(m => { m.runs += 1; });
-            R.save(this.run);
-            this.scene.start('Map');
-        };
+        this.add.text(W / 2, 104, 'Press the tool beside the beam. You keep it for the whole run.', { fontFamily: FONT, fontSize: '18px', color: '#c9ced8' }).setOrigin(0.5, 0);
+        const pick = (tool) => this.scene.restart({ tool });
         this.menu([
             { x: 190, y: 170, w: 430, h: 300, title: 'Shardcast', body: TOOLS.shardcast.text + '\n\nThe starting tool. Panes and Roundels change how it behaves.', color: 0xd0d8e0, onPick: () => pick('shardcast') },
             { x: 660, y: 170, w: 430, h: 300, title: 'Kiln Embers', body: TOOLS.embers.text + '\n\nThe safest pick for new players.', color: 0xff9a3c, onPick: () => pick('embers') },
             { style: 'list', x: W / 2 - 90, y: 520, w: 180, h: 46, size: 24, title: 'Back', onPick: () => this.back() }
         ]);
+        hint(this, chooseHint(this));
+    }
+
+    pickLens ()
+    {
+        heading(this, 'Choose a lens');
+        this.add.text(W / 2, 104, `${TOOLS[this.tool].name} in hand. The lens shapes the beam for the whole run.`, { fontFamily: FONT, fontSize: '18px', color: '#c9ced8' }).setOrigin(0.5, 0);
+        const go = (lens) =>
+        {
+            this.run = R.newRun((Date.now() ^ (Math.random() * 1e9)) >>> 0, this.tool, lens);
+            R.updateMeta(m => { m.runs += 1; });
+            R.save(this.run);
+            this.scene.start('Map');
+        };
+        const cols = { clear: 0xe8ebf0, burning: 0xffb060, prism: 0xb8a0ff };
+        const items = [ 'clear', 'burning', 'prism' ].map((id, i) => ({ x: 115 + i * 360, y: 170, w: 330, h: 300, title: LENSES[id].name, body: LENSES[id].text, color: cols[id], onPick: () => go(id) }));
+        items.push({ style: 'list', x: W / 2 - 90, y: 520, w: 180, h: 46, size: 24, title: 'Back', onPick: () => this.scene.restart({}) });
+        this.menu(items);
         hint(this, chooseHint(this));
     }
 
@@ -499,7 +514,7 @@ export class OptionsScene extends MenuScreen
         y += 6;
         head('Controls');
         row('Aim help (touch and gamepad)', 'Nudges your aim toward a nearby enemy when you aim with a thumb or a stick.', flag('assist', 'On', 'Off'));
-        row('Touch buttons', 'Which thumb gets Dash and Flare on a phone. Left side swaps the screen halves too.', { value: () => s.touchSide === 'left' ? 'Left side' : 'Right side', onAdjust: () => { s.touchSide = s.touchSide === 'left' ? 'right' : 'left'; saveSettings(); } });
+        row('Touch buttons', 'Which thumb gets Dash, Flare and Tool on a phone. Left side swaps the screen halves too.', { value: () => s.touchSide === 'left' ? 'Left side' : 'Right side', onAdjust: () => { s.touchSide = s.touchSide === 'left' ? 'right' : 'left'; saveSettings(); } });
         items.push({ style: 'list', x: W / 2 - 70, y: py + ph + 6, w: 140, h: 44, size: 24, title: 'Back', desc: '', onPick: () => this.back() });
         this.descT = this.add.text(W / 2, H - 14, '', { fontFamily: FONT, fontStyle: 'italic', fontSize: '17px', color: '#c9ced8', align: 'center', wordWrap: { width: 1000 } }).setOrigin(0.5, 1);
         this.menu(items, { onFocus: (it) => this.descT.setText(it && it.desc ? `${it.title}: ${it.desc}` : '') });
