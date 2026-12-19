@@ -219,7 +219,7 @@ export const ARENAS = {
             { x: 1025, y: 480, r: 24 }, { x: 1085, y: 475, r: 32 }, { x: 410, y: 535, r: 26 }, { x: 468, y: 532, r: 28 } ],
         // Window light on the floor, plus the daylight under the hole in the roof.
         shafts: [ { x: 380, y: 285, w: 110, h: 70 }, { x: 600, y: 300, w: 160, h: 55 }, { x: 860, y: 315, w: 150, h: 60 },
-            { x: 1150, y: 340, w: 200, h: 80 }, { x: 700, y: 470, w: 200, h: 60 } ],
+            { x: 1150, y: 340, w: 200, h: 80 }, { x: 780, y: 405, w: 110, h: 70 } ],
         layers: [ { key: 'pillar1', x: 486, y: 0, sortY: 362 }, { key: 'pillar2', x: 764, y: 0, sortY: 390 },
             { key: 'pillar3', x: 1046, y: 0, sortY: 414 }, { key: 'heap1', x: 558, y: 353, sortY: 460 },
             { key: 'heap2', x: 978, y: 433, sortY: 505 }, { key: 'heap3', x: 358, y: 493, sortY: 558 },

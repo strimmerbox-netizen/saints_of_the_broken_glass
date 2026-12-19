@@ -8,7 +8,8 @@ export const DEFAULTS = {
     shake: 2, // 0 off, 1 low, 2 full
     flashes: 10, // 0 to 10
     assist: true,
-    touchSide: 'right'
+    touchSide: 'right',
+    beamToggle: false
 };
 
 let cache = null;

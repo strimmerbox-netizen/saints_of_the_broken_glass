@@ -1,7 +1,7 @@
 {
   "name": "saints-of-broken-glass",
   "version": "1.0.0",
-  "description": "Saints of Broken Glass prototypes (Phaser 4)",
+  "description": "Grisaille prototypes (Phaser 4)",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

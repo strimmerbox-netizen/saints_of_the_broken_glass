@@ -1,6 +1,6 @@
-# Saints of Broken Glass: prototypes
+# Grisaille: prototypes
 
-Grey-box prototypes for the roguelite design (working title Saints of Broken Glass), built with Phaser 4.
+Prototypes for Grisaille, a stained-glass roguelite, built with Phaser 4.
 
 - **Systems prototype** (`index.html`, the main page): Act 1, Matins. A branching map of 8 depths and the Carillon boss; two saints (Aurel and Cendre, 16 Panes plus their Tracery); two tools (Shardcast and Kiln Embers, with rest-node tempers); four stacking Roundels (Pilgrim's, Mason's, Candle, Lantern); Jewels, a shop, rest nodes, events, and a difficulty clock that rises with run time. Six enemies, two elites and five arenas with their hazards. Runs save at every map node.
 - **Feel prototype** (`feel.html?mode=light` / `?mode=auto`): the earlier two-version feel test. The light core won.

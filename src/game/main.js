@@ -20,6 +20,9 @@ const game = new Phaser.Game({
     scene: [ SplashScene, TitleScene, NewRunScene, SavesScene, OptionsScene, CreditsScene, MapScene, ChoiceScene, FightScene ]
 });
 
-// Touch devices get the touch layout from the first tap on any screen.
-window.addEventListener('touchstart', () => game.registry.set('touch', true), { once: true, passive: true });
+// The touch layout follows the input in use: a tap turns it on, moving a real mouse turns it
+// off again (a laptop with a touch screen can use both).
+window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') { game.registry.set('touch', true); } }, { passive: true });
+window.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) { game.registry.set('touch', false); } }, { passive: true });
 window.__game = game;
+document.getElementById('boot')?.remove();
