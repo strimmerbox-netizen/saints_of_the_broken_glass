@@ -8,7 +8,7 @@ import { LIT, Lit, preloadLit } from './lit.js';
 import { PAINTED, Room, paintedPick, preloadRoom } from './room.js';
 import { fitScene, px, py } from './res.js';
 import { Menu, sfxOf, bar, fmtTime, drawShape, FONT, UI_FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
-import { Hud } from './hud.js';
+import { Hud, preloadHud } from './hud.js';
 
 const C = {
     bg: 0x16171b, floor: 0x1f2127, stone: 0x3d4048, stoneEdge: 0x5a5e68, lead: 0x6f7a90, pew: 0x3a3430,
@@ -23,7 +23,7 @@ export class FightScene extends Phaser.Scene
 {
     constructor () { super('Fight'); }
 
-    preload () { if (!this.textures.exists('carre_portrait')) { this.load.image('carre_portrait', 'art/carre_portrait.png'); } preloadLit(this); if (PAINTED) { preloadRoom(this, ARENAS.painted); preloadRoom(this, ARENAS.paintedNave); } }
+    preload () { preloadHud(this); preloadLit(this); if (PAINTED) { preloadRoom(this, ARENAS.painted); preloadRoom(this, ARENAS.paintedNave); } }
 
     create ()
     {

@@ -1,285 +1,29 @@
-// The fight HUD, matched to John's Gemini HUD (project files art/hud/hud_gemini_v1.jpg):
-// worn gold frames, glass panes lit from behind, a rose-window portrait medallion,
-// round glass jewels for cooldowns and big glass buttons for touch.
-// Pieces are painted once with Canvas 2D (gradients and soft glows that Phaser Graphics
-// can't do) into textures, then placed as images. Bars repaint only when a pane changes.
+// The fight HUD, cut from John's Gemini parts sheet (project files art/hud/parts/,
+// cut by cut_hud.py into public/art/hud/). Bars are built from the sheet's frame pieces
+// (start, repeating middle, pointed end) with a glass pane in each slot, so any pane count
+// works. A bar repaints into its canvas only when one of its panes changes.
 import { TITLE_FONT } from './ui.js';
 
-const TS = 4;              // texture pixels per layout unit (sharp at RES 1.5 x touch 1.3)
+export const HUD_PARTS = [ 'medallion', 'hp_start', 'hp_mid', 'hp_end', 'ar_start', 'ar_mid', 'ar_end',
+    'pane_red', 'pane_red_broken', 'pane_amber', 'pane_amber_dark', 'tip_red', 'tip_red_broken', 'tip_amber', 'tip_amber_dark',
+    'jewel_pearl', 'jewel_amber', 'btn_flare', 'btn_flare_dim', 'btn_dash', 'btn_dash_dim', 'btn_pause' ];
 
-const PAL = {
-    rose: { light: '#ffb0a8', body: '#e04650', edge: '#9a1c26', dead: '#4a1e24', deadEdge: '#2a1014' },
-    amber: { light: '#fff6c0', body: '#f4c440', edge: '#b07a18', dead: '#3c3a36', deadEdge: '#242320' },
-    bronze: { light: '#f4dcb0', body: '#c08a48', edge: '#6a4420', dead: '#33291f', deadEdge: '#1e1812' }
+export function preloadHud (scene)
+{
+    for (const n of HUD_PARTS) { if (!scene.textures.exists(`hud_${n}`)) { scene.load.image(`hud_${n}`, `art/hud/${n}.png`); } }
+}
+
+// Where the glass goes inside each frame piece, in piece pixels: slot [x0, x1] and inside [y0, y1].
+const FRAME = {
+    hp: { start: [ 20, 138.5 ], mid: [ 2.5, 118 ], end: [ 2.5, 166 ], y: [ 19, 135 ], lit: 'red', off: 'red_broken' },
+    ar: { start: [ 18, 101 ], mid: [ 2, 87.5 ], end: [ 2, 113 ], y: [ 14.5, 90.5 ], lit: 'amber', off: 'amber_dark' }
 };
 
-// ------------------------------------------------------------------ painting helpers
+// Buttons: the painted glass disc's radius in its picture, so it can be fitted to the touch circle.
+const BTN = { flare: 102, flare_dim: 102, dash: 105, dash_dim: 105, pause: 89 };
+const JEWEL_R = 68;
+const MED_R = 125;
 
-function metal (ctx, x0, y0, x1, y1)
-{
-    const g = ctx.createLinearGradient(x0, y0, x1, y1);
-    g.addColorStop(0, '#e2d29a');
-    g.addColorStop(0.35, '#a89060');
-    g.addColorStop(0.6, '#6e5a34');
-    g.addColorStop(1, '#b8a06a');
-    return g;
-}
-
-function ring (ctx, x, y, r, w)
-{
-    ctx.lineWidth = w;
-    ctx.strokeStyle = metal(ctx, x - r, y - r, x + r, y + r);
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
-    ctx.lineWidth = Math.max(1, w * 0.18);
-    ctx.strokeStyle = '#2a2216';
-    ctx.beginPath(); ctx.arc(x, y, r + w / 2, 0, Math.PI * 2); ctx.stroke();
-    ctx.beginPath(); ctx.arc(x, y, r - w / 2, 0, Math.PI * 2); ctx.stroke();
-}
-
-function rnd (seed)
-{
-    let s = seed * 9301 + 49297;
-    return () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
-}
-
-// One pane path: a rectangle, or with a pointed right end for the last pane.
-function panePath (ctx, x, y, w, h, tip)
-{
-    ctx.beginPath();
-    ctx.moveTo(x, y); ctx.lineTo(x + w, y);
-    if (tip > 0) { ctx.lineTo(x + w + tip, y + h / 2); }
-    ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h); ctx.closePath();
-}
-
-// state: 1 lit, 0 lost, between = lit but cracked (partly lost)
-function paintPane (ctx, x, y, w, h, tip, pal, state, seed, kind)
-{
-    panePath(ctx, x, y, w, h, tip);
-    const cx = x + w / 2;
-    const cy = y + h / 2;
-    const R = Math.max(w, h) * 0.75;
-    if (state > 0)
-    {
-        const g = ctx.createRadialGradient(cx, cy - h * 0.1, 1, cx, cy, R);
-        g.addColorStop(0, pal.light); g.addColorStop(0.45, pal.body); g.addColorStop(1, pal.edge);
-        // A partly filled Ardor pane glows dimmer; a partly lost Integrity pane cracks.
-        if (state < 1 && kind !== 'broken') { ctx.fillStyle = pal.dead; ctx.fill(); ctx.globalAlpha = 0.35 + 0.65 * state; }
-        ctx.fillStyle = g; panePath(ctx, x, y, w, h, tip); ctx.fill();
-        ctx.globalAlpha *= 0.25; ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 1.5, y + 1.5, w - 3, h * 0.14); ctx.globalAlpha = 1;
-        if (state < 1 && kind === 'broken') { cracks(ctx, x, y, w, h, seed, 'rgba(40,10,10,0.75)', false); }
-    }
-    else
-    {
-        const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, R);
-        g.addColorStop(0, pal.dead); g.addColorStop(1, pal.deadEdge);
-        ctx.fillStyle = g; ctx.fill();
-        if (kind === 'broken') { cracks(ctx, x, y, w, h, seed, 'rgba(200,170,170,0.55)', true); }
-    }
-    panePath(ctx, x, y, w, h, tip);
-    ctx.lineWidth = 1.2; ctx.strokeStyle = '#1c160e'; ctx.stroke();
-}
-
-function cracks (ctx, x, y, w, h, seed, color, hole)
-{
-    const r = rnd(seed + 7);
-    const cx = x + w * (0.4 + 0.2 * r());
-    const cy = y + h * (0.4 + 0.2 * r());
-    ctx.save();
-    ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
-    if (hole)
-    {
-        ctx.fillStyle = '#050304';
-        ctx.beginPath();
-        const n = 7;
-        for (let i = 0; i < n; i++)
-        {
-            const t = i / n * Math.PI * 2;
-            const rr = Math.min(w, h) * (0.18 + 0.16 * r());
-            ctx.lineTo(cx + Math.cos(t) * rr, cy + Math.sin(t) * rr);
-        }
-        ctx.closePath(); ctx.fill();
-    }
-    ctx.strokeStyle = color; ctx.lineWidth = 1;
-    for (let i = 0; i < 6; i++)
-    {
-        const t = i / 6 * Math.PI * 2 + r() * 0.8;
-        ctx.beginPath(); ctx.moveTo(cx, cy);
-        const mx = cx + Math.cos(t) * w * 0.35 + (r() - 0.5) * 3;
-        const my = cy + Math.sin(t) * h * 0.35 + (r() - 0.5) * 3;
-        ctx.lineTo(mx, my); ctx.lineTo(cx + Math.cos(t + 0.2) * w, cy + Math.sin(t + 0.2) * h);
-        ctx.stroke();
-    }
-    ctx.restore();
-}
-
-// Bar geometry in layout units for scale s.
-export function barSize (n, pw, ph, s)
-{
-    const rim = 4 * s;
-    const m = 3 * s;
-    const tip = ph * s * 0.6;
-    return { rim, m, tip, pw: pw * s, ph: ph * s, w: rim * 2 + n * pw * s + (n - 1) * m + tip, h: ph * s + rim * 2 };
-}
-
-function paintBar (ctx, states, pal, pw, ph, s, kind)
-{
-    const n = states.length;
-    const B = barSize(n, pw, ph, s);
-    // frame: a worn gold strip with a pointed end
-    const x1 = B.w - B.tip;
-    ctx.beginPath();
-    ctx.moveTo(0, 0); ctx.lineTo(x1, 0); ctx.lineTo(B.w + B.rim * 0.4, B.h / 2); ctx.lineTo(x1, B.h); ctx.lineTo(0, B.h); ctx.closePath();
-    ctx.fillStyle = metal(ctx, 0, 0, 0, B.h); ctx.fill();
-    ctx.lineWidth = 1.2; ctx.strokeStyle = '#2a2216'; ctx.stroke();
-    for (let i = 0; i < n; i++)
-    {
-        const x = B.rim + i * (B.pw + B.m);
-        const last = i === n - 1;
-        paintPane(ctx, x, B.rim, B.pw, B.ph, last ? B.tip - B.rim * 0.6 : 0, pal, states[i], i * 31 + 3, kind);
-    }
-}
-
-// ------------------------------------------------------------------ static pieces
-
-function paintJewel (ctx, r, light, body, edge)
-{
-    const c = r + 4;
-    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.arc(c, c + 1.5, r + 2, 0, Math.PI * 2); ctx.fill();
-    const g = ctx.createRadialGradient(c - r * 0.35, c - r * 0.4, r * 0.05, c, c, r);
-    g.addColorStop(0, '#ffffff'); g.addColorStop(0.18, light); g.addColorStop(0.6, body); g.addColorStop(1, edge);
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c, c, r, 0, Math.PI * 2); ctx.fill();
-    ring(ctx, c, c, r + 1.2, 2.6);
-}
-
-function paintMedallionBack (ctx, r)
-{
-    const c = r + 8;
-    ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.arc(c, c + 3, r + 6, 0, Math.PI * 2); ctx.fill();
-    for (let i = 0; i < 12; i++)
-    {
-        const a0 = i / 12 * Math.PI * 2;
-        const a1 = (i + 1) / 12 * Math.PI * 2;
-        const g = ctx.createRadialGradient(c, c, r * 0.2, c, c, r);
-        g.addColorStop(0, i % 2 ? '#f07a78' : '#e8605e'); g.addColorStop(1, i % 2 ? '#b02a30' : '#a02028');
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.moveTo(c, c); ctx.arc(c, c, r, a0, a1); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = '#2a1a14'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(c + Math.cos(a0) * r * 0.6, c + Math.sin(a0) * r * 0.6); ctx.lineTo(c + Math.cos(a0) * r, c + Math.sin(a0) * r); ctx.stroke();
-    }
-    ctx.strokeStyle = '#2a1a14'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(c, c, r * 0.6, 0, Math.PI * 2); ctx.stroke();
-}
-
-function paintMedallionRing (ctx, r)
-{
-    const c = r + 8;
-    ring(ctx, c, c, r + 2, 6);
-}
-
-function paintFlare (ctx, r, lit)
-{
-    const c = r + 14;
-    if (lit)
-    {
-        const glow = ctx.createRadialGradient(c, c, r * 0.8, c, c, r + 14);
-        glow.addColorStop(0, 'rgba(255,200,80,0.55)'); glow.addColorStop(1, 'rgba(255,200,80,0)');
-        ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(c, c, r + 14, 0, Math.PI * 2); ctx.fill();
-    }
-    const g = ctx.createRadialGradient(c, c, r * 0.1, c, c, r);
-    if (lit) { g.addColorStop(0, '#fff6c8'); g.addColorStop(0.55, '#f6c84a'); g.addColorStop(1, '#c08820'); }
-    else { g.addColorStop(0, '#6e5a34'); g.addColorStop(0.55, '#4a3c22'); g.addColorStop(1, '#2a2214'); }
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c, c, r, 0, Math.PI * 2); ctx.fill();
-    const lead = lit ? '#5a3c10' : '#1a140c';
-    // sixteen pointed petals around a round heart
-    for (let i = 0; i < 16; i++)
-    {
-        const t = i / 16 * Math.PI * 2;
-        const r0 = r * 0.34;
-        const r1 = r * (i % 2 ? 0.74 : 0.86);
-        const wdt = 0.2;
-        ctx.beginPath();
-        ctx.moveTo(c + Math.cos(t - wdt) * r0, c + Math.sin(t - wdt) * r0);
-        ctx.quadraticCurveTo(c + Math.cos(t - wdt * 0.9) * r1 * 0.75, c + Math.sin(t - wdt * 0.9) * r1 * 0.75, c + Math.cos(t) * r1, c + Math.sin(t) * r1);
-        ctx.quadraticCurveTo(c + Math.cos(t + wdt * 0.9) * r1 * 0.75, c + Math.sin(t + wdt * 0.9) * r1 * 0.75, c + Math.cos(t + wdt) * r0, c + Math.sin(t + wdt) * r0);
-        ctx.closePath();
-        ctx.fillStyle = lit ? (i % 2 ? '#f8d670' : '#fde49a') : (i % 2 ? '#5a4828' : '#66522e');
-        ctx.fill();
-        ctx.strokeStyle = lead; ctx.lineWidth = 1.6; ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(c + Math.cos(t) * r0 * 1.1, c + Math.sin(t) * r0 * 1.1); ctx.lineTo(c + Math.cos(t) * r1 * 0.8, c + Math.sin(t) * r1 * 0.8);
-        ctx.lineWidth = 0.8; ctx.stroke();
-    }
-    const h = ctx.createRadialGradient(c - 3, c - 3, 1, c, c, r * 0.3);
-    h.addColorStop(0, lit ? '#ffffff' : '#8a7448'); h.addColorStop(1, lit ? '#f4c440' : '#4a3c22');
-    ctx.fillStyle = h; ctx.beginPath(); ctx.arc(c, c, r * 0.28, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = lead; ctx.lineWidth = 2; ctx.stroke();
-    ctx.beginPath(); ctx.arc(c, c, r * 0.18, 0, Math.PI * 2); ctx.lineWidth = 1.2; ctx.stroke();
-    ctx.strokeStyle = lead; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(c, c, r * 0.94, 0, Math.PI * 2); ctx.stroke();
-    ring(ctx, c, c, r + 2, 5);
-}
-
-function paintDash (ctx, r, lit)
-{
-    const c = r + 14;
-    const g = ctx.createRadialGradient(c - r * 0.35, c - r * 0.4, r * 0.1, c, c, r);
-    g.addColorStop(0, lit ? '#9a9a96' : '#5a5a58'); g.addColorStop(0.5, lit ? '#4a4a4c' : '#323234'); g.addColorStop(1, '#1c1c20');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c, c, r, 0, Math.PI * 2); ctx.fill();
-    // lead lines like a cracked round window
-    const rr = rnd(5);
-    ctx.save(); ctx.beginPath(); ctx.arc(c, c, r, 0, Math.PI * 2); ctx.clip();
-    ctx.strokeStyle = '#121214'; ctx.lineWidth = 2;
-    for (let i = 0; i < 9; i++)
-    {
-        const t = i / 9 * Math.PI * 2 + rr() * 0.4;
-        const k = r * (0.15 + 0.25 * rr());
-        ctx.beginPath(); ctx.moveTo(c + Math.cos(t) * k, c + Math.sin(t) * k); ctx.lineTo(c + Math.cos(t + 0.1) * r, c + Math.sin(t + 0.1) * r); ctx.stroke();
-    }
-    ctx.restore();
-    // gold arrow with a forked tail
-    const a = ctx.createLinearGradient(c, c - r * 0.3, c, c + r * 0.3);
-    a.addColorStop(0, lit ? '#fff4b8' : '#9a8a5a'); a.addColorStop(0.5, lit ? '#f0c04a' : '#7a6a3a'); a.addColorStop(1, lit ? '#b07a18' : '#4a3c1e');
-    ctx.fillStyle = a;
-    ctx.beginPath();
-    ctx.moveTo(c + r * 0.72, c);
-    ctx.lineTo(c + r * 0.12, c - r * 0.34);
-    ctx.lineTo(c + r * 0.22, c - r * 0.08);
-    ctx.lineTo(c - r * 0.62, c - r * 0.05);
-    ctx.lineTo(c - r * 0.74, c - r * 0.2);
-    ctx.lineTo(c - r * 0.6, c);
-    ctx.lineTo(c - r * 0.74, c + r * 0.2);
-    ctx.lineTo(c - r * 0.62, c + r * 0.05);
-    ctx.lineTo(c + r * 0.22, c + r * 0.08);
-    ctx.lineTo(c + r * 0.12, c + r * 0.34);
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = lit ? '#5a3c10' : '#2a2010'; ctx.lineWidth = 1.4; ctx.stroke();
-    if (lit) { ctx.globalAlpha = 0.35; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(c - r * 0.3, c - r * 0.45, r * 0.4, r * 0.18, -0.5, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
-    ring(ctx, c, c, r + 2, 5);
-}
-
-function paintPause (ctx, r)
-{
-    const c = r + 14;
-    const g = ctx.createRadialGradient(c - r * 0.3, c - r * 0.3, 1, c, c, r);
-    g.addColorStop(0, '#5a5a5c'); g.addColorStop(1, '#1a1a1e');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c, c, r, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = metal(ctx, c, c - r, c, c + r);
-    ctx.fillRect(c - r * 0.32, c - r * 0.4, r * 0.2, r * 0.8);
-    ctx.fillRect(c + r * 0.12, c - r * 0.4, r * 0.2, r * 0.8);
-    ring(ctx, c, c, r + 1.5, 4);
-}
-
-function canvasTex (scene, key, w, h, paint)
-{
-    if (scene.textures.exists(key)) { return; }
-    const t = scene.textures.createCanvas(key, Math.ceil(w * TS), Math.ceil(h * TS));
-    const ctx = t.getContext();
-    ctx.scale(TS, TS);
-    paint(ctx);
-    t.refresh();
-}
-
-// ------------------------------------------------------------------ the HUD
-
-const BTN_R = { dash: 64, flare: 56, pause: 32 };
 let barSerial = 0;
 
 export class Hud
@@ -287,35 +31,14 @@ export class Hud
     constructor (scene)
     {
         this.scene = scene;
-        const S = 1.3;    // static pieces are painted at the touch size and scaled down on desktop
-        this.S = S;
-        const mR = 40 * S;
-        const jR = 11 * S;
-        canvasTex(scene, 'hud_med_back', (mR + 8) * 2, (mR + 8) * 2, ctx => paintMedallionBack(ctx, mR));
-        canvasTex(scene, 'hud_med_ring', (mR + 8) * 2, (mR + 8) * 2, ctx => paintMedallionRing(ctx, mR));
-        canvasTex(scene, 'hud_jewel_pearl', (jR + 4) * 2, (jR + 4) * 2, ctx => paintJewel(ctx, jR, '#f4f4f0', '#c8ccd0', '#6a7078'));
-        canvasTex(scene, 'hud_jewel_amber', (jR + 4) * 2, (jR + 4) * 2, ctx => paintJewel(ctx, jR, '#fff0a0', '#f0a820', '#8a5410'));
-        for (const lit of [ true, false ])
-        {
-            const r = BTN_R.flare; canvasTex(scene, `hud_flare_${lit}`, (r + 14) * 2, (r + 14) * 2, ctx => paintFlare(ctx, r, lit));
-            const d = BTN_R.dash; canvasTex(scene, `hud_dash_${lit}`, (d + 14) * 2, (d + 14) * 2, ctx => paintDash(ctx, d, lit));
-        }
-        canvasTex(scene, 'hud_pause', (BTN_R.pause + 14) * 2, (BTN_R.pause + 14) * 2, ctx => paintPause(ctx, BTN_R.pause));
-
         const D = 10.2;
-        this.medBack = scene.add.image(0, 0, 'hud_med_back').setDepth(D + 0.2);
-        this.portrait = scene.add.image(0, 0, 'carre_portrait').setDepth(D + 0.3);
-        this.medRing = scene.add.image(0, 0, 'hud_med_ring').setDepth(D + 0.4);
-        this.bars = {
-            hp: this.makeBar(D, 20, 26, 24),
-            ar: this.makeBar(D, 14, 17, 14),
-            boss: this.makeBar(D, 20, 22, 12)
-        };
+        this.medal = scene.add.image(0, 0, 'hud_medallion').setDepth(D + 0.3);
+        this.bars = { hp: this.makeBar('hp', 20, D), ar: this.makeBar('ar', 14, D), boss: this.makeBar('ar', 20, D) };
         this.jewels = [ scene.add.image(0, 0, 'hud_jewel_pearl').setDepth(D + 0.1), scene.add.image(0, 0, 'hud_jewel_amber').setDepth(D + 0.1) ];
         this.btn = {};
         for (const id of [ 'dash', 'flare', 'pause' ])
         {
-            const img = scene.add.image(0, 0, id === 'pause' ? 'hud_pause' : `hud_${id}_true`).setDepth(D + 0.1).setVisible(false);
+            const img = scene.add.image(0, 0, `hud_btn_${id}`).setDepth(D + 0.1).setVisible(false);
             const label = id === 'pause' ? null : scene.add.text(0, 0, id === 'dash' ? 'Dash' : 'Flare', { fontFamily: TITLE_FONT, fontSize: '22px', color: '#efe2c4' })
                 .setOrigin(0.5, 0).setDepth(11).setShadow(0, 2, '#000000', 5, false, true).setVisible(false);
             this.btn[id] = { img, label, wasReady: true };
@@ -328,27 +51,64 @@ export class Hud
         scene.events.once('shutdown', () => { for (const b of Object.values(this.bars)) { b.t.destroy(); } });
     }
 
-    makeBar (depth, maxN, pw, ph)
+    src (key) { return this.scene.textures.get(`hud_${key}`).getSourceImage(); }
+
+    makeBar (kind, maxN, depth)
     {
-        const B = barSize(maxN, pw, ph, 1.3);
-        const t = this.scene.textures.createCanvas(`hud_bar_${barSerial++}`, Math.ceil(B.w * TS + 8), Math.ceil(B.h * TS + 8));
-        const img = this.scene.add.image(0, 0, t.key).setOrigin(0, 0).setDepth(depth).setScale(1 / TS);
-        return { t, img, pw, ph, key: '' };
+        const st = this.src(`${kind}_start`);
+        const mid = this.src(`${kind}_mid`);
+        const end = this.src(`${kind}_end`);
+        const t = this.scene.textures.createCanvas(`hud_bar_${barSerial++}`, st.width + (maxN - 2) * mid.width + end.width + 4, st.height + 4);
+        const img = this.scene.add.image(0, 0, t.key).setOrigin(0, 0).setDepth(depth);
+        return { kind, t, img, key: '', st, mid, end };
     }
 
-    // states: one number per pane (1 lit, 0 lost, between = cracked); kind 'broken' shows holes
-    drawBar (bar, x, y, states, pal, s, kind)
+    // states: one number per pane (1 lit, 0 lost, between = partly lit). Returns the bar's
+    // layout size and its slot positions (for shards).
+    drawBar (bar, x, y, states, height)
     {
-        const key = states.join(',') + '|' + s + kind;
-        bar.img.setPosition(x, y).setVisible(true);
-        const geom = barSize(states.length, bar.pw, bar.ph, s);
+        const n = Math.max(2, states.length);
+        const F = FRAME[bar.kind];
+        const W = bar.st.width + (n - 2) * bar.mid.width + bar.end.width;
+        const H = bar.st.height;
+        const sc = height / H;
+        bar.img.setPosition(x, y).setScale(sc).setVisible(true);
+        const slots = [];
+        let ox = 0;
+        for (let i = 0; i < n; i++)
+        {
+            const piece = i === 0 ? 'start' : i === n - 1 ? 'end' : 'mid';
+            const sl = F[piece];
+            slots.push({ x0: ox + sl[0], x1: ox + sl[1], piece });
+            ox += i === 0 ? bar.st.width : i === n - 1 ? bar.end.width : bar.mid.width;
+        }
+        const geom = { w: W * sc, h: H * sc, sc, slots, y0: F.y[0], y1: F.y[1] };
+        const key = states.join(',');
         if (key === bar.key) { return geom; }
         bar.key = key;
         const ctx = bar.t.getContext();
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, bar.t.width, bar.t.height);
-        ctx.scale(TS, TS);
-        paintBar(ctx, states, pal, bar.pw, bar.ph, s, kind);
+        const m = 5;    // panes reach a little under the frame so no gap shows
+        for (let i = 0; i < n; i++)
+        {
+            const s = slots[i];
+            const v = states[i];
+            const tip = s.piece === 'end';
+            const name = (tip ? 'tip_' : 'pane_') + (v > 0 ? F.lit : F.off);
+            const w = s.x1 - s.x0 + 2 * m;
+            const h = F.y[1] - F.y[0] + 2 * m;
+            if (v > 0 && v < 1)
+            {
+                // partly filled: the dark pane, with the lit one over it at partial strength
+                ctx.drawImage(this.src((tip ? 'tip_' : 'pane_') + F.off), s.x0 - m, F.y[0] - m, w, h);
+                ctx.globalAlpha = bar.kind === 'hp' ? 1 : 0.3 + 0.7 * v;
+            }
+            ctx.drawImage(this.src(name), s.x0 - m, F.y[0] - m, w, h);
+            ctx.globalAlpha = 1;
+        }
+        ctx.drawImage(bar.st, 0, 0);
+        for (let i = 1; i < n - 1; i++) { ctx.drawImage(bar.mid, bar.st.width + (i - 1) * bar.mid.width, 0); }
+        ctx.drawImage(bar.end, bar.st.width + (n - 2) * bar.mid.width, 0);
         bar.t.refresh();
         return geom;
     }
@@ -356,7 +116,7 @@ export class Hud
     // A pane breaks: a few glass shards fall from it.
     shatter (x, y, w, h, color)
     {
-        for (let i = 0; i < 7; i++)
+        for (let i = 0; i < 8; i++)
         {
             this.shards.push({ x: x + Math.random() * w, y: y + Math.random() * h, vx: (Math.random() - 0.5) * 120, vy: -40 - Math.random() * 80, a: Math.random() * 6, va: (Math.random() - 0.5) * 12, s: 2 + Math.random() * 4, t: 0.7, color });
         }
@@ -371,50 +131,50 @@ export class Hud
         const g = this.g;
         g.clear();
         // Medallion
-        const mr = 40 * s;
-        const mx = 14 + mr;
-        const my = 12 + mr;
-        const ms = s / this.S / TS;
-        this.medBack.setPosition(mx, my).setScale(ms);
-        this.medRing.setPosition(mx, my).setScale(ms);
-        this.portrait.setPosition(mx, my).setDisplaySize(mr * 1.96, mr * 1.96);
+        const mr = 42 * s;
+        const mx = 12 + mr;
+        const my = 10 + mr;
+        this.medal.setPosition(mx, my).setScale(mr / MED_R);
 
-        // Integrity: one pane per 10; a pane partly lost shows cracks.
-        const n = Math.max(1, Math.round(d.maxHp / 10));
+        // Integrity: one pane per 10. A pane only partly lost still shows lit.
+        const n = Math.max(2, Math.round(d.maxHp / 10));
         const per = d.maxHp / n;
-        const hpStates = [];
-        for (let i = 0; i < n; i++) { hpStates.push(Math.max(0, Math.min(1, Math.ceil((d.hp - i * per) / per * 4) / 4))); }
-        const bx = mx + mr - 4 * s;
-        const hy = my - 32 * s;
-        const prev = this.prevHp;
-        const HG = this.drawBar(this.bars.hp, bx, hy, hpStates, PAL.rose, s, 'broken');
-        if (prev && prev.length === n) { for (let i = 0; i < n; i++) { if (prev[i] > 0 && hpStates[i] <= 0) { this.shatter(bx + HG.rim + i * (HG.pw + HG.m), hy + HG.rim, HG.pw, HG.ph, 0xe04650); } } }
-        this.prevHp = hpStates;
-        if (d.hurt > 0) { g.fillStyle(0xffffff, 0.5 * d.hurt); g.fillRect(bx + HG.rim, hy + HG.rim, HG.w - 2 * HG.rim - HG.tip, HG.ph); }
-        this.hpEnd = bx + HG.w;
-        this.hpMid = hy + HG.h / 2;
+        const hp = [];
+        for (let i = 0; i < n; i++) { hp.push(d.hp - i * per > 0 ? 1 : 0); }
+        const bx = mx + mr - 6 * s;
+        const hy = my - 34 * s;
+        const HG = this.drawBar(this.bars.hp, bx, hy, hp, 34 * s);
+        if (this.prevHp && this.prevHp.length === n)
+        {
+            for (let i = 0; i < n; i++)
+            {
+                if (this.prevHp[i] > 0 && hp[i] <= 0) { const sl = HG.slots[i]; this.shatter(bx + sl.x0 * HG.sc, hy + HG.y0 * HG.sc, (sl.x1 - sl.x0) * HG.sc, (HG.y1 - HG.y0) * HG.sc, 0xe04650); }
+            }
+        }
+        this.prevHp = hp;
+        if (d.hurt > 0) { g.fillStyle(0xffffff, 0.45 * d.hurt); g.fillRect(bx + HG.slots[0].x0 * HG.sc, hy + HG.y0 * HG.sc, (HG.slots[n - 1].x1 - HG.slots[0].x0) * HG.sc, (HG.y1 - HG.y0) * HG.sc); }
 
-        // Ardor: 12 panes.
-        const arStates = [];
-        for (let i = 0; i < 12; i++) { arStates.push(Math.max(0, Math.min(1, Math.ceil((d.ardor * 12 - i) * 4) / 4))); }
-        const ay = hy + HG.h + 3 * s;
-        const AG = this.drawBar(this.bars.ar, bx, ay, arStates, PAL.amber, s, 'empty');
+        // Ardor: 12 panes, the last one partly lit as it fills.
+        const ar = [];
+        for (let i = 0; i < 12; i++) { ar.push(Math.max(0, Math.min(1, Math.round((d.ardor * 12 - i) * 4) / 4))); }
+        const ay = hy + HG.h - 1 * s;
+        const AG = this.drawBar(this.bars.ar, bx, ay, ar, 24 * s);
         this.bars.ar.img.setAlpha(d.ardorAlpha);
-        if (d.beam) { g.fillStyle(0xffd27a, 0.14); g.fillRect(bx, ay - 3, AG.w * d.ardor, AG.h + 6); }
+        if (d.beam) { g.fillStyle(0xffd27a, 0.12); g.fillRect(bx, ay, AG.w * d.ardor, AG.h); }
         this.below = ay + AG.h;
 
         // Dash and Flare jewels: a dark slice while recharging, a ring when ready again.
+        const jr = 12 * s;
         const jy = ay + AG.h / 2;
-        const jr = 11 * s;
         const ks = [ d.dashK, d.flareK ];
         for (let i = 0; i < 2; i++)
         {
-            const jx = bx + AG.w + 12 * s + jr + i * (jr * 2 + 8 * s);
-            this.jewels[i].setPosition(jx, jy).setScale(s / this.S / TS);
+            const jx = bx + AG.w + 8 * s + jr + i * (jr * 2 + 6 * s);
+            this.jewels[i].setPosition(jx, jy).setScale(jr / JEWEL_R);
             if (ks[i] < 1)
             {
                 g.fillStyle(0x0c0a0e, 0.72);
-                g.slice(jx, jy, jr, -Math.PI / 2 + ks[i] * Math.PI * 2, -Math.PI / 2 + Math.PI * 2, false); g.fillPath();
+                g.slice(jx, jy, jr * 0.85, -Math.PI / 2 + ks[i] * Math.PI * 2, -Math.PI / 2 + Math.PI * 2, false); g.fillPath();
             }
             const rd = ks[i] >= 1;
             if (rd && !this.jewelReady[i]) { this.ready(jx, jy, jr); }
@@ -426,9 +186,10 @@ export class Hud
         {
             const bn = 20;
             const st = [];
-            for (let i = 0; i < bn; i++) { st.push(Math.max(0, Math.min(1, Math.ceil((d.boss * bn - i) * 4) / 4))); }
-            const geom = barSize(bn, this.bars.boss.pw, this.bars.boss.ph, 1);
-            this.drawBar(this.bars.boss, d.W / 2 - geom.w / 2, d.H - 44, st, PAL.bronze, 1, 'empty');
+            for (let i = 0; i < bn; i++) { st.push(Math.max(0, Math.min(1, Math.round((d.boss * bn - i) * 4) / 4))); }
+            const b = this.bars.boss;
+            const w = (b.st.width + (bn - 2) * b.mid.width + b.end.width) * (20 / b.st.height);
+            this.drawBar(b, d.W / 2 - w / 2, d.H - 46, st, 20);
         }
         else { this.bars.boss.img.setVisible(false); }
 
@@ -442,13 +203,13 @@ export class Hud
             if (!b) { continue; }
             const k = id === 'dash' ? d.dashK : id === 'flare' ? d.flareK : 1;
             const rd = k >= 1;
-            if (id !== 'pause') { B.img.setTexture(`hud_${id}_${rd}`); }
-            B.img.setPosition(b.x, b.y).setScale(b.r / BTN_R[id] / TS);
+            const tex = id === 'pause' || rd ? id : `${id}_dim`;
+            B.img.setTexture(`hud_btn_${tex}`).setPosition(b.x, b.y).setScale(b.r / BTN[tex]);
             if (B.label) { B.label.setPosition(b.x, b.y + b.r + 6).setAlpha(rd ? 1 : 0.55); }
             if (!rd)
             {
-                g.lineStyle(5, 0xf4c440, 0.8);
-                g.beginPath(); g.arc(b.x, b.y, b.r - 6, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); g.strokePath();
+                g.lineStyle(5, 0xf4c440, 0.85);
+                g.beginPath(); g.arc(b.x, b.y, b.r + 3, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); g.strokePath();
             }
             if (rd && !B.wasReady) { this.ready(b.x, b.y, b.r); }
             B.wasReady = rd;
