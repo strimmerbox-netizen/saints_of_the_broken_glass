@@ -146,8 +146,8 @@ class MenuScreen extends Phaser.Scene
 
 // The cards before the title. They cover the time it takes to load the paintings, so the
 // title, map and first room open without a wait. A tap, click or key skips a card.
-export const AI_NOTE = 'Grisaille is made with the help of AI tools. Its paintings begin in Gemini, '
-    + 'Carré\'s walk was animated with Kling, and much of its code is written with Claude.';
+// Tool by tool credit lives on the Credits screen; the card stays general.
+export const AI_NOTE = 'Grisaille is made with the help of AI tools, in its art, its animation and its code.';
 const AI_CHOICE = 'We know that isn\'t for everyone, and we respect that. If you would rather not play '
     + 'games made this way, we would rather you knew now than found out later.';
 
