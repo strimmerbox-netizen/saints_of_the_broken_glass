@@ -1,0 +1,209 @@
+import Phaser from 'phaser';
+
+// Painted enemies: Gemini art cut into sprites (art/enemies/cut/cut_enemies.py in project
+// files), moved in code. Stone, glass and metal move stiffly, so tilts, bobs and swings
+// fit them better than video frames would. ?foes=box shows the old grey-box shapes.
+export const FOES = new URLSearchParams(location.search).get('foes') !== 'box';
+
+// h = height in game units (Carre is 150 in painted rooms). keys = art variants.
+const ART = {
+    shardling: { keys: [ 'shardling0', 'shardling1', 'shardling2' ], h: 40, float: true },
+    hollow: { keys: [ 'lapsed0', 'lapsed1', 'lapsed2' ], h: 138 },
+    leadspout: { keys: [ 'leadspout_side', 'leadspout_front' ], h: 92, float: true },
+    censer: { keys: [ 'censer' ], h: 142 },
+    effigy: { keys: [ 'effigy', 'weeper' ], h: 168 },
+    wraith: { keys: [ 'wraith' ], h: 150, float: true },
+    acolyte: { keys: [ 'acolyte' ], h: 170 },
+    fallen: { keys: [ 'fallen' ], h: 280 },
+    carillon: { keys: [ 'carillon' ], h: 330, float: true }
+};
+const WEEPER_H = 92;
+
+export function preloadFoes (scene)
+{
+    if (!FOES) { return; }
+    for (const a of Object.values(ART))
+    {
+        for (const k of a.keys) { if (!scene.textures.exists(`foe_${k}`)) { scene.load.image(`foe_${k}`, `art/enemies/${k}.png`); } }
+    }
+}
+
+export class Foes
+{
+    constructor (scene)
+    {
+        this.scene = scene;
+        this.list = new Map();
+    }
+
+    has (type) { return FOES && !!ART[type]; }
+
+    make (e)
+    {
+        const s = this.scene;
+        const A = ART[e.type];
+        let key = A.keys[e.id % A.keys.length];
+        if (e.type === 'effigy') { key = e.weeper ? 'weeper' : 'effigy'; }
+        if (e.type === 'leadspout') { key = 'leadspout_side'; }
+        const o = { im: s.add.image(0, 0, `foe_${key}`), key, prev: e.state, slamT: 0, t0: Math.random() * 10 };
+        o.h = e.type === 'effigy' && e.weeper ? WEEPER_H : A.h;
+        if (!A.float || e.type === 'shardling') { o.shadow = s.textures.exists('contact') ? s.add.image(0, 0, 'contact').setDepth(1.5).setAlpha(0.75) : null; }
+        if ((e.type === 'hollow' || e.type === 'leadspout') && s.textures.exists('glow')) { o.glow = s.add.image(0, 0, 'glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(3.1); }
+        return o;
+    }
+
+    drop (o) { o.im.destroy(); if (o.shadow) { o.shadow.destroy(); } if (o.glow) { o.glow.destroy(); } }
+
+    draw (f, t, dt)
+    {
+        const seen = new Set();
+        const p = f.player;
+        for (const e of f.enemies)
+        {
+            if (!this.has(e.type) || e.dead) { continue; }
+            seen.add(e.id);
+            let o = this.list.get(e.id);
+            if (!o) { o = this.make(e); this.list.set(e.id, o); }
+            this.place(o, e, f, p, t + o.t0, dt);
+        }
+        for (const [ id, o ] of this.list) { if (!seen.has(id)) { this.drop(o); this.list.delete(id); } }
+    }
+
+    place (o, e, f, p, t, dt)
+    {
+        const im = o.im;
+        const a0 = e.spawnT > 0 ? 1 - e.spawnT / 0.25 : 1;
+        const sc = o.h / im.height;
+        im.setScale(sc).setAlpha(a0).setRotation(0).setFlipX(false).setOrigin(0.5, 0.96);
+        // In front of Carre when lower on screen, behind him when higher.
+        im.setDepth(e.y > p.y ? 3.05 : 2.95);
+        let x = e.x; let y = e.y + e.r * 0.6;
+        const moving = Math.hypot(e.vx || 0, e.vy || 0) > 5;
+        const toward = p.x < e.x;
+        switch (e.type)
+        {
+            case 'shardling':
+            {
+                // The art dives toward the lower left; turn it to fly along its path.
+                im.setOrigin(0.5, 0.5).setRotation(Math.atan2(e.vy, e.vx) - 2.36 + Math.sin(t * 9) * 0.12);
+                y = e.y - 6 + Math.sin(t * 7) * 3;
+                break;
+            }
+            case 'hollow':
+            {
+                // A stiff glass walk: a little rise and a side-to-side roll with each step.
+                const step = moving ? Math.abs(Math.sin(t * 5.5)) : 0;
+                y -= step * 4;
+                im.setRotation(moving ? Math.sin(t * 5.5) * 0.045 : 0).setFlipX(e.vx > 0);
+                if (e.state === 'windup') { im.setScale(sc * 1.04, sc * 0.98); }
+                if (o.glow)
+                {
+                    // The chest hole: faint when empty, brighter while it soaks up a shaft.
+                    const lit = f.inShaft && f.inShaft(e.x, e.y) ? 1 : 0;
+                    o.lit = (o.lit || 0) + (lit - (o.lit || 0)) * Math.min(1, dt * 3);
+                    o.glow.setPosition(x + (e.vx > 0 ? 2 : -2), y - o.h * 0.63).setScale(0.18 + 0.12 * o.lit).setAlpha((0.25 + 0.55 * o.lit) * a0).setTint(0xe8f0ff);
+                }
+                break;
+            }
+            case 'leadspout':
+            {
+                // Faces away from its wall: top walls get the front view, side walls the side view.
+                const dx = (e.x - f.W / 2) / f.W; const dy = (e.y - f.H / 2) / f.H;
+                const front = dy < -Math.abs(dx);
+                const key = front ? 'foe_leadspout_front' : 'foe_leadspout_side';
+                if (im.texture.key !== key) { im.setTexture(key); }
+                im.setScale(o.h / im.height).setOrigin(0.5, 0.5).setFlipX(!front && dx > 0);
+                y = e.y;
+                const glow = e.state === 'windup' ? 1 - e.stateT / 0.8 : 0;
+                // Swells as the lead reaches its throat, then kicks back when it spits.
+                if (o.prev === 'windup' && e.state !== 'windup') { o.slamT = 0.18; }
+                o.slamT = Math.max(0, o.slamT - dt);
+                const k = 1 + 0.06 * Math.min(1, glow) - 0.08 * (o.slamT / 0.18);
+                im.setScale(im.scaleX * k, im.scaleY * k);
+                if (o.glow)
+                {
+                    // The warning: its throat glows orange as the lead reaches the mouth.
+                    const w = im.displayWidth; const hh = im.displayHeight;
+                    const mx = front ? x : x + (dx > 0 ? -1 : 1) * w * 0.42;
+                    const my = front ? y + hh * 0.3 : y + hh * 0.18;
+                    const g = Math.min(1, glow);
+                    o.glow.setPosition(mx, my).setScale(0.15 + 0.25 * g).setAlpha((0.15 + 0.85 * g) * a0).setTint(0xff8a3a).setDepth(im.depth + 0.01);
+                }
+                break;
+            }
+            case 'censer':
+            {
+                // Leans back against the censer's weight; leans into the charge.
+                const left = Math.cos(e.facing) < 0;
+                im.setFlipX(left);
+                const lean = e.state === 'charge' ? 0.16 : e.state === 'windup' ? -0.1 : Math.sin(t * 3.2) * 0.05;
+                im.setRotation(left ? -lean : lean);
+                if (moving && e.state !== 'charge') { y -= Math.abs(Math.sin(t * 5)) * 3; }
+                break;
+            }
+            case 'effigy':
+            {
+                // Carved lying down, so it walks like a statue: a heavy rock from foot to foot.
+                const left = Math.cos(e.facing) < 0;
+                im.setFlipX(e.weeper ? toward : !left);
+                const rock = moving ? Math.sin(t * 2.4) * 0.06 : 0;
+                y -= moving ? Math.abs(Math.sin(t * 2.4)) * 2 : 0;
+                im.setRotation(e.staggerT > 0 ? Math.sin(t * 30) * 0.05 + 0.12 : rock);
+                break;
+            }
+            case 'wraith':
+            {
+                // An empty cope floating: it rises and sinks, and sways as the hem trails.
+                im.setFlipX(!toward);
+                y = e.y + 30 + Math.sin(t * 2.2) * 6;
+                im.setRotation(Math.sin(t * 1.4) * 0.05).setAlpha(0.92 * a0);
+                break;
+            }
+            case 'acolyte':
+            {
+                // No feet: it glides. It flickers out before each jump.
+                im.setFlipX(!toward);
+                y += Math.sin(t * 1.6) * 2;
+                if (e.state === 'flicker') { im.setAlpha(a0 * (Math.floor(t * 18) % 2 ? 0.25 : 0.9)); }
+                break;
+            }
+            case 'fallen':
+            {
+                // Rears back with the model while dust falls, then drops it on the floor.
+                im.setFlipX(!toward);
+                if (o.prev === 'dust' && e.state !== 'dust') { o.slamT = 0.3; this.scene.cameras.main.shake(160, 0.006); }
+                o.slamT = Math.max(0, o.slamT - dt);
+                if (e.state === 'dust')
+                {
+                    const k = 1 - e.stateT / 1;
+                    im.setRotation((toward ? 1 : -1) * 0.08 * k).setScale(sc * (1 - 0.02 * k), sc * (1 + 0.05 * k));
+                }
+                else if (o.slamT > 0)
+                {
+                    const k = o.slamT / 0.3;
+                    im.setRotation((toward ? -1 : 1) * 0.07 * k).setScale(sc * (1 + 0.07 * k), sc * (1 - 0.09 * k));
+                }
+                else if (moving) { im.setRotation(Math.sin(t * 1.8) * 0.035); }
+                break;
+            }
+            case 'carillon':
+            {
+                // Hangs from its chains and swings like a pendulum from the top.
+                im.setOrigin(0.5, 0.02);
+                y = e.y - o.h * 0.5;
+                const wind = e.state === 'windup' ? 1 - e.stateT / 0.7 : 0;
+                im.setRotation(Math.sin(t * 1.1) * (0.07 + 0.05 * wind));
+                im.setDepth(3.4);
+                break;
+            }
+        }
+        if (e.flash > 0) { im.setTintFill(0xffffff); } else { im.clearTint(); }
+        im.setPosition(x, y);
+        o.prev = e.state;
+        if (o.shadow)
+        {
+            const w = e.type === 'shardling' ? 34 : Math.max(60, im.displayWidth * 0.7);
+            o.shadow.setPosition(e.x, e.y + e.r * 0.6 + (e.type === 'shardling' ? 14 : 0)).setDisplaySize(w, w * 0.32).setAlpha(0.7 * a0);
+        }
+    }
+}
