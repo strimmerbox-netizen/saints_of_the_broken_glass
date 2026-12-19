@@ -142,6 +142,20 @@ export class Lit
         return im;
     }
 
+    // Carre's chest pane, where Grisaille set the sliver of the Ardent: the beam starts here.
+    chest (p)
+    {
+        const top = p.y + p.r - 0.95 * this.h;
+        return { x: p.x, y: top + (HERO === 'carre' ? 0.38 * this.h : 14) };
+    }
+
+    // A beam trace drawn from the chest instead of the feet. Gold rays start at their bend.
+    fromChest (p, tr)
+    {
+        if (tr.ray) { return tr.points; }
+        return [ this.chest(p), ...tr.points.slice(1) ];
+    }
+
     pool (x, y, size, color, alpha) { return this.light(this.floor, 1, x, y, size, color, alpha); }
     glow (x, y, size, color, alpha) { return this.light(this.air, 4, x, y, size, color, alpha); }
 
@@ -180,10 +194,12 @@ export class Lit
         const SH = this.h;
         const top = p.y + p.r - 0.95 * SH;
         this.glow(p.x, top + (HERO === 'carre' ? 0.38 * SH : 14), (46 + 20 * k) * SH / SPRITE_H, 0xffe7a8, 0.25 + 0.3 * k);
+        // The beam leaves from the chest pane, so it blazes while he fires.
+        if (f.beamFiring) { const c = this.chest(p); this.glow(c.x, c.y, (f.beamDim ? 30 : 60) * SH / SPRITE_H, ctx.beamCol, f.beamDim ? 0.45 : 0.85); }
 
         for (const tr of (f.beamTraces || []))
         {
-            const pts = tr.points;
+            const pts = this.fromChest(p, tr);
             const k = (f.beamDim ? 0.35 : f.beamBrim ? 1.6 : 1) * (tr.ray ? 0.5 : 1);
             for (let i = 0; i < pts.length - 1; i++)
             {

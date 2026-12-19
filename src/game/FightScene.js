@@ -529,6 +529,9 @@ export class FightScene extends Phaser.Scene
         }
     }
 
+    // The beam leaves from Carre's chest pane (the sliver of the Ardent), not his feet.
+    fromChest (p, tr) { return this.lit ? this.lit.fromChest(p, tr) : tr.points; }
+
     render ()
     {
         const g = this.gDyn;
@@ -651,14 +654,14 @@ export class FightScene extends Phaser.Scene
             // Aim preview up to the first bend, in the shape the beam will take (lens, dim or full).
             for (const tr of f.beamShape(p.ardor <= 0))
             {
-                const pts = tr.points.slice(0, 3);
+                const pts = this.fromChest(p, tr).slice(0, 3);
                 g.lineStyle(1, beamCol, 0.3);
                 for (let i = 0; i < pts.length - 1; i++) { g.lineBetween(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y); }
             }
         }
         for (const tr of (f.beamTraces || []))
         {
-            const pts = tr.points;
+            const pts = this.fromChest(p, tr);
             const pulse = beamPane === 'bronzePeal' ? 1 + 0.6 * Math.max(0, 1 - p.pulseT * 4) : 1;
             // Dim beam: thin and pale. Brimming: wide. Burning Glass: narrow, whiter as it heats.
             const lens = this.run.lens || 'clear';
