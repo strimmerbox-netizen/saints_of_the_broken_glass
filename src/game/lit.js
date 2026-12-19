@@ -10,10 +10,10 @@ const SPRITE_H = 100;
 export const HERO = new URLSearchParams(location.search).get('hero') === 'aurel' ? 'aurel' : 'carre';
 // Two facings, both drawn facing right and mirrored for left: toward the camera and away from it.
 const CARRE = {
-    front: { key: 'carre_walk', url: 'art/carre_walk_SW.png', fw: 90, fh: 160, frames: 49 },
-    back: { key: 'carre_walk_back', url: 'art/carre_walk_NE.png', fw: 80, fh: 160, frames: 55 },
+    front: { key: 'carre_walk', url: 'art/carre_walk_SW.png', fw: 90, fh: 160, frames: 49, idle: 49 },
+    back: { key: 'carre_walk_back', url: 'art/carre_walk_NE.png', fw: 80, fh: 160, frames: 55, idle: 55 },
     fps: 24,
-    walkRate: 2.2   // the clips are a slow stroll; at full run speed play them this much faster so the feet keep up
+    walkRate: 2.6   // the clips are a slow stroll; at full run speed play them this much faster so the feet keep up
 };
 
 export function preloadLit (scene)
@@ -64,7 +64,7 @@ export class Lit
         this.sprite = HERO === 'carre'
             ? scene.add.image(0, 0, CARRE.front.key, 0).setOrigin(0.5, 0.97).setDepth(3)
             : scene.add.image(0, 0, 'aurel_front').setOrigin(0.5, 0.95).setDepth(3);
-        this.walkT = 0; this.faceLeft = false; this.faceUp = false;
+        this.walkT = 0; this.stillT = 1; this.faceLeft = false; this.faceUp = false;
         Phaser.Actions.AddEffectBloom(scene.cameras.main, { threshold: 0.7, blurRadius: 3, blurSteps: 3, blurQuality: 1, blendAmount: 0.9 });
     }
 
@@ -152,17 +152,20 @@ export class Lit
         const im = this.sprite;
         if (HERO === 'carre')
         {
-            // Walk loop plays while moving, at a rate tied to speed; standing holds the first frame.
+            // Walk loop plays while moving, at a rate tied to speed. He only drops to the
+            // standing frame after a short stop, so quick turns don't flash the idle pose,
+            // and the loop carries on from where it was instead of restarting.
             const spd = Math.hypot(p.vx || 0, p.vy || 0);
+            this.stillT = moving ? 0 : this.stillT + dt;
+            const walking = this.stillT < 0.12;
             if (moving) { this.walkT += dt * CARRE.fps * CARRE.walkRate * Math.min(1.3, Math.max(0.4, spd / 230)); }
-            else { this.walkT = 0; }
             const hx = moving ? (p.vx || 0) : sx;
             const hy = moving ? (p.vy || 0) : sy;
             if (Math.abs(hx) > 1e-3) { this.faceLeft = hx < 0; }
             if (Math.abs(hy) > 1e-3) { this.faceUp = hy < 0; }
             const c = this.faceUp ? CARRE.back : CARRE.front;
             if (im.texture.key !== c.key) { im.setTexture(c.key, 0); }
-            im.setFrame(Math.floor(this.walkT) % c.frames).setFlipX(this.faceLeft);
+            im.setFrame(walking ? Math.floor(this.walkT) % c.frames : c.idle).setFlipX(this.faceLeft);
             im.setScale(SPRITE_H / c.fh).setPosition(p.x, p.y + p.r + (moving ? 0 : Math.sin(t * 2) * 0.8));
             im.setRotation(0);
         }
