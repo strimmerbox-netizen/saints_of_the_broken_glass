@@ -159,8 +159,9 @@ export class Lit
             this.stillT = moving ? 0 : this.stillT + dt;
             const walking = this.stillT < 0.12;
             if (moving) { this.walkT += dt * CARRE.fps * CARRE.walkRate * Math.min(1.3, Math.max(0.4, spd / 230)); }
-            const hx = moving ? (p.vx || 0) : sx;
-            const hy = moving ? (p.vy || 0) : sy;
+            // Standing still he keeps the way he was walking, and only turns to the aim while the beam fires.
+            const hx = moving ? (p.vx || 0) : f.beamFiring ? sx : 0;
+            const hy = moving ? (p.vy || 0) : f.beamFiring ? sy : 0;
             if (Math.abs(hx) > 1e-3) { this.faceLeft = hx < 0; }
             if (Math.abs(hy) > 1e-3) { this.faceUp = hy < 0; }
             const c = this.faceUp ? CARRE.back : CARRE.front;
