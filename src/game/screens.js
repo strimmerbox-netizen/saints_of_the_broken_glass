@@ -81,7 +81,8 @@ export class TitleScene extends Screen
 
 // ---------------------------------------------------------------------- map
 
-const FLOOR_TOP = 130, FLOOR_H = 476;
+// Depth map camera. Units: one depth step = 1. focal sets how big the near steps look.
+const DEPTH = { horizon: 90, focal: 320, height: 3, near: 0.35, back: 1.0, lean: 0.9, laneX: 1.9, laneZ: 0.25, follow: 2.4, nodeScale: 2.4, glide: 0.9 };
 
 const NODE_LABEL = { fight: 'Fight', elite: 'Elite', shop: 'Shop', rest: 'Rest', event: 'Event', boss: 'The Carillon' };
 
@@ -99,33 +100,12 @@ export class MapScene extends Screen
             { fontFamily: UI_FONT, fontSize: '14px', color: DIM, align: 'center', wordWrap: { width: 1100 } }).setOrigin(0.5, 0);
 
         const flat = new URLSearchParams(location.search).get('map') === 'flat';
+        if (!flat) { this.createDepth(); return; }
         const cols = run.map.length;
-        let pos;
-        if (flat)
-        {
-            const x0 = 90;
-            const dx = (W - 180) / (cols - 1);
-            pos = (r, i, n) => ({ x: x0 + r * dx, y: 120 + (i + 0.5) * (480 / n), s: 1 });
-        }
-        else
-        {
-            // Diorama: the nave floor seen from the front and above. Far lanes sit higher and smaller.
-            // The route climbs from the near left corner (the door Carré comes in by) to the far right
-            // corner, where the Carillon waits under the rose window. Lanes of one depth fan out across
-            // that line, from upper left to lower right.
-            const proj = (u, v) => { const s = 0.74 + 0.26 * v; return { x: W / 2 + (u - W / 2) * s, y: FLOOR_TOP + v * FLOOR_H, s }; };
-            this.proj = proj;
-            pos = (r, i, n) =>
-            {
-                const t = r / (cols - 1), lane = n === 1 ? 0 : (i + 0.5) / n - 0.5;
-                return proj(170 + t * (W - 360) + lane * 250, 0.84 - t * 0.7 - 0.07 * Math.sin(Math.PI * t) + lane * 0.46);
-            };
-            this.drawNave(proj);
-        }
+        const x0 = 90;
+        const dx = (W - 180) / (cols - 1);
+        const pos = (r, i, n) => ({ x: x0 + r * dx, y: 120 + (i + 0.5) * (480 / n), s: 1 });
         const g = this.add.graphics();
-        const nodeG = flat ? g : this.add.graphics().setDepth(2);
-        this.glowG = this.add.graphics().setDepth(1);
-        this.trails = [];
         for (let r = 0; r < cols - 1; r++)
         {
             run.map[r].forEach((nd, i) =>
@@ -135,22 +115,10 @@ export class MapScene extends Screen
                 {
                     const b = pos(r + 1, j, run.map[r + 1].length);
                     const live = r === run.row && i === run.col;
-                    if (flat)
-                    {
-                        g.lineStyle(2, 0x5c6270, live ? 0.9 : 0.35);
-                        g.lineBetween(a.x, a.y, b.x, b.y);
-                        continue;
-                    }
-                    const col = this.nodeColor(run.map[r + 1][j]);
-                    this.trail(g, a, b, col, live ? 0.95 : r < run.row ? 0.15 : 0.3);
-                    if (live) { this.trails.push({ a, b, col }); }
+                    g.lineStyle(2, 0x5c6270, live ? 0.9 : 0.35);
+                    g.lineBetween(a.x, a.y, b.x, b.y);
                 }
             });
-        }
-        if (!flat && run.row < 0)
-        {
-            this.trails = R.reachable(run).map(i => ({ a: this.proj(50, 1), b: pos(0, i, run.map[0].length), col: this.nodeColor(run.map[0][i]) }));
-            this.trails.forEach(t => this.trail(g, t.a, t.b, t.col, 0.95));
         }
         const next = R.reachable(run);
         const items = [];
@@ -163,27 +131,174 @@ export class MapScene extends Screen
                 const col = this.nodeColor(nd);
                 const here = r === run.row && i === run.col;
                 const past = r <= run.row;
-                if (!flat) { this.plinth(nodeG, p, sh, col, here, past, nd.type === 'boss'); }
-                else
-                {
                 g.fillStyle(0x16171b, 1);
                 g.fillCircle(p.x, p.y, 24);
                 g.lineStyle(here ? 4 : 2, here ? 0xffffff : col, past && !here ? 0.3 : 0.9);
                 g.strokeCircle(p.x, p.y, 24);
                 drawShape(g, sh, p.x, p.y, 11, col, past && !here ? 0.35 : 1);
-                }
-                if (r === run.row + 1 && next.includes(i))
-                {
-                    const label = nd.type === 'fight' ? (nd.reward === 'roundel' ? 'Roundel' : SAINTS[nd.reward].name) : NODE_LABEL[nd.type];
-                    items.push({ x: p.x - 54, y: p.y - 46, w: 108, h: 92, title: '', body: '', color: col, onPick: () => this.go(i), label, arena: nd.arena });
-                }
+                if (r === run.row + 1 && next.includes(i)) { items.push(this.itemFor(nd, i, p)); }
             });
         });
         this.runBar();
         this.focusText = this.add.text(W / 2, 630, '', { fontFamily: UI_FONT, fontSize: '17px', color: INK, align: 'center' }).setOrigin(0.5);
         this.menu(items);
-        this.m.g.setDepth(flat ? -1 : 0.5);
-        this.m.g.setAlpha(flat ? 0.55 : 0.35);
+        this.m.g.setDepth(-1);
+        this.m.g.setAlpha(0.55);
+    }
+
+    itemFor (nd, i, p)
+    {
+        const label = nd.type === 'fight' ? (nd.reward === 'roundel' ? 'Roundel' : SAINTS[nd.reward].name) : NODE_LABEL[nd.type];
+        const w = Math.max(90, 110 * p.s), h = w * 0.85;
+        return { x: p.x - w / 2, y: p.y - h * 0.55, w, h, title: '', body: '', color: this.nodeColor(nd), onPick: () => this.go(i), label, arena: nd.arena };
+    }
+
+    // ------------------------------------------------------------ depth map
+    // The act is laid out along the nave floor, running away from the viewer. Each depth sits one
+    // step further in, and a little further right, so the route leans diagonally into the distance.
+    // When the map opens, the camera glides forward one step: Carré has walked deeper in.
+
+    // World position of a node: x across the nave, z into it. The boss sits at the far end.
+    worldPos (r, i, n)
+    {
+        const lane = n === 1 ? 0 : (i + 0.5) / n - 0.5;
+        return { x: r * DEPTH.lean + lane * DEPTH.laneX, z: r + lane * DEPTH.laneZ };
+    }
+
+    // Perspective onto the screen from a camera at (cam.x, height 1, cam.z), horizon at DEPTH.horizon.
+    project (x, z, y = 0)
+    {
+        const dz = z - this.cam.z;
+        if (dz < DEPTH.near) { return null; }
+        return { x: W / 2 + DEPTH.focal * (x - this.cam.x) / dz, y: DEPTH.horizon + DEPTH.focal * (DEPTH.height - y) / dz, s: DEPTH.nodeScale / dz };
+    }
+
+    camFor (row)
+    {
+        const r = Math.max(-1, Math.min(row, this.run.map.length - 3));
+        return { z: r - DEPTH.back, x: (r + DEPTH.follow) * DEPTH.lean };
+    }
+
+    createDepth ()
+    {
+        const run = this.run;
+        this.bgG = this.add.graphics().setDepth(-2);
+        this.trailG = this.add.graphics();
+        this.glowG = this.add.graphics().setDepth(1);
+        this.nodeG = this.add.graphics().setDepth(2);
+        this.camTo = this.camFor(run.row);
+        const from = this.camFor(run.row - 1);
+        this.cam = { ...from };
+        this.camT = from.z === this.camTo.z ? 1 : 0;
+        this.from = from;
+        this.drawDepth();
+
+        // Menu boxes sit where the next doors will be once the camera has arrived.
+        const keep = this.cam;
+        this.cam = this.camTo;
+        const next = R.reachable(run);
+        const items = next.map(i =>
+        {
+            const n = run.map[run.row + 1].length;
+            const w = this.worldPos(run.row + 1, i, n);
+            return this.itemFor(run.map[run.row + 1][i], i, this.project(w.x, w.z));
+        });
+        this.cam = keep;
+        this.runBar();
+        this.focusText = this.add.text(W / 2, 630, '', { fontFamily: UI_FONT, fontSize: '17px', color: INK, align: 'center' }).setOrigin(0.5).setDepth(3);
+        this.menu(items);
+        this.m.g.setDepth(0.5);
+        this.m.g.setAlpha(0);
+    }
+
+    drawDepth ()
+    {
+        const run = this.run;
+        const bg = this.bgG.clear(), g = this.trailG.clear(), ng = this.nodeG.clear();
+        this.drawNaveDepth(bg);
+        const at = (r, i) => { const n = run.map[r].length, w = this.worldPos(r, i, n); return this.project(w.x, w.z); };
+        this.trails = [];
+        const link = (a, b, col, alpha, live) =>
+        {
+            if (!a || !b) { return; }
+            this.trail(g, a, b, col, alpha);
+            if (live) { this.trails.push({ a, b, col }); }
+        };
+        if (run.row < 0)
+        {
+            const door = this.project(-0.6 * DEPTH.lean, -1);
+            R.reachable(run).forEach(i => link(door, at(0, i), this.nodeColor(run.map[0][i]), 0.95, true));
+        }
+        for (let r = run.map.length - 2; r >= 0; r--)
+        {
+            run.map[r].forEach((nd, i) =>
+            {
+                for (const j of nd.links)
+                {
+                    const live = r === run.row && i === run.col;
+                    link(at(r, i), at(r + 1, j), this.nodeColor(run.map[r + 1][j]), live ? 0.95 : r < run.row ? 0.15 : 0.3, live);
+                }
+            });
+        }
+        // Far nodes first so near plinths overlap them.
+        for (let r = run.map.length - 1; r >= 0; r--)
+        {
+            run.map[r].forEach((nd, i) =>
+            {
+                const p = at(r, i);
+                if (!p) { return; }
+                const sh = nd.type === 'fight' ? shapeOf(nd.reward) : nd.type;
+                const here = r === run.row && i === run.col;
+                const fade = Math.min(1, Math.max(0, (p.s - 0.25) / 0.25));
+                ng.setAlpha(1);
+                this.plinth(ng, p, sh, this.nodeColor(nd), here, r <= run.row, nd.type === 'boss', fade);
+            });
+        }
+    }
+
+    // The nave in depth: floor slabs, a row of piers down each side, the rose window at the far end.
+    drawNaveDepth (g)
+    {
+        const end = this.run.map.length + 0.6;
+        const left = -2.2, right = (this.run.map.length - 1) * DEPTH.lean + 2.2;
+        const P = (x, z, y) => this.project(x, z, y);
+        const z0 = this.cam.z + DEPTH.near + 0.02;
+        const floor = [ P(left - 1.5, z0), P(right + 1.5, z0), P(right, end), P(left, end) ].filter(Boolean);
+        g.fillStyle(0x15161a, 1); g.fillPoints(floor, true);
+        g.lineStyle(1, 0x22242a, 1);
+        for (let z = Math.ceil(z0 * 2) / 2; z <= end; z += 0.5)
+        {
+            const a = P(left, z), b = P(right, z);
+            if (a && b) { g.lineBetween(a.x, a.y, b.x, b.y); }
+        }
+        for (let x = left; x <= right + 0.01; x += 0.5)
+        {
+            const a = P(x, z0), b = P(x, end);
+            if (a && b) { g.lineBetween(a.x, a.y, b.x, b.y); }
+        }
+        // Back wall with the rose window above the Carillon.
+        const bl = P(left, end), br = P(right, end);
+        const wallH = bl.y - P(left, end, 4).y;
+        g.fillStyle(0x101114, 1); g.fillRect(bl.x, bl.y - wallH, br.x - bl.x, wallH);
+        const glass = [ 0x6a4fa0, 0x2f6fb0, 0xb0473a, 0xc9a23a, 0x3d8a5a ];
+        const boss = this.worldPos(this.run.map.length - 1, 0, 1);
+        const rose = P(boss.x, end), rr = wallH * 0.28;
+        for (let k = 0; k < 8; k++) { g.fillStyle(glass[k % glass.length], 0.55); g.slice(rose.x, rose.y - wallH * 0.6, rr, k * Math.PI / 4, (k + 1) * Math.PI / 4, false); g.fillPath(); }
+        g.lineStyle(2, 0x08090b, 1); g.strokeCircle(rose.x, rose.y - wallH * 0.6, rr); g.strokeCircle(rose.x, rose.y - wallH * 0.6, rr * 0.35);
+        // Piers down both sides, far ones first, each with a lancet of colored glass between.
+        for (let z = Math.floor(end); z >= Math.ceil(z0); z--)
+        {
+            for (const x of [ left, right ])
+            {
+                const b = P(x, z);
+                if (!b) { continue; }
+                const h = b.y - P(x, z, 6).y, w = Math.max(4, 0.3 * DEPTH.focal / (z - this.cam.z));
+                const lit = P(x, z + 0.5);
+                if (lit) { const lh = h * 0.35, lw = w * 0.5; g.fillStyle(glass[(z + (x === left ? 0 : 2)) % glass.length], 0.3); g.fillRect(lit.x - lw / 2, lit.y - h * 0.8, lw, lh); }
+                g.fillStyle(0x24262c, 1); g.fillRect(b.x - w / 2, b.y - h, w, h);
+                g.fillStyle(0x000000, 0.3); g.fillEllipse(b.x, b.y, w * 1.6, w * 0.5);
+            }
+        }
     }
 
     nodeColor (nd) { return nd.type === 'fight' ? colorOf(nd.reward) : nd.type === 'elite' ? 0xd5d9e0 : nd.type === 'boss' ? 0xc08a5a : 0x9aa1ad; }
@@ -205,43 +320,15 @@ export class MapScene extends Screen
     }
 
     // A stone plinth with the room's sign standing on it.
-    plinth (g, p, sh, col, here, past, boss)
+    plinth (g, p, sh, col, here, past, boss, fade = 1)
     {
         const rx = (boss ? 38 : 28) * p.s, ry = rx * 0.5, h = (boss ? 22 : 14) * p.s;
-        const dim = past && !here ? 0.4 : 1;
+        const dim = (past && !here ? 0.4 : 1) * fade;
         g.fillStyle(0x000000, 0.35); g.fillEllipse(p.x + 4, p.y + h + 4, rx * 2.2, ry * 2.2);
         g.fillStyle(0x2a2c33, dim); g.fillRect(p.x - rx, p.y, rx * 2, h); g.fillEllipse(p.x, p.y + h, rx * 2, ry * 2);
         g.fillStyle(0x3b3e47, dim); g.fillEllipse(p.x, p.y, rx * 2, ry * 2);
         g.lineStyle(here ? 4 : 2, here ? 0xffffff : col, dim * 0.9); g.strokeEllipse(p.x, p.y, rx * 2, ry * 2);
-        drawShape(g, sh, p.x, p.y - 18 * p.s, 15 * p.s, col, past && !here ? 0.35 : 1);
-    }
-
-    // The room around the map: tiled floor, back wall with lancet windows, columns, a rose window over the boss.
-    drawNave (proj)
-    {
-        const g = this.add.graphics().setDepth(-2);
-        const c = [ proj(40, 0), proj(W - 40, 0), proj(W - 40, 1), proj(40, 1) ];
-        g.fillStyle(0x15161a, 1); g.fillPoints(c, true);
-        g.lineStyle(1, 0x22242a, 1);
-        for (let k = 0; k <= 16; k++) { const a = proj(40 + k * (W - 80) / 16, 0), b = proj(40 + k * (W - 80) / 16, 1); g.lineBetween(a.x, a.y, b.x, b.y); }
-        for (let k = 0; k <= 8; k++) { const a = proj(40, k / 8), b = proj(W - 40, k / 8); g.lineBetween(a.x, a.y, b.x, b.y); }
-        const top = 72, base = c[0].y, span = c[1].x - c[0].x - 80;
-        g.fillStyle(0x101114, 1); g.fillRect(c[0].x, top, c[1].x - c[0].x, base - top);
-        const glass = [ 0x6a4fa0, 0x2f6fb0, 0xb0473a, 0xc9a23a, 0x3d8a5a ];
-        const rose = proj(W - 150, 0);
-        for (let k = 0; k < 9; k++)
-        {
-            const x = c[0].x + 40 + k * span / 8;
-            if (k < 8 && Math.abs(x + span / 16 - rose.x) > 40)
-            {
-                const wx = x + span / 16;
-                g.fillStyle(glass[k % glass.length], 0.35); g.fillRect(wx - 7, top + 14, 14, 28); g.fillCircle(wx, top + 14, 7);
-            }
-            g.fillStyle(0x24262c, 1); g.fillRect(x - 6, top - 6, 12, base - top + 6);
-        }
-        g.fillStyle(0x101114, 1); g.fillCircle(rose.x, top + 6, 34);
-        for (let k = 0; k < 8; k++) { g.fillStyle(glass[k % glass.length], 0.55); g.slice(rose.x, top + 6, 28, k * Math.PI / 4, (k + 1) * Math.PI / 4, false); g.fillPath(); }
-        g.lineStyle(2, 0x08090b, 1); g.strokeCircle(rose.x, top + 6, 28); g.strokeCircle(rose.x, top + 6, 10);
+        drawShape(g, sh, p.x, p.y - 18 * p.s, 15 * p.s, col, (past && !here ? 0.35 : 1) * fade);
     }
 
     go (i)
@@ -257,6 +344,15 @@ export class MapScene extends Screen
     update (time, delta)
     {
         super.update(time, delta);
+        if (this.cam && this.camT < 1)
+        {
+            this.camT = Math.min(1, this.camT + delta / 1000 / DEPTH.glide);
+            const e = 1 - Math.pow(1 - this.camT, 3);
+            this.cam = { x: this.from.x + (this.camTo.x - this.from.x) * e, z: this.from.z + (this.camTo.z - this.from.z) * e };
+            this.drawDepth();
+            if (this.camT === 1) { this.m.g.setAlpha(0.35); }
+        }
+        else if (this.m && this.cam && this.m.g.alpha === 0) { this.m.g.setAlpha(0.35); }
         if (this.trails && this.trails.length)
         {
             const g = this.glowG.clear(), k = 0.5 + 0.5 * Math.sin(time / 300);
