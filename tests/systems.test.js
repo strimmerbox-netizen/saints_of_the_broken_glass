@@ -26,6 +26,22 @@ describe('fight simulation', () =>
         expect(a.stats.kills).toBe(b.stats.kills);
     });
 
+    it('drops the beam when the fight ends and keeps it off on the walk out', () =>
+    {
+        const f = new Fight({ arena: 'nave', depth: 1, kind: 'fight', build: build(), carry, clock: 0, seed: 3 });
+        const hold = { mx: 0, my: 0, aim: 0, beam: true, dash: false, flare: false };
+        for (let i = 0; i < 30; i++) { f.step(1 / 60, hold); }
+        expect(f.beamTrace).not.toBeNull();
+        f.end('cleared');
+        expect(f.beamFiring).toBe(false);
+        expect(f.beamTrace).toBeNull();
+        const x0 = f.player.x;
+        for (let i = 0; i < 30; i++) { f.stroll(1 / 60, { ...hold, mx: 1 }); }
+        expect(f.player.x).toBeGreaterThan(x0);
+        expect(f.beamTrace).toBeNull();
+        expect(f.beamFiring).toBe(false);
+    });
+
     it('introduces the newest enemy for the depth', () =>
     {
         const f = new Fight({ arena: 'cloister', depth: 5, kind: 'fight', build: build(), carry, clock: 0, seed: 7 });

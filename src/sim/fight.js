@@ -205,7 +205,8 @@ export class Fight
         this.zones.length = 0;
         this.time += dt;
         if (input.dash) { this.dashQueued = this.time; }
-        this.inp = input;
+        // No firing on the way out: the beam only exists during the fight.
+        this.inp = { ...input, beam: false, flare: false };
         this.updatePlayer(dt);
     }
 
@@ -213,7 +214,12 @@ export class Fight
     {
         this.over = result;
         this.endTime = this.time;
+        // Drop the beam outright, or its last trace keeps being drawn while Carre walks out.
         this.beamFiring = false;
+        this.beamTrace = null;
+        this.player.beamHeld = 0;
+        this.player.pulseT = 0;
+        this.fx('hum', { level: 0 });
         this.fx(result === 'cleared' ? 'clear' : 'shatter-player');
     }
 

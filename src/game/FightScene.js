@@ -46,6 +46,9 @@ export class FightScene extends Phaser.Scene
         // Painted room test: every fight but the boss happens in a painted room.
         if (PAINTED && opts.kind !== 'boss') { opts.arena = paintedPick(this.run); }
         this.f = new Fight(opts);
+        // A button still held from the screen before (a reward click, the end of the last fight)
+        // must be let go once before the beam fires.
+        this.f.player.beamLocked = true;
         this.arena = ARENAS[this.f.arenaId];
 
         this.gStatic = this.add.graphics();
