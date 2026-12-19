@@ -324,8 +324,8 @@ export class FightScene extends Phaser.Scene
         if (f.over === 'cleared' && f.kind !== 'boss' && !run.result && this.arena.exit) { this.openExit(); }
     }
 
-    // Light pours out of the painted doorway: the door's own shape fills with warm light,
-    // brightest at the threshold, and spills across the floor in front of it.
+    // Light pours out of the painted doorway: a white-hot opening with sharp edges, an orange
+    // halo around the frame, and the doorway's shape cast across the floor toward the room.
     openExit ()
     {
         this.exitMode = true;
@@ -334,40 +334,51 @@ export class FightScene extends Phaser.Scene
         const parts = [];
         if (door)
         {
-            const pad = 24;
-            const xs = door.map(p => p.x); const ys = door.map(p => p.y);
-            const x0 = Math.min(...xs) - pad; const y0 = Math.min(...ys) - pad;
-            const w = Math.ceil(Math.max(...xs) - x0 + pad); const h = Math.ceil(Math.max(...ys) - y0 + pad);
+            const A = door[0]; const B = door[door.length - 1];          // threshold corners
+            const top = Math.min(...door.map(p => p.y));
+            const hgt = Math.max(A.y, B.y) - top;
+            // Floor patch: the threshold pushed out into the room, widening as it goes.
+            const mx = (A.x + B.x) / 2; const my = (A.y + B.y) / 2;
+            let dx = ex.x - mx; let dy = ex.y - my; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+            const reach = hgt * 1.1;
+            const C = { x: B.x + dx * reach + (B.x - mx) * 0.9, y: B.y + dy * reach + (B.y - my) * 0.9 };
+            const D = { x: A.x + dx * reach + (A.x - mx) * 0.9, y: A.y + dy * reach + (A.y - my) * 0.9 };
+            const pts = [ ...door, C, D ];
+            const pad = 60;
+            const x0 = Math.min(...pts.map(p => p.x)) - pad; const y0 = Math.min(...pts.map(p => p.y)) - pad;
+            const w = Math.ceil(Math.max(...pts.map(p => p.x)) - x0 + pad); const h = Math.ceil(Math.max(...pts.map(p => p.y)) - y0 + pad);
+            const path = (ctx, list) => { ctx.beginPath(); list.forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, p.x - x0, p.y - y0)); ctx.closePath(); };
             const key = `door_${this.arena.art}`;
             if (!this.textures.exists(key))
             {
                 const tex = this.textures.createCanvas(key, w, h);
                 const ctx = tex.getContext();
-                const grd = ctx.createLinearGradient(0, pad, 0, h - pad);
-                grd.addColorStop(0, 'rgba(255,214,140,0.35)');
-                grd.addColorStop(0.7, 'rgba(255,224,160,0.8)');
-                grd.addColorStop(1, 'rgba(255,240,200,1)');
-                ctx.filter = 'blur(5px)';
-                ctx.fillStyle = grd;
-                ctx.beginPath();
-                door.forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, p.x - x0, p.y - y0));
-                ctx.closePath();
-                ctx.fill();
+                // Light cast on the floor, fading away from the threshold.
+                const g1 = ctx.createLinearGradient(mx - x0, my - y0, mx + dx * reach - x0, my + dy * reach - y0);
+                g1.addColorStop(0, 'rgba(255,200,120,0.85)');
+                g1.addColorStop(1, 'rgba(255,150,60,0)');
+                ctx.filter = 'blur(6px)'; ctx.fillStyle = g1; path(ctx, [ A, B, C, D ]); ctx.fill();
+                // Orange halo around the frame.
+                ctx.filter = 'blur(22px)'; ctx.fillStyle = 'rgba(255,140,40,0.9)'; path(ctx, door); ctx.fill();
+                ctx.filter = 'blur(8px)'; ctx.fillStyle = 'rgba(255,170,70,0.9)'; path(ctx, door); ctx.fill();
+                // White-hot opening with crisp edges.
+                ctx.filter = 'blur(1.5px)';
+                const g2 = ctx.createLinearGradient(0, top - y0, 0, hgt + top - y0);
+                g2.addColorStop(0, 'rgba(255,236,200,1)'); g2.addColorStop(1, 'rgba(255,252,240,1)');
+                ctx.fillStyle = g2; path(ctx, door); ctx.fill();
                 tex.refresh();
             }
             parts.push(this.add.image(x0, y0, key).setOrigin(0).setBlendMode(Phaser.BlendModes.ADD).setDepth(1.5));
-            // Spill on the floor, flattened by the high camera angle.
-            const bx = (door[0].x + door[door.length - 1].x) / 2;
-            const by = (door[0].y + door[door.length - 1].y) / 2;
-            const sx = (Math.max(...xs) - Math.min(...xs)) / 60;
-            parts.push(this.add.image(bx + (ex.x - bx) * 0.4, by + (ex.y - by) * 0.4, 'glow').setBlendMode(Phaser.BlendModes.ADD)
-                .setTint(0xffd08a).setDepth(1.4).setScale(sx * 2.2, sx * 0.9));
+            // A soft warm wash over the room near the door.
+            parts.push(this.add.image(mx + dx * reach * 0.5, my + dy * reach * 0.5, 'glow').setBlendMode(Phaser.BlendModes.ADD)
+                .setTint(0xff9a40).setDepth(1.4).setScale(hgt / 30, hgt / 45));
         }
         for (const im of parts)
         {
+            const top = im.texture.key === 'glow' ? 0.35 : 1;
             im.setAlpha(0);
-            this.tweens.add({ targets: im, alpha: { from: 0, to: 1 }, duration: 1200, onComplete: () =>
-                this.tweens.add({ targets: im, alpha: { from: 1, to: 0.75 }, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }) });
+            this.tweens.add({ targets: im, alpha: { from: 0, to: top }, duration: 1200, onComplete: () =>
+                this.tweens.add({ targets: im, alpha: { from: top, to: top * 0.85 }, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }) });
         }
         this.exitGlow = parts;
     }
