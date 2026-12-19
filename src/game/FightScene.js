@@ -7,7 +7,8 @@ import * as R from '../sim/run.js';
 import { LIT, Lit, preloadLit } from './lit.js';
 import { PAINTED, Room, ZOOM, paintedPick, preloadRoom } from './room.js';
 import { fitScene, px, py } from './res.js';
-import { Menu, sfxOf, bar, fmtTime, drawShape, FONT, UI_FONT, INK, DIM } from './ui.js';
+import { Menu, sfxOf, bar, fmtTime, drawShape, FONT, UI_FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
+import { Hud, preloadHud } from './hud.js';
 
 const C = {
     bg: 0x16171b, floor: 0x1f2127, stone: 0x3d4048, stoneEdge: 0x5a5e68, lead: 0x6f7a90, pew: 0x3a3430,
@@ -22,7 +23,7 @@ export class FightScene extends Phaser.Scene
 {
     constructor () { super('Fight'); }
 
-    preload () { preloadLit(this); if (PAINTED) { preloadRoom(this, ARENAS.painted); preloadRoom(this, ARENAS.paintedNave); } }
+    preload () { preloadHud(this); preloadLit(this); if (PAINTED) { preloadRoom(this, ARENAS.painted); preloadRoom(this, ARENAS.paintedNave); } }
 
     create ()
     {
@@ -55,13 +56,18 @@ export class FightScene extends Phaser.Scene
         this.lit = LIT ? new Lit(this, this.room) : null;
         this.litDt = 0;
 
-        const font = { fontFamily: UI_FONT, fontSize: '15px', color: '#c9ced8' };
-        this.txtTop = this.add.text(W / 2, 8, '', { ...font, fontSize: '16px', align: 'center' }).setOrigin(0.5, 0).setDepth(11);
-        this.txtPips = this.add.text(16, 70, '', { ...font, fontSize: '13px', color: DIM }).setDepth(11);
-        this.txtHelp = this.add.text(16, H - 10, '', { ...font, fontSize: '13px', color: '#7d838f' }).setOrigin(0, 1).setDepth(11);
-        this.txtLine = this.add.text(W / 2, H - 84, '', { fontFamily: FONT, fontSize: '20px', color: INK, align: 'center', fontStyle: 'italic' }).setOrigin(0.5).setDepth(11);
-        this.txtBig = this.add.text(W / 2, H / 2 - 40, '', { fontFamily: FONT, fontSize: '40px', color: INK, align: 'center' }).setOrigin(0.5).setDepth(21);
-        this.txtBoss = this.add.text(W / 2, H - 34, '', { ...font, fontSize: '13px' }).setOrigin(0.5, 1).setDepth(11);
+        const font = { fontFamily: UI_FONT, fontSize: '15px', color: '#d8cfbd' };
+        const shadow = (t, b = 4) => t.setShadow(0, 2, '#000000', b, false, true);
+        this.txtTop = shadow(this.add.text(W / 2, 8, '', { fontFamily: TITLE_FONT, fontSize: '30px', color: '#f1dfb6', align: 'center' }).setOrigin(0.5, 0).setDepth(11), 6);
+        this.txtSub = shadow(this.add.text(W / 2, 44, '', { fontFamily: CAPS_FONT, fontSize: '15px', color: '#cfc6b4', align: 'center' }).setOrigin(0.5, 0).setDepth(11));
+        this.txtPips = shadow(this.add.text(16, 70, '', { fontFamily: CAPS_FONT, fontSize: '15px', color: '#d8cfbd' }).setDepth(11));
+        this.txtHelp = shadow(this.add.text(16, H - 10, '', { ...font, fontSize: '14px', color: '#9a9284' }).setOrigin(0, 1).setDepth(11));
+        this.txtLine = shadow(this.add.text(W / 2, H - 84, '', { fontFamily: FONT, fontSize: '22px', color: INK, align: 'center', fontStyle: 'italic' }).setOrigin(0.5).setDepth(11), 6);
+        this.txtBig = shadow(this.add.text(W / 2, H / 2 - 40, '', { fontFamily: TITLE_FONT, fontSize: '56px', color: '#f1dfb6', align: 'center' }).setOrigin(0.5).setDepth(21), 8);
+        this.txtBoss = shadow(this.add.text(W / 2, H - 48, '', { fontFamily: TITLE_FONT, fontSize: '22px', color: '#f1dfb6' }).setOrigin(0.5, 1).setDepth(11));
+        this.hud = new Hud(this);
+        this.hurtT = 0;
+        this.lastHp = null;
 
         this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,SHIFT,E,Q,P,ESC,K,M,F1');
         this.input.keyboard.addCapture('SPACE,UP,DOWN,LEFT,RIGHT,F1');
@@ -317,9 +323,9 @@ export class FightScene extends Phaser.Scene
         this.sfx.setHum(false);
         if (f.over === 'cleared')
         {
-            this.txtBig.setText(f.kind === 'boss' ? 'THE CARILLON FALLS' : `CLEARED  ${fmtTime(f.time)}\n+${run.jewels - jBefore} Jewels`);
+            this.txtBig.setText(f.kind === 'boss' ? 'The Carillon Falls' : `Cleared  ${fmtTime(f.time)}\n+${run.jewels - jBefore} Jewels`);
         }
-        else { this.txtBig.setText('CARRÉ SHATTERED'); }
+        else { this.txtBig.setText('Carré Shattered'); }
         if (f.over === 'cleared' && f.kind !== 'boss' && !run.result && this.arena.exit) { this.openExit(); }
     }
 
@@ -829,13 +835,21 @@ export class FightScene extends Phaser.Scene
         const p = f.player;
         const run = this.run;
         g.clear();
-        const big = this.isTouch() ? 1.4 : 1;
-        bar(g, 16, 16, 240 * big, 12 * big, Math.max(0, p.integrity) / p.maxIntegrity, 0xd5d9e0);
-        bar(g, 16, 16 + 18 * big, 70 * big, 6 * big, 1 - p.dashCd / PLAYER.dash.cooldown, 0x9aa1ad);
-        bar(g, 16 + 80 * big, 16 + 18 * big, 160 * big, 6 * big, 1 - p.flareCd / LIGHT.flare.cooldown, 0xfff1c1);
-        const low = p.ardor < 15 ? 0.6 + 0.4 * Math.sin(f.time * 12) : 1;
-        bar(g, 16, 16 + 30 * big, 240 * big, 12 * big, p.ardor / LIGHT.maxArdor, C.beamGlow, low);
-        this.txtPips.setY(16 + 48 * big).setFontSize(Math.round(13 * big));
+        const big = this.isTouch() ? 1.3 : 1;
+        // Portrait medallion, Integrity, Ardor, cooldown jewels and touch buttons (hud.js).
+        const hp = Math.max(0, p.integrity);
+        const dt = this.game.loop.delta / 1000;
+        if (this.lastHp !== null && hp < this.lastHp) { this.hurtT = 1; }
+        this.lastHp = hp;
+        this.hurtT = Math.max(0, this.hurtT - dt / 0.3);
+        const boss = f.enemies.find(e => e.boss);
+        this.hud.update(dt, {
+            big, hp, maxHp: p.maxIntegrity, hurt: this.hurtT,
+            ardor: Math.max(0, Math.min(1, p.ardor / LIGHT.maxArdor)), ardorAlpha: p.ardor < 15 ? 0.55 + 0.45 * Math.sin(f.time * 12) : 1, beam: f.beamFiring,
+            dashK: Math.max(0, Math.min(1, 1 - p.dashCd / PLAYER.dash.cooldown)), flareK: Math.max(0, Math.min(1, 1 - p.flareCd / LIGHT.flare.cooldown)),
+            boss: boss ? Math.max(0, boss.hp / boss.maxHp) : null, touch: this.isTouch(), buttons: this.buttons(), W, H
+        });
+        this.txtPips.setPosition(14 + 80 * big, this.hud.below + 6 * big).setFontSize(Math.round(15 * big));
 
         // Trigger counters show as pips, so nothing is a dice roll.
         const c = run.counters;
@@ -847,13 +861,15 @@ export class FightScene extends Phaser.Scene
         if (run.panes.includes('tollingPulse') && f.beamFiring) { pips.push(`Release ${p.beamHeld >= 1 ? 'now' : '...'}`); }
         this.txtPips.setText(pips.join('   '));
 
-        const lvl = clockLevel(f.clockStart + (f.endTime ?? f.time));
-        this.txtTop.setText(`${this.arena.name} · depth ${f.depth}${f.kind === 'elite' ? ' · ELITE' : ''}   ${fmtTime(f.endTime ?? f.time)}\nClock ${fmtTime(f.clockStart + (f.endTime ?? f.time))} · ${lvl.name}${this.paused ? '   PAUSED' : ''}`);
+        const tt = f.endTime ?? f.time;
+        const lvl = clockLevel(f.clockStart + tt);
+        this.txtTop.setText(this.paused ? 'Paused' : this.arena.name);
+        // One clock only: the run clock, because it is the one that makes enemies tougher.
+        // The fight's own time still shows on the Cleared banner.
+        this.txtSub.setText(`Depth ${f.depth}${f.kind === 'elite' ? ' · Elite' : ''} · ${fmtTime(f.clockStart + tt)} · ${lvl.name}`);
 
-        const boss = f.enemies.find(e => e.boss);
         if (boss)
         {
-            bar(g, W / 2 - 250, H - 30, 500, 10, boss.hp / boss.maxHp, C.bronze);
             this.txtBoss.setText(`The Carillon · ${[ '', 'The Hours', 'The Ropes', 'The Crack' ][boss.phase]}`);
         }
         else { this.txtBoss.setText(''); }
@@ -871,21 +887,6 @@ export class FightScene extends Phaser.Scene
     drawTouch (g)
     {
         const T = this.touch;
-        const p = this.f.player;
-        for (const b of this.buttons())
-        {
-            const ready = b.id === 'dash' ? p.dashCd <= 0 : b.id === 'flare' ? p.flareCd <= 0 : true;
-            g.fillStyle(0xffffff, ready ? 0.12 : 0.04); g.fillCircle(b.x, b.y, b.r);
-            g.lineStyle(3, b.id === 'flare' ? C.beamGlow : 0xd5d9e0, ready ? 0.75 : 0.25); g.strokeCircle(b.x, b.y, b.r);
-            if (b.id === 'pause') { g.fillStyle(0xd5d9e0, 0.8); g.fillRect(b.x - 8, b.y - 10, 5, 20); g.fillRect(b.x + 3, b.y - 10, 5, 20); }
-            else if (!ready)
-            {
-                const k = b.id === 'dash' ? 1 - p.dashCd / PLAYER.dash.cooldown : 1 - p.flareCd / LIGHT.flare.cooldown;
-                g.lineStyle(5, 0xffffff, 0.5); g.beginPath(); g.arc(b.x, b.y, b.r - 7, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); g.strokePath();
-            }
-            if (b.id === 'dash') { g.fillStyle(0xd5d9e0, ready ? 0.8 : 0.3); g.fillTriangle(b.x - 14, b.y - 14, b.x + 16, b.y, b.x - 14, b.y + 14); }
-            if (b.id === 'flare') { g.lineStyle(3, C.beamGlow, ready ? 0.9 : 0.3); g.strokeCircle(b.x, b.y, 14); g.strokeCircle(b.x, b.y, 24); }
-        }
         if (T.stick)
         {
             g.lineStyle(2, 0xffffff, 0.25); g.strokeCircle(T.stick.ox, T.stick.oy, 70);

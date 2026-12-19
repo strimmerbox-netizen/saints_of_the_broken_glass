@@ -12,6 +12,9 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@fontsource/alegreya": "^5.3.1",
+    "@fontsource/alegreya-sc": "^5.3.1",
+    "@fontsource/grenze-gotisch": "^5.3.1",
     "phaser": "^4.3.0"
   },
   "devDependencies": {

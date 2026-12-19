@@ -3,6 +3,10 @@ import { W, H } from '../sim/data.js';
 import { TitleScene, MapScene, ChoiceScene } from './screens.js';
 import { FightScene } from './FightScene.js';
 import { RES } from './res.js';
+import { loadFonts } from './fonts.js';
+
+// Phaser draws text onto a canvas, so the web fonts must be loaded before the first scene.
+await loadFonts();
 
 const game = new Phaser.Game({
     type: Phaser.AUTO,
