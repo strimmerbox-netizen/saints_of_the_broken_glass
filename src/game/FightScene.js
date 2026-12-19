@@ -7,8 +7,9 @@ import * as R from '../sim/run.js';
 import { LIT, Lit, preloadLit } from './lit.js';
 import { PAINTED, Room, ZOOM, paintedPick, preloadRoom } from './room.js';
 import { fitScene, px, py } from './res.js';
-import { Menu, sfxOf, bar, fmtTime, drawShape, FONT, UI_FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
+import { Menu, glassPane, sfxOf, bar, fmtTime, drawShape, FONT, UI_FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
 import { Hud, preloadHud } from './hud.js';
+import { loadSettings, fxVolume, flashLevel } from './settings.js';
 
 const C = {
     bg: 0x16171b, floor: 0x1f2127, stone: 0x3d4048, stoneEdge: 0x5a5e68, lead: 0x6f7a90, pew: 0x3a3430,
@@ -17,7 +18,6 @@ const C = {
     bolt: 0xc9d3de, warn: 0xb9c2cf, flash: 0xffffff, smoke: 0x8a8f99, throat: 0xd8742c, bronze: 0x8a6a40,
     rope: 0x8a3d2a, dark: 0x1a1022, fire: 0x9a4a2a, thorn: 0x4a5a44, wraith: 0x6a7488
 };
-const SETTINGS_KEY = 'sobg-settings';
 
 export class FightScene extends Phaser.Scene
 {
@@ -30,8 +30,8 @@ export class FightScene extends Phaser.Scene
         fitScene(this);
         this.run = this.registry.get('run');
         this.sfx = sfxOf(this);
-        this.settings = Object.assign({ shake: true, muted: false, assist: true }, loadSettings());
-        this.sfx.setMuted(this.settings.muted);
+        this.settings = loadSettings();
+        this.sfx.setVolume(fxVolume(this.settings));
         this.hitStop = 0;
         this.acc = 0;
         this.particles = [];
@@ -87,7 +87,17 @@ export class FightScene extends Phaser.Scene
         this.dashPress = false;
         this.flarePress = false;
         this.updateHelp();
-        this.events.once('shutdown', () => { this.sfx.setHum(false); if (this.pauseMenu) { this.pauseMenu.destroy(); } });
+        // A phone call or a switched tab pauses the fight instead of letting it run on.
+        this.onHide = () => { if (document.hidden && !this.paused && !this.f.over) { this.togglePause(); } };
+        document.addEventListener('visibilitychange', this.onHide);
+        this.events.once('shutdown', () =>
+        {
+            this.sfx.setHum(false);
+            document.removeEventListener('visibilitychange', this.onHide);
+            this.closePause();
+            this.optionsOpen = false;
+            if (this.scene.isActive('Options')) { this.scene.stop('Options'); }
+        });
     }
 
     // ------------------------------------------------------------------ input
@@ -96,9 +106,11 @@ export class FightScene extends Phaser.Scene
     // with big Dash and Flare buttons under the right thumb and a pause button top right.
     buttons ()
     {
+        // Left-handed option: buttons move under the left thumb and the halves swap.
+        const mx = x => this.settings.touchSide === 'left' ? W - x : x;
         return [
-            { id: 'dash', x: W - 105, y: H - 175, r: 64, label: 'DASH' },
-            { id: 'flare', x: W - 245, y: H - 88, r: 56, label: 'FLARE' },
+            { id: 'dash', x: mx(W - 105), y: H - 175, r: 64, label: 'DASH' },
+            { id: 'flare', x: mx(W - 245), y: H - 88, r: 56, label: 'FLARE' },
             { id: 'pause', x: W - 46, y: 46, r: 32, label: 'II' }
         ];
     }
@@ -119,8 +131,9 @@ export class FightScene extends Phaser.Scene
                 return;
             }
         }
-        if (p.x < W / 2 && !T.stick) { T.stick = { id: p.id, ox: p.x, oy: p.y, x: p.x, y: p.y }; }
-        else if (p.x >= W / 2 && !T.aim) { T.aim = { id: p.id, ox: p.x, oy: p.y, x: p.x, y: p.y }; }
+        const moveHalf = this.settings.touchSide === 'left' ? p.x >= W / 2 : p.x < W / 2;
+        if (moveHalf && !T.stick) { T.stick = { id: p.id, ox: p.x, oy: p.y, x: p.x, y: p.y }; }
+        else if (!moveHalf && !T.aim) { T.aim = { id: p.id, ox: p.x, oy: p.y, x: p.x, y: p.y }; }
     }
 
     touchMove (ptr)
@@ -237,22 +250,51 @@ export class FightScene extends Phaser.Scene
 
     togglePause ()
     {
-        if (this.f.over) { return; }
+        if (this.f.over || this.optionsOpen) { return; }
         this.paused = !this.paused;
         if (this.paused)
         {
-            const s = this.settings;
-            const save = () => saveSettings(s);
+            this.pauseG = this.add.graphics().setDepth(39);
+            this.pauseG.fillStyle(0x050507, 0.72).fillRect(0, 0, W, H);
+            glassPane(this.pauseG, W / 2 - 220, 150, 440, 380);
+            this.pauseTitle = this.add.text(W / 2, 166, 'Paused', { fontFamily: TITLE_FONT, fontSize: '44px', color: '#f1dfb6' }).setOrigin(0.5, 0).setDepth(41);
+            const it = (y, title, onPick) => ({ style: 'list', x: W / 2 - 150, y, w: 300, h: 50, size: 28, title, onPick });
             this.pauseMenu = new Menu(this, [
-                { x: W / 2 - 200, y: 180, w: 400, h: 64, small: true, title: 'Resume', body: '', color: 0xffd98a, onPick: () => this.togglePause() },
-                { x: W / 2 - 200, y: 260, w: 400, h: 64, small: true, title: `Aim assist (touch and gamepad): ${s.assist ? 'on' : 'off'}`, body: '', onPick: (it) => { s.assist = !s.assist; save(); it._t.setText(`Aim assist (touch and gamepad): ${s.assist ? 'on' : 'off'}`); } },
-                { x: W / 2 - 200, y: 340, w: 400, h: 64, small: true, title: `Screen shake: ${s.shake ? 'on' : 'off'}`, body: '', onPick: (it) => { s.shake = !s.shake; save(); it._t.setText(`Screen shake: ${s.shake ? 'on' : 'off'}`); } },
-                { x: W / 2 - 200, y: 420, w: 400, h: 64, small: true, title: `Sound: ${s.muted ? 'off' : 'on'}`, body: '', onPick: (it) => { s.muted = !s.muted; this.sfx.setMuted(s.muted); save(); it._t.setText(`Sound: ${s.muted ? 'off' : 'on'}`); } },
-                { x: W / 2 - 200, y: 520, w: 400, h: 64, small: true, title: 'Give up this run', body: '', color: 0x8a3d2a, onPick: () => { this.run.result = 'shattered'; this.run.lastHitBy = 'giving up'; this.scene.start('Choice', { mode: 'summary' }); } }
+                it(240, 'Resume', () => this.togglePause()),
+                it(306, 'Options', () => this.openOptions()),
+                it(372, 'Save and quit', () => this.scene.start('Title')),
+                it(438, 'Give up this run', () => { this.run.result = 'shattered'; this.run.lastHitBy = 'giving up'; this.scene.start('Choice', { mode: 'summary' }); })
             ], { depth: 40 });
+            Object.assign(this.pauseMenu.items[3], { ink: '#a8685a', inkOn: '#ffb4a0' });
+            this.pauseNote = this.add.text(W / 2, 545, 'Save and quit brings you back to the start of this room.', { fontFamily: FONT, fontStyle: 'italic', fontSize: '16px', color: '#9a9284' }).setOrigin(0.5, 0).setDepth(41);
             this.pauseMenu.cool = 0.2;
         }
-        else if (this.pauseMenu) { this.pauseMenu.destroy(); this.pauseMenu = null; }
+        else { this.closePause(); }
+    }
+
+    closePause ()
+    {
+        if (this.pauseMenu) { this.pauseMenu.destroy(); this.pauseMenu = null; }
+        for (const k of [ 'pauseG', 'pauseTitle', 'pauseNote' ]) { if (this[k]) { this[k].destroy(); this[k] = null; } }
+    }
+
+    // Options opens over the paused fight and hands back here when closed.
+    openOptions ()
+    {
+        this.optionsOpen = true;
+        this.pauseMenu.setVisible(false);
+        this.scene.launch('Options', { from: 'Fight' });
+        this.scene.bringToTop('Options');
+    }
+
+    optionsClosed ()
+    {
+        this.optionsOpen = false;
+        this.keys.ESC.reset(); this.keys.P.reset();
+        this.settings = loadSettings();
+        this.sfx.setVolume(fxVolume(this.settings));
+        if (this.lit) { this.lit.flashK = flashLevel(this.settings); }
+        if (this.pauseMenu) { this.pauseMenu.setVisible(true); this.pauseMenu.cool = 0.25; }
     }
 
     // ------------------------------------------------------------------ loop
@@ -261,11 +303,11 @@ export class FightScene extends Phaser.Scene
     {
         const k = this.keys;
         const JD = Phaser.Input.Keyboard.JustDown;
-        if (JD(k.P) || JD(k.ESC)) { this.togglePause(); }
+        if ((JD(k.P) || JD(k.ESC)) && !this.optionsOpen) { this.togglePause(); }
         if (JD(k.F1)) { this.settings.debug = !this.settings.debug; }
         if (this.paused)
         {
-            if (this.pauseMenu) { this.pauseMenu.update(delta / 1000); }
+            if (this.pauseMenu && !this.optionsOpen) { this.pauseMenu.update(delta / 1000); }
             this.sfx.setHum(false);
             this.render();
             return;
@@ -436,7 +478,7 @@ export class FightScene extends Phaser.Scene
 
     shake (ms, intensity)
     {
-        if (this.settings.shake) { this.cameras.main.shake(ms, Math.min(intensity, 0.006)); }
+        if (this.settings.shake) { this.cameras.main.shake(ms, Math.min(intensity, 0.006) * (this.settings.shake === 1 ? 0.4 : 1)); }
     }
 
     // ------------------------------------------------------------------ drawing
@@ -919,18 +961,6 @@ function lerpColor (a, b, k)
     const ar = (a >> 16) & 255; const ag = (a >> 8) & 255; const ab = a & 255;
     const br = (b >> 16) & 255; const bg = (b >> 8) & 255; const bb = b & 255;
     return ((ar + (br - ar) * k) << 16) | ((ag + (bg - ag) * k) << 8) | (ab + (bb - ab) * k);
-}
-
-function loadSettings ()
-{
-    try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; }
-    catch (e) { return {}; }
-}
-
-function saveSettings (s)
-{
-    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); }
-    catch (e) { /* storage may be unavailable */ }
 }
 
 export { ROUNDELS, TOOLS };

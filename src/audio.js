@@ -17,14 +17,21 @@ export class Sfx
         if (!AC) { return; }
         this.ctx = new AC();
         this.master = this.ctx.createGain();
-        this.master.gain.value = 0.35;
+        this.master.gain.value = this.muted ? 0 : 0.35 * (this.volume ?? 1);
         this.master.connect(this.ctx.destination);
     }
 
     setMuted (m)
     {
         this.muted = m;
-        if (this.master) { this.master.gain.value = m ? 0 : 0.35; }
+        if (this.master) { this.master.gain.value = m ? 0 : 0.35 * (this.volume ?? 1); }
+    }
+
+    // 0 to 1, from the Options screen.
+    setVolume (v)
+    {
+        this.volume = v;
+        if (this.master) { this.master.gain.value = this.muted ? 0 : 0.35 * v; }
     }
 
     // Cap how often one sound can play, so a swarm doesn't stack copies.
