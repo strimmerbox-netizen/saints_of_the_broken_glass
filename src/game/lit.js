@@ -1,6 +1,7 @@
 // Lit look: painted saint sprite, additive light pools, bloom and flashes.
 // Turn it off with ?look=flat to compare against the grey-box look.
 import Phaser from 'phaser';
+import { flashLevel } from './settings.js';
 
 export const LIT = new URLSearchParams(location.search).get('look') !== 'flat';
 const VIEWS = [ 'front', 'back', 'side' ];
@@ -73,7 +74,7 @@ function makeShadow (scene)
     ctx.restore(); tex.refresh();
 }
 
-function makeGlow (scene)
+export function makeGlow (scene)
 {
     if (scene.textures.exists('glow')) { return; }
     const s = 128;
@@ -127,7 +128,9 @@ export class Lit
         this.ghostT = 0;
         this.wasDashing = false;
         this.stretch = 0;
-        Phaser.Actions.AddEffectBloom(scene.cameras.main, { threshold: 0.7, blurRadius: 3, blurSteps: 3, blurQuality: 1, blendAmount: 0.9 });
+        // The Light flashes option scales hit flashes and the bloom (some players need them softer).
+        this.flashK = flashLevel();
+        Phaser.Actions.AddEffectBloom(scene.cameras.main, { threshold: 0.7, blurRadius: 3, blurSteps: 3, blurQuality: 1, blendAmount: 0.3 + 0.6 * this.flashK });
     }
 
     light (list, depth, x, y, size, color, alpha)
@@ -210,8 +213,8 @@ export class Lit
             q.t -= dt;
             if (q.t <= 0) { this.flashes.splice(i, 1); continue; }
             const a = q.t / q.total;
-            this.glow(q.x, q.y, q.size * (1.4 - 0.4 * a), q.color, a);
-            this.pool(q.x, q.y, q.size * 2, q.color, 0.5 * a);
+            this.glow(q.x, q.y, q.size * (1.4 - 0.4 * a), q.color, a * this.flashK);
+            this.pool(q.x, q.y, q.size * 2, q.color, 0.5 * a * this.flashK);
         }
 
         for (let i = this.nFloor; i < this.floor.length; i++) { this.floor[i].setVisible(false); }
