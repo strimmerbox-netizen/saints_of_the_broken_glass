@@ -8,6 +8,8 @@ import { PAINTED, Room, ZOOM, roomFor, preloadRoom } from './room.js';
 import { fitScene, px, py, loadBar } from './res.js';
 import { Menu, glassPane, sfxOf, bar, fmtTime, drawShape, FONT, UI_FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
 import { Hud, preloadHud } from './hud.js';
+import { Foes, preloadFoes } from './foes.js';
+import { ToolArt, preloadTools, TOOL_ART } from './tools.js';
 import { loadSettings, fxVolume, flashLevel } from './settings.js';
 
 const C = {
@@ -22,7 +24,7 @@ export class FightScene extends Phaser.Scene
 {
     constructor () { super('Fight'); }
 
-    preload () { loadBar(this); preloadHud(this); preloadLit(this); if (PAINTED) { preloadRoom(this, ARENAS.painted); preloadRoom(this, ARENAS.paintedNave); } }
+    preload () { loadBar(this); preloadHud(this); preloadLit(this); preloadFoes(this); preloadTools(this); if (PAINTED) { preloadRoom(this, ARENAS.painted); preloadRoom(this, ARENAS.paintedNave); } }
 
     create ()
     {
@@ -55,6 +57,8 @@ export class FightScene extends Phaser.Scene
         this.room = this.arena.art ? new Room(this, this.arena) : null;
         if (!this.room) { this.drawStatic(); }
         this.lit = LIT ? new Lit(this, this.room) : null;
+        this.foes = new Foes(this);
+        this.toolArt = new ToolArt(this);
         this.litDt = 0;
 
         const font = { fontFamily: UI_FONT, fontSize: '15px', color: '#d8cfbd' };
@@ -646,6 +650,8 @@ export class FightScene extends Phaser.Scene
         }
 
         for (const e of f.enemies) { this.drawEnemy(g, e, t); }
+        this.foes.draw(f, t, this.paused ? 0 : this.litDt);
+        this.toolArt.draw(f, t);
 
         for (const h of f.hostile)
         {
@@ -665,8 +671,8 @@ export class FightScene extends Phaser.Scene
             g.lineStyle(2, 0xd0b080, 0.8); g.strokeCircle(w.x, w.y, w.r);
         }
 
-        for (const b of f.shots) { g.lineStyle(2, C.bolt, 1); g.lineBetween(b.x - b.dx * 10, b.y - b.dy * 10, b.x, b.y); }
-        if (f.embers) { for (const em of f.embers) { const a = Math.min(1, em.life); g.fillStyle(0xff7a20, 0.16 * a); g.fillCircle(em.x, em.y, em.r); g.lineStyle(2, 0xffa050, 0.5 * a); g.strokeCircle(em.x, em.y, em.r); for (let i = 0; i < 5; i++) { const q = t * 3 + i * 1.26; g.fillStyle(0xffc070, a); g.fillCircle(em.x + Math.cos(q) * em.r * 0.35, em.y + Math.sin(q * 1.3) * em.r * 0.25, 4); } } }
+        if (!TOOL_ART) { for (const b of f.shots) { g.lineStyle(2, C.bolt, 1); g.lineBetween(b.x - b.dx * 10, b.y - b.dy * 10, b.x, b.y); } }
+        if (f.embers) { for (const em of f.embers) { const a = Math.min(1, em.life); g.fillStyle(0xff7a20, 0.16 * a); g.fillCircle(em.x, em.y, em.r); g.lineStyle(2, 0xffa050, 0.5 * a); g.strokeCircle(em.x, em.y, em.r); if (!TOOL_ART) { for (let i = 0; i < 5; i++) { const q = t * 3 + i * 1.26; g.fillStyle(0xffc070, a); g.fillCircle(em.x + Math.cos(q) * em.r * 0.35, em.y + Math.sin(q * 1.3) * em.r * 0.25, 4); } } } }
 
         for (const q of this.particles)
         {
@@ -699,6 +705,24 @@ export class FightScene extends Phaser.Scene
             line(12 * wide, beamCol, 0.13 * alpha * (0.85 + 0.15 * Math.sin(t * 50)));
             line(5 * wide, beamCol, 0.45 * alpha);
             line(Math.max(1, 2 * wide), C.beamCore, alpha);
+            // Glass splits light as it bends it: a short rainbow fringe fans out past each bend.
+            if (!tr.ray && !f.beamDim)
+            {
+                for (const b of (tr.bendPts || []))
+                {
+                    const j = pts.findIndex(q => Math.abs(q.x - b.x) < 0.5 && Math.abs(q.y - b.y) < 0.5);
+                    const nx = j >= 0 && pts[j + 1] ? Math.hypot(pts[j + 1].x - b.x, pts[j + 1].y - b.y) : 90;
+                    const L = Math.min(120, nx);
+                    const fan = [ [ -0.2, 0xff4a3a ], [ -0.11, 0xffc23a ], [ 0.11, 0x4adf8a ], [ 0.2, 0x7a5aff ] ];
+                    for (const [ da, c ] of fan)
+                    {
+                        const ex = b.x + Math.cos(b.a + da) * L, ey = b.y + Math.sin(b.a + da) * L;
+                        const mx = b.x + Math.cos(b.a + da) * L * 0.5, my = b.y + Math.sin(b.a + da) * L * 0.5;
+                        g.lineStyle(Math.max(1.5, 3 * wide), c, 0.75); g.lineBetween(b.x, b.y, mx, my);
+                        g.lineStyle(Math.max(1, 2 * wide), c, 0.25); g.lineBetween(mx, my, ex, ey);
+                    }
+                }
+            }
             if (lens === 'burning' && f.beamHeat > 0 && tr.hits.length)
             {
                 const h = tr.hits[0];
@@ -763,9 +787,11 @@ export class FightScene extends Phaser.Scene
         const a0 = e.spawnT > 0 ? 1 - e.spawnT / 0.25 : 1;
         const fl = e.flash > 0;
         const D = ENEMIES[e.type];
+        // Painted sprites (foes.js) replace the grey-box bodies; the warnings below still draw.
+        const S = this.foes.has(e.type);
         // Placeholder enemies over a busy painting: a ground shadow and a dark rim keep them
         // readable against the floor and its window light.
-        if (!D.boss)
+        if (!D.boss && !S)
         {
             const R0 = e.type === 'shardling' ? e.r * 1.9 : e.r;
             g.fillStyle(0x000000, 0.4 * a0); g.fillEllipse(e.x, e.y + R0 * 0.7, R0 * 2.8, R0 * 1.2);
@@ -776,6 +802,7 @@ export class FightScene extends Phaser.Scene
         {
             case 'shardling':
             {
+                if (S) { break; }
                 const a = Math.atan2(e.vy, e.vx);
                 const r = e.r * 1.9;
                 g.fillStyle(fl ? C.flash : C.shardling, 0.9 * a0);
@@ -784,17 +811,21 @@ export class FightScene extends Phaser.Scene
             }
             case 'hollow':
             {
-                g.fillStyle(fl ? C.flash : C.hollow, 0.95 * a0); g.fillCircle(e.x, e.y, e.r);
-                g.lineStyle(2, C.hollowEdge, a0); g.strokeCircle(e.x, e.y, e.r);
                 const lift = e.state === 'windup' ? 1 - e.stateT / D.windup : 0;
-                const hy = e.y - 4 - Math.min(1, lift) * 16;
-                g.fillStyle(C.hands, 0.5 + 0.5 * Math.min(1, lift));
-                g.fillCircle(e.x - 11 - lift * 3, hy, 4 + lift * 2); g.fillCircle(e.x + 11 + lift * 3, hy, 4 + lift * 2);
+                if (!S)
+                {
+                    g.fillStyle(fl ? C.flash : C.hollow, 0.95 * a0); g.fillCircle(e.x, e.y, e.r);
+                    g.lineStyle(2, C.hollowEdge, a0); g.strokeCircle(e.x, e.y, e.r);
+                    const hy = e.y - 4 - Math.min(1, lift) * 16;
+                    g.fillStyle(C.hands, 0.5 + 0.5 * Math.min(1, lift));
+                    g.fillCircle(e.x - 11 - lift * 3, hy, 4 + lift * 2); g.fillCircle(e.x + 11 + lift * 3, hy, 4 + lift * 2);
+                }
                 if (lift > 0) { g.lineStyle(2, C.hands, 0.25 + 0.45 * Math.min(1, lift)); g.strokeCircle(e.x, e.y, D.grabReach); }
                 break;
             }
             case 'leadspout':
             {
+                if (S) { break; }
                 g.fillStyle(fl ? C.flash : C.lead, a0);
                 g.fillRect(e.x - 14, e.y - 12, 28, 24);
                 g.fillStyle(0x2a2d34, 1); g.fillTriangle(e.x - 14, e.y - 12, e.x - 4, e.y - 20, e.x - 2, e.y - 12); g.fillTriangle(e.x + 14, e.y - 12, e.x + 4, e.y - 20, e.x + 2, e.y - 12);
@@ -810,6 +841,7 @@ export class FightScene extends Phaser.Scene
                     g.lineStyle(10, C.smoke, 0.12 + 0.25 * k);
                     g.lineBetween(e.x, e.y, e.x + Math.cos(e.facing) * 300, e.y + Math.sin(e.facing) * 300);
                 }
+                if (S) { break; }
                 g.fillStyle(fl ? C.flash : 0x6a6458, a0);
                 g.fillTriangle(e.x, e.y - e.r - 4, e.x - e.r, e.y + e.r, e.x + e.r, e.y + e.r);
                 const sw = e.state === 'charge' ? e.facing : t * 4 + e.id;
@@ -819,6 +851,7 @@ export class FightScene extends Phaser.Scene
             }
             case 'effigy':
             {
+                if (S) { break; }
                 const fx = Math.cos(e.facing);
                 const fy = Math.sin(e.facing);
                 g.fillStyle(fl ? C.flash : C.stone, a0);
@@ -826,17 +859,23 @@ export class FightScene extends Phaser.Scene
                 g.lineStyle(2, C.stoneEdge, a0); g.strokeCircle(e.x, e.y, e.r);
                 g.fillStyle(C.stoneEdge, a0); g.fillCircle(e.x - fx * 6, e.y - fy * 6, 5);
                 if (e.weeper) { g.lineStyle(2, C.stoneEdge, a0); g.strokeCircle(e.x, e.y, e.r * 0.55); } // hooded weeper mark
-                const s = shieldSeg(e);
-                g.lineStyle(7, C.lead, e.staggerT > 0 ? 0.25 : a0); g.lineBetween(s.ax, s.ay, s.bx, s.by);
-                g.lineStyle(1, 0xb8c2d6, e.staggerT > 0 ? 0.2 : 0.8); g.lineBetween(s.ax, s.ay, s.bx, s.by);
+                if (!e.weeper)
+                {
+                    const s = shieldSeg(e);
+                    g.lineStyle(7, C.lead, e.staggerT > 0 ? 0.25 : a0); g.lineBetween(s.ax, s.ay, s.bx, s.by);
+                    g.lineStyle(1, 0xb8c2d6, e.staggerT > 0 ? 0.2 : 0.8); g.lineBetween(s.ax, s.ay, s.bx, s.by);
+                }
                 break;
             }
             case 'wraith':
             {
                 const bob = Math.sin(t * 3 + e.id) * 4;
-                g.fillStyle(fl ? C.flash : C.wraith, 0.75 * a0);
-                g.fillEllipse(e.x, e.y + bob, e.r * 1.6, e.r * 2.2);
-                g.fillStyle(0x0d0e11, 0.9); g.fillCircle(e.x, e.y - 4 + bob, 3);
+                if (!S)
+                {
+                    g.fillStyle(fl ? C.flash : C.wraith, 0.75 * a0);
+                    g.fillEllipse(e.x, e.y + bob, e.r * 1.6, e.r * 2.2);
+                    g.fillStyle(0x0d0e11, 0.9); g.fillCircle(e.x, e.y - 4 + bob, 3);
+                }
                 g.lineStyle(1, C.wraith, 0.25); g.strokeCircle(e.x, e.y, D.aura);
                 break;
             }
@@ -845,6 +884,7 @@ export class FightScene extends Phaser.Scene
                 const fk = e.state === 'flicker' && Math.floor(t * 18) % 2 === 0;
                 g.lineStyle(2, 0x50406a, 0.5); g.strokeCircle(e.x, e.y, D.ring);
                 g.fillStyle(0x3a2a50, 0.08); g.fillCircle(e.x, e.y, D.ring);
+                if (S) { break; }
                 g.fillStyle(fl ? C.flash : 0x2a2433, a0);
                 g.fillTriangle(e.x, e.y - 30, e.x - 18, e.y + 20, e.x + 18, e.y + 20);
                 g.fillStyle(fk ? 0x111111 : 0xe0c070, 1); g.fillCircle(e.x + 16, e.y + 2, 6);
@@ -852,9 +892,12 @@ export class FightScene extends Phaser.Scene
             }
             case 'fallen':
             {
-                g.fillStyle(fl ? C.flash : C.stone, a0);
-                g.fillRect(e.x - 26, e.y - 34, 52, 68);
-                g.lineStyle(3, C.stoneEdge, a0); g.strokeRect(e.x - 26, e.y - 34, 52, 68);
+                if (!S)
+                {
+                    g.fillStyle(fl ? C.flash : C.stone, a0);
+                    g.fillRect(e.x - 26, e.y - 34, 52, 68);
+                    g.lineStyle(3, C.stoneEdge, a0); g.strokeRect(e.x - 26, e.y - 34, 52, 68);
+                }
                 if (e.state === 'dust')
                 {
                     const k = 1 - e.stateT / D.dust;
@@ -874,9 +917,10 @@ export class FightScene extends Phaser.Scene
                         g.lineStyle(3, 0xc0602a, 0.9); g.lineBetween(e.x, e.y, e.x + Math.cos(a) * 620, e.y + Math.sin(a) * 620);
                     }
                 }
-                g.lineStyle(3, 0x5a5e68, 1); g.lineBetween(e.x, WALL, e.x, e.y - 40);
                 const glow = e.state === 'windup' ? 1 - e.stateT / 0.7 : 0;
                 if (glow > 0) { g.fillStyle(0xd0b080, 0.15 + 0.3 * glow); g.fillCircle(e.x, e.y, 60 + 20 * glow); }
+                if (S) { break; }
+                g.lineStyle(3, 0x5a5e68, 1); g.lineBetween(e.x, WALL, e.x, e.y - 40);
                 g.fillStyle(fl ? C.flash : C.bronze, 1);
                 g.fillTriangle(e.x, e.y - 50, e.x - 52, e.y + 38, e.x + 52, e.y + 38);
                 g.fillRect(e.x - 52, e.y + 30, 104, 12);

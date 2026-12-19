@@ -547,7 +547,7 @@ export class Fight
         const mirrors = this.litter.slice();
         for (const e of this.enemies)
         {
-            if (e.type === 'effigy' && !e.dead && e.staggerT <= 0 && e.spawnT <= 0) { mirrors.push(shieldSeg(e)); }
+            if (e.type === 'effigy' && !e.weeper && !e.dead && e.staggerT <= 0 && e.spawnT <= 0) { mirrors.push(shieldSeg(e)); }
         }
         return { walls: this.walls, litter: mirrors, pillars: this.pillars, enemies: this.enemies.filter(e => !e.dead && e.spawnT <= 0) };
     }
@@ -967,14 +967,14 @@ export class Fight
                 if (e.dead || e.spawnT > 0 || b.hit.has(e.id) || Math.hypot(e.x - b.x, e.y - b.y) > e.r + 3) { continue; }
                 b.hit.add(e.id);
                 let dmg = S.damage;
-                if (e.type === 'effigy' && e.staggerT <= 0 && facingHit(e, b.dx, b.dy)) { dmg *= 0.25; }
+                if (e.type === 'effigy' && !e.weeper && e.staggerT <= 0 && facingHit(e, b.dx, b.dy)) { dmg *= 0.25; }
                 this.damage(e, dmg, 'tool', b.dx, b.dy, 90);
                 this.toolHit(e, e.x, e.y);
                 if (this.temper('splinter'))
                 {
                     const a = Math.atan2(b.dy, b.dx);
-                    this.addLitter(e.x, e.y, Math.cos(a + 0.7), Math.sin(a + 0.7), LIGHT.litter.toolLife);
-                    this.addLitter(e.x, e.y, Math.cos(a - 0.7), Math.sin(a - 0.7), LIGHT.litter.toolLife);
+                    this.addLitter(e.x, e.y, Math.cos(a + 0.7), Math.sin(a + 0.7), LIGHT.litter.toolLife, true);
+                    this.addLitter(e.x, e.y, Math.cos(a - 0.7), Math.sin(a - 0.7), LIGHT.litter.toolLife, true);
                 }
                 if (b.pierce-- <= 0) { gone = true; break; }
             }
@@ -982,7 +982,7 @@ export class Fight
             const out = b.x < WALL || b.y < WALL || b.x > this.W - WALL || b.y > this.H - WALL || this.blocked(b.x, b.y, 0);
             if (out || b.dist >= S.range)
             {
-                if (!out) { this.addLitter(b.x, b.y, b.dx, b.dy, LIGHT.litter.toolLife); }
+                if (!out) { this.addLitter(b.x, b.y, b.dx, b.dy, LIGHT.litter.toolLife, true); }
                 this.shots.splice(i, 1);
             }
         }
@@ -1331,7 +1331,8 @@ export class Fight
         {
             e.sumT = d.summonEvery;
             const n = this.enemies.filter(o => o.type === 'effigy').length;
-            // The weepers climb out of the niches on its tomb chest. They fight like Tomb Effigies.
+            // The weepers climb out of the niches on its tomb chest. They move like Tomb Effigies
+            // but carry no shield: mourners hold their hands clasped, so they can be hit from any side.
             for (let i = 0; i < Math.min(2, 4 - n); i++) { this.spawn('effigy', clamp(e.x + (i ? 60 : -60), 60, this.W - 60), clamp(e.y + 40, 60, this.H - 60)).weeper = true; }
         }
         if (e.state === 'dust')
@@ -1512,13 +1513,14 @@ export class Fight
         }
     }
 
-    addLitter (x, y, dx, dy, life)
+    // tool: a Shardcast sliver stuck in the floor (drawn as Carre's clean glass, not enemy cullet).
+    addLitter (x, y, dx, dy, life, tool = false)
     {
         const L = LIGHT.litter;
         const l = Math.hypot(dx, dy) || 1;
         const hx = dx / l * L.length / 2;
         const hy = dy / l * L.length / 2;
-        this.litter.push({ ax: x - hx, ay: y - hy, bx: x + hx, by: y + hy, life, total: life });
+        this.litter.push({ ax: x - hx, ay: y - hy, bx: x + hx, by: y + hy, life, total: life, tool });
         while (this.litter.length > L.max) { this.litter.shift(); }
     }
 
