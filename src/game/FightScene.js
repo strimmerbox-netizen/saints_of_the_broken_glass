@@ -41,7 +41,6 @@ export class FightScene extends Phaser.Scene
         this.pauseMenu = null;
         this.padAim = undefined;
         this.exitMode = false;
-        this.exitGlow = null;
         const opts = R.fightOptions(this.run, (name, d) => this.onFx(name, d));
         // Painted room test: every fight but the boss happens in a painted room.
         if (PAINTED && opts.kind !== 'boss') { opts.arena = paintedPick(this.run); }
@@ -324,79 +323,11 @@ export class FightScene extends Phaser.Scene
         if (f.over === 'cleared' && f.kind !== 'boss' && !run.result && this.arena.exit) { this.openExit(); }
     }
 
-    // Light pours out of the painted doorway: a white-hot opening with sharp edges, an orange
-    // halo around the frame, and the doorway's shape cast across the floor toward the room.
+    // The painted door swings open: the room fades to Gemini's open-door repaint around it.
     openExit ()
     {
         this.exitMode = true;
-        const door = this.arena.door;
-        const ex = this.arena.exit;
-        const parts = [];
-        if (door)
-        {
-            const A = door[0]; const B = door[door.length - 1];          // threshold corners
-            const top = Math.min(...door.map(p => p.y));
-            const hgt = Math.max(A.y, B.y) - top;
-            // Floor patch: the threshold pushed out into the room, widening as it goes.
-            const mx = (A.x + B.x) / 2; const my = (A.y + B.y) / 2;
-            // Straight out of the doorway into the room. doorDir (set per room) is the way the
-            // door's wall faces on screen; without it, square to the traced threshold.
-            let dx; let dy;
-            const tl = Math.hypot(B.x - A.x, B.y - A.y) || 1;
-            if (this.arena.doorDir) { [ dx, dy ] = this.arena.doorDir; }
-            else
-            {
-                dx = -(B.y - A.y) / tl; dy = (B.x - A.x) / tl;
-                if (dx * (ex.x - mx) + dy * (ex.y - my) < 0) { dx = -dx; dy = -dy; }
-                dx = dx * 0.6; dy = dy * 0.6 + 0.4;
-            }
-            const l = Math.hypot(dx, dy); dx /= l; dy /= l;
-            const reach = hgt * 1.1;
-            // The patch starts as wide as the door, square to the light, and both edges flare
-            // out by the same amount so it spreads evenly.
-            const ux = -dy; const uy = dx;
-            const half = tl / 2; const spread = tl * 0.55;
-            const P = { x: mx - ux * half, y: my - uy * half }; const Q = { x: mx + ux * half, y: my + uy * half };
-            const C = { x: Q.x + dx * reach + ux * spread, y: Q.y + dy * reach + uy * spread };
-            const D = { x: P.x + dx * reach - ux * spread, y: P.y + dy * reach - uy * spread };
-            const pts = [ ...door, C, D ];
-            const pad = 60;
-            const x0 = Math.min(...pts.map(p => p.x)) - pad; const y0 = Math.min(...pts.map(p => p.y)) - pad;
-            const w = Math.ceil(Math.max(...pts.map(p => p.x)) - x0 + pad); const h = Math.ceil(Math.max(...pts.map(p => p.y)) - y0 + pad);
-            const path = (ctx, list) => { ctx.beginPath(); list.forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, p.x - x0, p.y - y0)); ctx.closePath(); };
-            const key = `door_${this.arena.art}`;
-            if (!this.textures.exists(key))
-            {
-                const tex = this.textures.createCanvas(key, w, h);
-                const ctx = tex.getContext();
-                // Light cast on the floor, fading away from the threshold.
-                const g1 = ctx.createLinearGradient(mx - x0, my - y0, mx + dx * reach - x0, my + dy * reach - y0);
-                g1.addColorStop(0, 'rgba(255,200,120,0.85)');
-                g1.addColorStop(1, 'rgba(255,150,60,0)');
-                ctx.filter = 'blur(6px)'; ctx.fillStyle = g1; path(ctx, [ P, Q, C, D ]); ctx.fill();
-                // Orange halo around the frame.
-                ctx.filter = 'blur(22px)'; ctx.fillStyle = 'rgba(255,140,40,0.9)'; path(ctx, door); ctx.fill();
-                ctx.filter = 'blur(8px)'; ctx.fillStyle = 'rgba(255,170,70,0.9)'; path(ctx, door); ctx.fill();
-                // White-hot opening with crisp edges.
-                ctx.filter = 'blur(1.5px)';
-                const g2 = ctx.createLinearGradient(0, top - y0, 0, hgt + top - y0);
-                g2.addColorStop(0, 'rgba(255,236,200,1)'); g2.addColorStop(1, 'rgba(255,252,240,1)');
-                ctx.fillStyle = g2; path(ctx, door); ctx.fill();
-                tex.refresh();
-            }
-            parts.push(this.add.image(x0, y0, key).setOrigin(0).setBlendMode(Phaser.BlendModes.ADD).setDepth(1.5));
-            // A soft warm wash over the room near the door.
-            parts.push(this.add.image(mx + dx * reach * 0.5, my + dy * reach * 0.5, 'glow').setBlendMode(Phaser.BlendModes.ADD)
-                .setTint(0xff9a40).setDepth(1.4).setScale(hgt / 30, hgt / 45));
-        }
-        for (const im of parts)
-        {
-            const top = im.texture.key === 'glow' ? 0.35 : 1;
-            im.setAlpha(0);
-            this.tweens.add({ targets: im, alpha: { from: 0, to: top }, duration: 1200, onComplete: () =>
-                this.tweens.add({ targets: im, alpha: { from: top, to: top * 0.85 }, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }) });
-        }
-        this.exitGlow = parts;
+        if (this.room) { this.room.showOpen(); }
     }
 
     // While the door is off screen, an arrow at the screen edge points to it.

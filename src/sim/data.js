@@ -120,6 +120,7 @@ export const ENEMIES = {
 // how wide the room is in game units (a screen is 1280 x 720), which also fixes how big
 // Carre is against the painted doors and pews. artW is the stored image's width.
 // exit: the floor spot in front of the painted door Carre leaves by after a win; door: its outline.
+// open: where the open-door cut-out (art/rooms/<art>_open.png, Gemini's open-door repaint) sits.
 function paintedRoom (a)
 {
     const k = a.worldW / a.traceW;
@@ -133,7 +134,7 @@ function paintedRoom (a)
         start: a.start ? { x: a.start[0] * k, y: a.start[1] * k } : null,
         exit: a.exit ? { x: a.exit[0] * k, y: a.exit[1] * k } : null,
         door: a.door ? a.door.map(([ x, y ]) => ({ x: x * k, y: y * k })) : null,
-        doorDir: a.doorDir || null
+        open: a.open ? { x: a.open[0] * k, y: a.open[1] * k } : null
     };
 }
 
@@ -179,7 +180,7 @@ export const ARENAS = {
     // original 1344 pixels, then scaled to the arena.
     painted: paintedRoom({
         name: 'Side Chapel', hazard: 'fire', art: 'chapel', artW: 2688, traceW: 1344, traceH: 756, worldW: 1280, exit: [ 185, 245 ],
-        door: [ [ 118, 192 ], [ 118, 10 ], [ 130, 0 ], [ 185, 0 ], [ 192, 15 ], [ 192, 200 ] ],
+        door: [ [ 118, 192 ], [ 118, 10 ], [ 130, 0 ], [ 185, 0 ], [ 192, 15 ], [ 192, 200 ] ], open: [ 22, 0 ],
         floor: [ [ 60, 265 ], [ 210, 215 ], [ 300, 175 ], [ 440, 150 ], [ 560, 160 ], [ 680, 200 ], [ 760, 238 ], [ 1010, 320 ], [ 1120, 360 ],
             [ 1344, 400 ], [ 1344, 756 ], [ 735, 756 ], [ 730, 715 ], [ 690, 692 ], [ 500, 608 ], [ 395, 600 ], [ 395, 560 ], [ 190, 455 ],
             [ 135, 445 ], [ 130, 350 ], [ 60, 330 ] ],
@@ -193,8 +194,7 @@ export const ARENAS = {
     // stored 2986 wide). The roof broke over the middle, so ceiling rubble lies in heaps.
     paintedNave: paintedRoom({
         name: 'The Nave', hazard: 'glassfall', art: 'nave', artW: 2986, traceW: 1493, traceH: 640, worldW: 2560, start: [ 800, 560 ], exit: [ 275, 400 ],
-        door: [ [ 203, 370 ], [ 203, 265 ], [ 210, 240 ], [ 225, 218 ], [ 240, 235 ], [ 250, 262 ], [ 250, 383 ] ],
-        doorDir: [ 0.75, 0.66 ],   // the door is in the left wall, which faces down and to the right
+        door: [ [ 203, 370 ], [ 203, 265 ], [ 210, 240 ], [ 225, 218 ], [ 240, 235 ], [ 250, 262 ], [ 250, 383 ] ], open: [ 159, 211 ],
         floor: [ [ 55, 640 ], [ 55, 600 ], [ 95, 602 ], [ 175, 606 ], [ 265, 600 ], [ 347, 556 ], [ 367, 505 ], [ 347, 468 ], [ 287, 435 ],
             [ 255, 420 ], [ 245, 405 ], [ 270, 375 ], [ 310, 348 ], [ 360, 315 ], [ 410, 285 ], [ 470, 272 ], [ 600, 285 ], [ 760, 290 ],
             [ 1000, 305 ], [ 1200, 318 ], [ 1400, 345 ], [ 1493, 355 ], [ 1493, 640 ] ],

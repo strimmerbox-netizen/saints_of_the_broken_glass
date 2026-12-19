@@ -35,6 +35,7 @@ export function preloadRoom (scene, arena)
     if (!arena.art) { return; }
     const a = arena.art;
     if (!scene.textures.exists(`${a}_bg`)) { scene.load.image(`${a}_bg`, `art/rooms/${a}_bg.jpg`); }
+    if (arena.open && !scene.textures.exists(`${a}_open`)) { scene.load.image(`${a}_open`, `art/rooms/${a}_open.png`); }
     for (const l of arena.layers) { const k = `${a}_${l.key}`; if (!scene.textures.exists(k)) { scene.load.image(k, `art/rooms/${k}.png`); } }
 }
 
@@ -50,6 +51,17 @@ export class Room
         this.buildDust();
         this.buildCameras();
         if (DEBUG) { this.drawDebug(); }
+    }
+
+    // After a win: fade in the repainted open door, with its light on the floor. It sits under
+    // the cut-out pillars and pews, so they still cover it.
+    showOpen ()
+    {
+        const o = this.arena.open;
+        if (!o) { return false; }
+        const im = this.scene.add.image(o.x, o.y, `${this.arena.art}_open`).setOrigin(0).setScale(this.arena.imgScale).setDepth(0.5).setAlpha(0);
+        this.scene.tweens.add({ targets: im, alpha: 1, duration: 1400, ease: 'Sine.easeOut' });
+        return true;
     }
 
     // A small blurred copy of the painting. Reading it under Carre's feet tells how much
