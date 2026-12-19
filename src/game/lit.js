@@ -5,6 +5,8 @@ import Phaser from 'phaser';
 export const LIT = new URLSearchParams(location.search).get('look') !== 'flat';
 const VIEWS = [ 'front', 'back', 'side' ];
 const SPRITE_H = 100;
+// The painted rooms were drawn at real scale: a person stands about this tall in them.
+const ROOM_SPRITE_H = 150;
 // Hero art: ?hero=aurel shows the old painted Aurel cutouts. Default is Carre's
 // walk loop, cut from an image-to-video clip (one facing, mirrored for the other side).
 export const HERO = new URLSearchParams(location.search).get('hero') === 'aurel' ? 'aurel' : 'carre';
@@ -13,7 +15,7 @@ const CARRE = {
     front: { key: 'carre_walk', url: 'art/carre_walk_SW.png', fw: 90, fh: 160, frames: 49, idle: 49 },
     back: { key: 'carre_walk_back', url: 'art/carre_walk_NE.png', fw: 80, fh: 160, frames: 55, idle: 55 },
     fps: 24,
-    walkRate: 2.6   // the clips are a slow stroll; at full run speed play them this much faster so the feet keep up
+    walkRate: 3.1   // the clips are a slow stroll; at full run speed play them this much faster so the feet keep up
 };
 
 export function preloadLit (scene)
@@ -88,6 +90,12 @@ export class Lit
             ? scene.add.image(0, 0, CARRE.front.key, 0).setOrigin(0.5, 0.97).setDepth(3)
             : scene.add.image(0, 0, 'aurel_front').setOrigin(0.5, 0.95).setDepth(3);
         this.walkT = 0; this.stillT = 1; this.faceLeft = false; this.faceUp = false;
+        this.h = room ? ROOM_SPRITE_H : SPRITE_H;
+        // Dash: fading afterimages left along the path, a lean, and a puff of light where he pushes off.
+        this.ghosts = [];
+        this.ghostT = 0;
+        this.wasDashing = false;
+        this.stretch = 0;
         Phaser.Actions.AddEffectBloom(scene.cameras.main, { threshold: 0.7, blurRadius: 3, blurSteps: 3, blurQuality: 1, blendAmount: 0.9 });
     }
 
@@ -102,6 +110,17 @@ export class Lit
 
     pool (x, y, size, color, alpha) { return this.light(this.floor, 1, x, y, size, color, alpha); }
     glow (x, y, size, color, alpha) { return this.light(this.air, 4, x, y, size, color, alpha); }
+
+    // A fading copy of the current frame, in warm light, left behind during a dash.
+    addGhost (im)
+    {
+        let g = this.ghosts.find(q => !q.visible);
+        if (!g) { g = this.scene.add.image(0, 0, im.texture.key, 0).setBlendMode(Phaser.BlendModes.ADD).setDepth(2.9); this.ghosts.push(g); }
+        g.setTexture(im.texture.key, im.frame.name).setOrigin(im.originX, im.originY).setFlipX(im.flipX)
+            .setScale(im.scaleX, im.scaleY).setRotation(im.rotation).setPosition(im.x, im.y)
+            .setTintMode(Phaser.TintModes.FILL).setTint(0xffd98a).setVisible(true).setAlpha(0.55);
+        g.life = 0.3;
+    }
 
     flash (x, y, size, color, life = 0.25) { this.flashes.push({ x, y, size, color, t: life, total: life }); }
 
@@ -124,8 +143,9 @@ export class Lit
         // The saint carries his own light; more Ardor, brighter.
         const k = p.ardor / ctx.maxArdor;
         this.pool(p.x, p.y + 6, 190 + 110 * k, 0xffd98a, this.room ? 0.18 + 0.3 * k : 0.45 + 0.4 * k);
-        const top = p.y + p.r - 0.95 * SPRITE_H;
-        this.glow(p.x, top + (HERO === 'carre' ? 0.38 * SPRITE_H : 14), 46 + 20 * k, 0xffe7a8, 0.25 + 0.3 * k);
+        const SH = this.h;
+        const top = p.y + p.r - 0.95 * SH;
+        this.glow(p.x, top + (HERO === 'carre' ? 0.38 * SH : 14), (46 + 20 * k) * SH / SPRITE_H, 0xffe7a8, 0.25 + 0.3 * k);
 
         if (f.beamTrace)
         {
@@ -190,13 +210,34 @@ export class Lit
             const c = this.faceUp ? CARRE.back : CARRE.front;
             if (im.texture.key !== c.key) { im.setTexture(c.key, 0); }
             im.setFrame(walking ? Math.floor(this.walkT) % c.frames : c.idle).setFlipX(this.faceLeft);
-            im.setScale(SPRITE_H / c.fh).setPosition(p.x, p.y + p.r + (moving ? 0 : Math.sin(t * 2) * 0.8));
-            im.setRotation(0);
+            const dashing = p.dashT > 0;
+            if (dashing && !this.wasDashing)
+            {
+                // Push-off: a burst of light at his feet and a quick squash before the stretch.
+                this.flash(p.x, p.y + p.r, 120, 0xffe7a8, 0.3);
+                this.stretch = 1;
+                this.ghostT = 0;
+            }
+            this.wasDashing = dashing;
+            this.stretch = Math.max(0, this.stretch - (dt || 0) * 5);
+            const base = this.h / c.fh;
+            // Stretched along the dash while it lasts, settling back after.
+            const sx = base * (1 + 0.14 * this.stretch);
+            const sy = base * (1 - 0.08 * this.stretch);
+            im.setScale(sx, sy).setPosition(p.x, p.y + p.r + (moving ? 0 : Math.sin(t * 2) * 0.8));
+            // Lean into the dash, and a little into a run.
+            const lean = dashing ? 0.22 * (p.dashDx || 0) : moving ? 0.05 * Math.max(-1, Math.min(1, (p.vx || 0) / 230)) : 0;
+            im.setRotation(im.rotation + (lean - im.rotation) * Math.min(1, (dt || 0.016) * 18));
+            if (dashing)
+            {
+                this.ghostT -= dt || 0;
+                if (this.ghostT <= 0) { this.ghostT = 0.025; this.addGhost(im); }
+            }
         }
         else
         {
             im.setTexture(`aurel_${view}`).setFlipX(view === 'side' && sx < 0);
-            im.setScale(SPRITE_H / im.height).setPosition(p.x, p.y + p.r + bob);
+            im.setScale(this.h / im.height).setPosition(p.x, p.y + p.r + bob);
             im.setRotation(moving ? Math.sin(t * 11) * 0.03 : 0);
         }
         const blink = p.invuln > 0 && p.dashT <= 0 && Math.floor(t * 20) % 2 === 0;
@@ -207,5 +248,12 @@ export class Lit
         const lift = p.dashT > 0 ? 0.75 : 1;
         this.shadow.setPosition(p.x, p.y + p.r - 1).setDisplaySize(70 * lift, 22 * lift);
         this.contact.setPosition(p.x, p.y + p.r - 1).setDisplaySize(38 * lift, 10 * lift);
+        for (const g of this.ghosts)
+        {
+            if (!g.visible) { continue; }
+            g.life -= dt || 0;
+            if (g.life <= 0) { g.setVisible(false); continue; }
+            g.setAlpha(0.55 * g.life / 0.3);
+        }
     }
 }
