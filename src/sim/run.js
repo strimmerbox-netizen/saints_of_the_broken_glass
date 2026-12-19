@@ -338,26 +338,147 @@ export function resolveEvent (run, ev, i)
 
 // ---------------------------------------------------------------------- saves
 
-const SAVE_KEY = 'sobg-run-v1';
+// Three saves. Each holds what the player has earned across runs (meta) and at most one
+// run in progress. The game saves by itself only; there is no loading an older point,
+// so a shattered run stays shattered.
+export const SLOTS = 3;
+const SLOT_KEY = n => `grisaille-save-${n}`;
+const LAST_KEY = 'grisaille-last-save';
+const OLD_KEY = 'sobg-run-v1';
+let current = 1;
+let first = false;
+let lastTick = Date.now();
+
+function store () { try { return typeof localStorage === 'undefined' ? null : localStorage; } catch (e) { return null; } }
+
+export function emptyMeta ()
+{
+    return { runs: 0, wins: 0, bestDepth: 0, playMs: 0, saints: {}, last: 0 };
+}
+
+function cleanSlot (d)
+{
+    if (!d || d.v !== 2) { return null; }
+    d.meta = Object.assign(emptyMeta(), d.meta || {});
+    if (d.run && (d.run.v !== 1 || d.run.result)) { d.run = null; }
+    return d;
+}
+
+// What a save holds, or null if it is empty.
+export function readSlot (n)
+{
+    const st = store();
+    if (!st) { return null; }
+    try { return cleanSlot(JSON.parse(st.getItem(SLOT_KEY(n)))); }
+    catch (e) { return null; }
+}
+
+function writeSlot (n, d)
+{
+    const st = store();
+    if (!st) { return; }
+    d.meta.last = Date.now();
+    try { st.setItem(SLOT_KEY(n), JSON.stringify(d)); }
+    catch (e) { /* storage may be full or blocked */ }
+}
+
+function slotData () { return readSlot(current) || { v: 2, meta: emptyMeta(), run: null }; }
+
+// Picks up where the player left off: the last save used, with a run from before
+// saves existed moved into save 1.
+export function initSaves ()
+{
+    const st = store();
+    if (!st) { return; }
+    try
+    {
+        const old = JSON.parse(st.getItem(OLD_KEY));
+        if (old && !readSlot(1)) { writeSlot(1, { v: 2, meta: emptyMeta(), run: old.v === 1 && !old.result ? old : null }); }
+        st.removeItem(OLD_KEY);
+    }
+    catch (e) { /* ignore */ }
+    const n = +st.getItem(LAST_KEY);
+    first = !n && ![ 1, 2, 3 ].some(k => readSlot(k));
+    current = n >= 1 && n <= SLOTS ? n : 1;
+}
+
+// True when this device has never picked a save.
+export function firstLaunch () { return first; }
+
+export function currentSlot () { return current; }
+
+export function useSlot (n)
+{
+    current = n;
+    lastTick = Date.now();
+    const st = store();
+    if (st) { try { st.setItem(LAST_KEY, String(n)); } catch (e) { /* ignore */ } }
+    if (!readSlot(n)) { writeSlot(n, { v: 2, meta: emptyMeta(), run: null }); }
+}
+
+export function meta () { return slotData().meta; }
+
+// Changes the current save's meta (runs, wins, saints met) and writes it.
+export function updateMeta (fn)
+{
+    const d = slotData();
+    fn(d.meta);
+    writeSlot(current, d);
+}
 
 export function save (run)
 {
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(run)); }
-    catch (e) { /* storage may be unavailable */ }
+    const d = slotData();
+    const now = Date.now();
+    d.meta.playMs += Math.min(now - lastTick, 10 * 60 * 1000);
+    lastTick = now;
+    d.run = run;
+    writeSlot(current, d);
 }
 
 export function load ()
 {
-    try
-    {
-        const r = JSON.parse(localStorage.getItem(SAVE_KEY));
-        return r && r.v === 1 && !r.result ? r : null;
-    }
-    catch (e) { return null; }
+    return slotData().run;
 }
 
 export function clearSave ()
 {
-    try { localStorage.removeItem(SAVE_KEY); }
-    catch (e) { /* ignore */ }
+    const d = slotData();
+    d.run = null;
+    writeSlot(current, d);
+}
+
+export function eraseSlot (n)
+{
+    const st = store();
+    if (st) { try { st.removeItem(SLOT_KEY(n)); } catch (e) { /* ignore */ } }
+}
+
+// A save code is the save as text, so it can move between a phone and a computer.
+export function exportCode (n)
+{
+    const d = readSlot(n);
+    if (!d) { return ''; }
+    const json = JSON.stringify(d);
+    const bytes = new TextEncoder().encode(json);
+    let bin = '';
+    for (const b of bytes) { bin += String.fromCharCode(b); }
+    return 'GRISAILLE1:' + btoa(bin);
+}
+
+// Returns true if the code was a real save and it replaced save n.
+export function importCode (n, code)
+{
+    try
+    {
+        const txt = String(code).trim().replace(/\s+/g, '');
+        if (!txt.startsWith('GRISAILLE1:')) { return false; }
+        const bin = atob(txt.slice(11));
+        const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+        const d = cleanSlot(JSON.parse(new TextDecoder().decode(bytes)));
+        if (!d) { return false; }
+        writeSlot(n, d);
+        return true;
+    }
+    catch (e) { return false; }
 }

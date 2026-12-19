@@ -5,6 +5,7 @@ import * as R from '../sim/run.js';
 import { ROUTES, routeFor } from '../sim/routes.js';
 import { Menu, drawShape, bar, fmtTime, sfxOf, FONT, UI_FONT, TITLE_FONT, INK, DIM } from './ui.js';
 import { fitScene } from './res.js';
+import { preloadRose, roseBackdrop } from './menus.js';
 
 const SLOT_NAMES = { beam: 'Beam', flare: 'Flare', dash: 'Dash', tool: 'Tool', passive: 'Passive' };
 
@@ -41,55 +42,6 @@ class Screen extends Phaser.Scene
     menu (items, opts) { this.m = new Menu(this, items, opts); return this.m; }
 
     update (time, delta) { if (this.m) { this.m.update(delta / 1000); } }
-}
-
-// ---------------------------------------------------------------------- title
-
-export class TitleScene extends Screen
-{
-    constructor () { super('Title'); }
-
-    // Before a run Carre picks a tool, then a lens (the Leadworks bench, for now this screen).
-    create (data)
-    {
-        fitScene(this);
-        if (data && data.tool) { this.pickLens(data.tool); return; }
-        this.title('Saints of Broken Glass', 'Systems prototype: Act 1, Matins. Two saints, two tools, three lenses, four Roundels.');
-        const saved = R.load();
-        const items = [];
-        const pick = (tool) => { this.fullscreen(); this.scene.restart({ tool }); };
-        items.push({ x: 200, y: 170, w: 420, h: 230, title: 'Shardcast', body: TOOLS.shardcast.text + '\n\nThe starting tool. Panes and Roundels change how it behaves.', color: 0xd0d8e0, onPick: () => pick('shardcast') });
-        items.push({ x: 660, y: 170, w: 420, h: 230, title: 'Kiln Embers', body: TOOLS.embers.text + '\n\nThe safest pick for new players.', color: 0xff9a3c, onPick: () => pick('embers') });
-        if (saved)
-        {
-            items.push({ x: 200, y: 430, w: 880, h: 80, small: true, title: `Continue the run in progress (depth ${saved.row + 1}, ${TOOLS[saved.tool].name})`, body: 'Runs save at every map node.', color: 0xffd98a, onPick: () => { this.fullscreen(); this.run = saved; this.scene.start('Map'); } });
-        }
-        this.menu(items, { focus: saved ? 2 : 0 });
-        this.add.text(W / 2, H - 70, 'Pick a tool for this run. Touch, mouse, keyboard (arrows and Enter) or gamepad (stick and A) all work here.',
-            { fontFamily: UI_FONT, fontSize: '15px', color: DIM, align: 'center', wordWrap: { width: 1000 } }).setOrigin(0.5);
-    }
-
-    pickLens (tool)
-    {
-        this.title('Choose a lens', `${TOOLS[tool].name} in hand. Grisaille grinds a lens for the beam before each run.`);
-        const go = (lens) =>
-        {
-            this.run = R.newRun((Date.now() ^ (Math.random() * 1e9)) >>> 0, tool, lens);
-            R.save(this.run);
-            this.scene.start('Map');
-        };
-        const ids = [ 'clear', 'burning', 'prism' ];
-        const cols = { clear: 0xe8ebf0, burning: 0xffb060, prism: 0xb8a0ff };
-        const items = ids.map((id, i) => ({ x: 120 + i * 360, y: 170, w: 320, h: 250, title: LENSES[id].name, body: LENSES[id].text, color: cols[id], onPick: () => go(id) }));
-        items.push({ x: 440, y: 470, w: 400, h: 64, small: true, title: 'Back to tools', body: '', onPick: () => this.scene.restart({}) });
-        this.menu(items, { focus: 0 });
-    }
-
-    // Phones get the whole screen once the player taps in.
-    fullscreen ()
-    {
-        if (this.registry.get('touch') && !this.scale.isFullscreen) { try { this.scale.startFullscreen(); } catch (e) { /* not allowed */ } }
-    }
 }
 
 // ---------------------------------------------------------------------- map
@@ -130,6 +82,7 @@ export class MapScene extends Screen
     {
         fitScene(this);
         const run = this.run;
+        run.pending = null;
         R.save(run);
         const actQ = +new URLSearchParams(location.search).get('act');
         this.look = ACT_LOOK[actQ] || ACT_LOOK[run.act || 1];
@@ -519,10 +472,11 @@ export class MapScene extends Screen
     {
         const run = this.run;
         const nd = R.enter(run, i);
-        if (nd.type === 'fight' || nd.type === 'elite' || nd.type === 'boss') { this.scene.start('Fight'); return; }
-        if (nd.type === 'shop') { this.scene.start('Choice', { mode: 'shop' }); return; }
-        if (nd.type === 'rest') { this.scene.start('Choice', { mode: 'rest' }); return; }
-        this.scene.start('Choice', { mode: 'event' });
+        // Saved on the way in, so quitting part way through a room brings you back to its start.
+        const fight = nd.type === 'fight' || nd.type === 'elite' || nd.type === 'boss';
+        run.pending = fight ? { scene: 'Fight' } : { scene: 'Choice', data: { mode: nd.type === 'shop' || nd.type === 'rest' ? nd.type : 'event' } };
+        R.save(run);
+        this.scene.start(run.pending.scene, run.pending.data);
     }
 
     update (time, delta)
@@ -572,9 +526,12 @@ export class ChoiceScene extends Screen
         if (data.mode === 'shop' && !data.keep) { this.stock = null; }
     }
 
+    preload () { preloadRose(this); }
+
     create ()
     {
         fitScene(this);
+        roseBackdrop(this, 0.86);
         const d = this.data_;
         const run = this.run;
         if (d.mode === 'pane') { this.paneOffer(d.reward.saint, d.reward.options); }
@@ -600,6 +557,7 @@ export class ChoiceScene extends Screen
     {
         const run = this.run;
         const S = SAINTS[saint];
+        if (!R.meta().saints[saint]) { R.updateMeta(m => { m.saints[saint] = true; }); }
         const line = R.rngFor(run, 'line', run.row).pick(LINES[saint]);
         this.title(`${S.name}, ${S.title}`, `"${line}"`);
         const items = this.cards(options.map(id =>
@@ -680,6 +638,7 @@ export class ChoiceScene extends Screen
         R.clearSave();
         const s = run.stats;
         const won = run.result === 'won';
+        R.updateMeta(m => { if (won) { m.wins += 1; } m.bestDepth = Math.max(m.bestDepth, run.row + 1); });
         this.title(won ? 'The Carillon falls' : 'Carré shattered', won
             ? 'Its bells crack open, and a thread of stolen gold light drifts upward. The prototype ends here.'
             : `Last hit by ${run.lastHitBy}. The borrowed Panes fly home to their saints' windows.`);
@@ -697,7 +656,8 @@ export class ChoiceScene extends Screen
         this.add.text(W / 2, 170, lines.join('\n'), { fontFamily: UI_FONT, fontSize: '18px', color: '#c9ced8', align: 'center', lineSpacing: 8, wordWrap: { width: 1100 } }).setOrigin(0.5, 0);
         this.summaryText = lines.join('\n');
         this.menu([
-            { x: W / 2 - 320, y: 520, w: 300, h: 70, small: true, title: 'New run', body: '', color: 0xffd98a, onPick: () => this.scene.start('Title') },
+            { x: W / 2 - 320, y: 520, w: 300, h: 70, small: true, title: 'New run', body: '', color: 0xffd98a, onPick: () => this.scene.start('NewRun') },
+            { x: W / 2 - 320, y: 606, w: 640, h: 50, small: true, title: 'Back to the title', body: '', color: 0x9aa1ad, onPick: () => this.scene.start('Title') },
             { x: W / 2 + 20, y: 520, w: 300, h: 70, small: true, title: 'Copy results', body: '', color: 0x9aa1ad, onPick: (it) => { navigator.clipboard && navigator.clipboard.writeText(this.summaryText).then(() => it._b.setText('Copied')).catch(() => {}); } }
         ]);
     }
