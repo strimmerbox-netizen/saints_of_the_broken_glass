@@ -822,7 +822,9 @@ export class FightScene extends Phaser.Scene
 
         const lvl = clockLevel(f.clockStart + f.time);
         this.txtTop.setText(this.paused ? 'Paused' : this.arena.name);
-        this.txtSub.setText(`Depth ${f.depth}${f.kind === 'elite' ? ' · Elite' : ''} · ${fmtTime(f.time)} · Clock ${fmtTime(f.clockStart + f.time)} · ${lvl.name}`);
+        // One clock only: the run clock, because it is the one that makes enemies tougher.
+        // The fight's own time still shows on the Cleared banner.
+        this.txtSub.setText(`Depth ${f.depth}${f.kind === 'elite' ? ' · Elite' : ''} · ${fmtTime(f.clockStart + f.time)} · ${lvl.name}`);
 
         const boss = f.enemies.find(e => e.boss);
         if (boss)
