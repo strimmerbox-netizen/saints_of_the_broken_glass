@@ -324,23 +324,64 @@ export class FightScene extends Phaser.Scene
         if (f.over === 'cleared' && f.kind !== 'boss' && !run.result && this.arena.exit) { this.openExit(); }
     }
 
-    // The painted door glows and pulses so Carre knows where to leave.
+    // Light pours out of the painted doorway: the door's own shape fills with warm light,
+    // brightest at the threshold, and spills across the floor in front of it.
     openExit ()
     {
-        const ex = this.arena.exit;
         this.exitMode = true;
-        this.exitGlow = this.add.image(ex.x, ex.y - 60, 'glow').setBlendMode(Phaser.BlendModes.ADD).setTint(0xffd98a).setDepth(1.5).setAlpha(0);
-        this.tweens.add({ targets: this.exitGlow, alpha: { from: 0, to: 0.9 }, duration: 900 });
-        this.tweens.add({ targets: this.exitGlow, scale: { from: 2.6, to: 3.2 }, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        const door = this.arena.door;
+        const ex = this.arena.exit;
+        const parts = [];
+        if (door)
+        {
+            const pad = 24;
+            const xs = door.map(p => p.x); const ys = door.map(p => p.y);
+            const x0 = Math.min(...xs) - pad; const y0 = Math.min(...ys) - pad;
+            const w = Math.ceil(Math.max(...xs) - x0 + pad); const h = Math.ceil(Math.max(...ys) - y0 + pad);
+            const key = `door_${this.arena.art}`;
+            if (!this.textures.exists(key))
+            {
+                const tex = this.textures.createCanvas(key, w, h);
+                const ctx = tex.getContext();
+                const grd = ctx.createLinearGradient(0, pad, 0, h - pad);
+                grd.addColorStop(0, 'rgba(255,214,140,0.35)');
+                grd.addColorStop(0.7, 'rgba(255,224,160,0.8)');
+                grd.addColorStop(1, 'rgba(255,240,200,1)');
+                ctx.filter = 'blur(5px)';
+                ctx.fillStyle = grd;
+                ctx.beginPath();
+                door.forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, p.x - x0, p.y - y0));
+                ctx.closePath();
+                ctx.fill();
+                tex.refresh();
+            }
+            parts.push(this.add.image(x0, y0, key).setOrigin(0).setBlendMode(Phaser.BlendModes.ADD).setDepth(1.5));
+            // Spill on the floor, flattened by the high camera angle.
+            const bx = (door[0].x + door[door.length - 1].x) / 2;
+            const by = (door[0].y + door[door.length - 1].y) / 2;
+            const sx = (Math.max(...xs) - Math.min(...xs)) / 60;
+            parts.push(this.add.image(bx + (ex.x - bx) * 0.4, by + (ex.y - by) * 0.4, 'glow').setBlendMode(Phaser.BlendModes.ADD)
+                .setTint(0xffd08a).setDepth(1.4).setScale(sx * 2.2, sx * 0.9));
+        }
+        for (const im of parts)
+        {
+            im.setAlpha(0);
+            this.tweens.add({ targets: im, alpha: { from: 0, to: 1 }, duration: 1200, onComplete: () =>
+                this.tweens.add({ targets: im, alpha: { from: 1, to: 0.75 }, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }) });
+        }
+        this.exitGlow = parts;
     }
 
     // While the door is off screen, an arrow at the screen edge points to it.
     drawExitArrow (g)
     {
         const cam = this.cameras.main;
-        const ex = this.arena.exit;
-        const sx = (ex.x - cam.worldView.x) * ZOOM;
-        const sy = (ex.y - 60 - cam.worldView.y) * ZOOM;
+        const d = this.arena.door;
+        // Point at the top of the painted doorway, or above the exit spot.
+        const tx = d ? d.reduce((a, p) => a + p.x, 0) / d.length : this.arena.exit.x;
+        const ty = d ? Math.min(...d.map(p => p.y)) + 70 : this.arena.exit.y - 60;
+        const sx = (tx - cam.worldView.x) * ZOOM;
+        const sy = (ty - cam.worldView.y) * ZOOM;
         const m = 40;
         const inView = sx > m && sx < W - m && sy > m && sy < H - m;
         const t = this.time.now / 1000;
