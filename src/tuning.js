@@ -26,7 +26,7 @@ export const TUNING = {
         shaftFill: 40,          // doc: per second, only while the beam is off
         beamDrain: 20,          // doc: per second
         moteValue: 3,           // doc
-        moteValueInShaft: 10,   // doc: Hollow killed inside a shaft
+        moteValueInShaft: 10,   // doc: a Lapsed killed inside a shaft
         motePickupRadius: 70,   // GUESS
         moteLife: 6,            // GUESS
         beam: {

@@ -1094,13 +1094,13 @@ export class Fight
                         e.stateT -= dt;
                         if (e.stateT <= 0)
                         {
-                            if (pdist < d.grabReach + p.r && this.hurt(d.grab, 'Hollow grab', e)) { p.slowT = d.slowTime * (this.has('deafEar') ? 0.4 : 1); }
+                            if (pdist < d.grabReach + p.r && this.hurt(d.grab, 'Lapsed grab', e)) { p.slowT = d.slowTime * (this.has('deafEar') ? 0.4 : 1); }
                             e.state = 'walk'; e.cd = d.cd / buff;
                         }
                     }
                     else
                     {
-                        // Every enemy comes for Carre. Close in, a Hollow lunges a short way.
+                        // Every enemy comes for Carre. Close in, a Lapsed lunges a short way.
                         e.lungeCd = Math.max(0, (e.lungeCd || 0) - dt);
                         if (e.lungeT > 0) { e.lungeT -= dt; tx *= d.lungeMul; ty *= d.lungeMul; turn = 10; }
                         else if (!glared && e.lungeCd <= 0 && pdist < d.lungeRange && pdist > d.grabRange + p.r && e.staggerT <= 0) { e.lungeT = d.lungeTime; e.lungeCd = d.lungeCd; }
@@ -1161,7 +1161,7 @@ export class Fight
                 {
                     const want = Math.atan2(gy - e.y, gx - e.x);
                     e.facing = turnToward(e.facing, want, (e.staggerT > 0 ? 0 : 0.8) * dt);
-                    if (pdist < e.r + p.r + 2) { this.hurt(d.contact, 'Tomb Effigy', e); }
+                    if (pdist < e.r + p.r + 2) { this.hurt(d.contact, e.weeper ? 'Weeper' : 'Tomb Effigy', e); }
                     break;
                 }
 
@@ -1331,7 +1331,8 @@ export class Fight
         {
             e.sumT = d.summonEvery;
             const n = this.enemies.filter(o => o.type === 'effigy').length;
-            for (let i = 0; i < Math.min(2, 4 - n); i++) { this.spawn('effigy', clamp(e.x + (i ? 60 : -60), 60, this.W - 60), clamp(e.y + 40, 60, this.H - 60)); }
+            // The weepers climb out of the niches on its tomb chest. They fight like Tomb Effigies.
+            for (let i = 0; i < Math.min(2, 4 - n); i++) { this.spawn('effigy', clamp(e.x + (i ? 60 : -60), 60, this.W - 60), clamp(e.y + 40, 60, this.H - 60)).weeper = true; }
         }
         if (e.state === 'dust')
         {
