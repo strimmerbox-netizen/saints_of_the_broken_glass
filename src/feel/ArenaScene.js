@@ -817,7 +817,7 @@ export class ArenaScene extends Phaser.Scene
                     e.vx *= 0.8; e.vy *= 0.8;
                     if (e.stateT <= 0)
                     {
-                        if (dist < d.grabReach + p.r && this.hurtPlayer(d.grabDamage, 'Hollow grab'))
+                        if (dist < d.grabReach + p.r && this.hurtPlayer(d.grabDamage, 'Lapsed grab'))
                         {
                             p.slowT = d.grabSlowTime;
                         }
@@ -829,7 +829,7 @@ export class ArenaScene extends Phaser.Scene
                 {
                     let gx = p.x;
                     let gy = p.y;
-                    // Light version: when Carré is far, the Hollow drift into shafts to soak up light.
+                    // Light version: when Carré is far, the Lapsed drift into shafts to soak up light.
                     if (this.light && dist > d.shaftSeekRange)
                     {
                         const s = this.nearestShaft(e.x, e.y);
@@ -839,7 +839,7 @@ export class ArenaScene extends Phaser.Scene
                     const gdy = gy - e.y;
                     const gd = Math.hypot(gdx, gdy);
                     if (gd > 6) { tx = gdx / gd * d.speed; ty = gdy / gd * d.speed; }
-                    // Light separation between Hollow so crowds spread.
+                    // Light separation between the Lapsed so crowds spread.
                     for (const o of this.enemies)
                     {
                         if (o === e || o.dead || o.type !== 'hollow') { continue; }

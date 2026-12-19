@@ -825,6 +825,7 @@ export class FightScene extends Phaser.Scene
                 g.fillCircle(e.x, e.y, e.r);
                 g.lineStyle(2, C.stoneEdge, a0); g.strokeCircle(e.x, e.y, e.r);
                 g.fillStyle(C.stoneEdge, a0); g.fillCircle(e.x - fx * 6, e.y - fy * 6, 5);
+                if (e.weeper) { g.lineStyle(2, C.stoneEdge, a0); g.strokeCircle(e.x, e.y, e.r * 0.55); } // hooded weeper mark
                 const s = shieldSeg(e);
                 g.lineStyle(7, C.lead, e.staggerT > 0 ? 0.25 : a0); g.lineBetween(s.ax, s.ay, s.bx, s.by);
                 g.lineStyle(1, 0xb8c2d6, e.staggerT > 0 ? 0.2 : 0.8); g.lineBetween(s.ax, s.ay, s.bx, s.by);
