@@ -1,6 +1,7 @@
 // A run through Act 1: the branching map, rewards, the shop, rest, events, stacking and the
 // difficulty clock. Plain data in and out, so it saves to localStorage and the bots can play it.
 import { makeRng } from '../rng.js';
+import { ROUTES } from './routes.js';
 import { ACT, PANES, ROUNDELS, TEMPERS, ECONOMY, FIGHT, PLAYER, SAINTS } from './data.js';
 
 const FIGHT_ARENAS = [ 'nave', 'chapel', 'cloister', 'belfry' ];
@@ -42,16 +43,22 @@ export function buildOf (run)
 
 function makeMap (run)
 {
+    // Pick one of the act's painted routes; its plinths set how many nodes each depth has.
+    const routes = ROUTES[run.act || 1] || [];
+    const route = routes.length ? routes[rngFor(run, 'route').int(0, routes.length - 1)] : null;
+    run.route = route ? route.id : null;
+    const counts = route ? route.rows.map(row => row.length) : ACT.nodesPerRow;
+    const depths = counts.length;
     const rows = [];
-    for (let r = 0; r < ACT.depths; r++)
+    for (let r = 0; r < depths; r++)
     {
         const rng = rngFor(run, 'map', r);
-        const n = ACT.nodesPerRow[r];
+        const n = counts[r];
         const row = [];
         for (let i = 0; i < n; i++)
         {
             let type = 'fight';
-            if (r === ACT.depths - 1) { type = 'fight'; }
+            if (r === depths - 1) { type = 'fight'; }
             else if (r > 0)
             {
                 const roll = rng.next();
@@ -69,12 +76,12 @@ function makeMap (run)
             if (nd.type === 'fight')
             {
                 nd.reward = rng.next() < 0.75 ? rng.pick(SAINT_IDS) : 'roundel';
-                nd.arena = r === ACT.depths - 1 ? 'gallery' : rng.pick(FIGHT_ARENAS);
+                nd.arena = r === depths - 1 ? 'gallery' : rng.pick(FIGHT_ARENAS);
             }
             if (nd.type === 'elite') { nd.arena = rng.pick(FIGHT_ARENAS); nd.reward = 'roundel'; }
         }
         // Spread the two saints across the first row so the first door is a real choice.
-        if (r === 0) { row[0].reward = 'aurel'; row[1].reward = 'cendre'; }
+        if (r === 0 && n > 1) { row[0].reward = 'aurel'; row[1].reward = 'cendre'; }
         rows.push(row);
     }
     rows.push([ { type: 'boss', arena: 'tower' } ]);

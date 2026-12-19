@@ -2,6 +2,7 @@
 import Phaser from 'phaser';
 import { W, H, PANES, ROUNDELS, SAINTS, TOOLS, ECONOMY, LINES, clockLevel } from '../sim/data.js';
 import * as R from '../sim/run.js';
+import { ROUTES, routeFor } from '../sim/routes.js';
 import { Menu, drawShape, bar, fmtTime, sfxOf, FONT, UI_FONT, INK, DIM } from './ui.js';
 import { fitScene } from './res.js';
 
@@ -81,6 +82,9 @@ export class TitleScene extends Screen
 
 // ---------------------------------------------------------------------- map
 
+// Painted map view: how far it may zoom past fitting the painting, and how far above the plinths it looks.
+const PAINTED = { maxZoom: 3.2, lookAhead: 0.08 };
+
 // Depth map camera. Units: one depth step = 1. focal sets how big the near steps look.
 const DEPTH = { horizon: 90, focal: 250, height: 3, near: 0.35, step: 2.3, back: 0.1, soft: 0.7, lean: 1.6, laneX: 4.2, laneZ: 0.6, follow: 2.2, nodeScale: 2.6, glide: 0.9 };
 
@@ -105,6 +109,11 @@ export class MapScene extends Screen
 {
     constructor () { super('Map'); }
 
+    preload ()
+    {
+        for (const list of Object.values(ROUTES)) { for (const rt of list) { if (!this.textures.exists(`map_${rt.id}`)) { this.load.image(`map_${rt.id}`, rt.image); } } }
+    }
+
     create ()
     {
         fitScene(this);
@@ -117,6 +126,9 @@ export class MapScene extends Screen
             { fontFamily: UI_FONT, fontSize: '14px', color: DIM, align: 'center', wordWrap: { width: 1100 } }).setOrigin(0.5, 0);
 
         const flat = new URLSearchParams(location.search).get('map') === 'flat';
+        const mapQ = new URLSearchParams(location.search).get('map');
+        const route = routeFor(run.act || 1, run.route);
+        if (route && mapQ !== 'depth' && !flat) { this.createPainted(route); return; }
         if (!flat) { this.createDepth(); return; }
         const cols = run.map.length;
         const x0 = 90;
@@ -168,6 +180,113 @@ export class MapScene extends Screen
         const label = nd.type === 'fight' ? (nd.reward === 'roundel' ? 'Roundel' : SAINTS[nd.reward].name) : NODE_LABEL[nd.type];
         const w = Math.max(90, 110 * p.s), h = w * 0.85;
         return { x: p.x - w / 2, y: p.y - h * 0.55, w, h, title: '', body: '', color: this.nodeColor(nd), onPick: () => this.go(i), label, arena: nd.arena };
+    }
+
+    // ------------------------------------------------------------ painted map
+    // The route is painted: plinths and paths are in the picture. The game marks what waits on each
+    // plinth, lights the paths open from where Carré stands, and the view moves into the painting
+    // one depth at a time, framing the plinths he can reach next.
+
+    plinthAt (r, i)
+    {
+        const rt = this.route, run = this.run;
+        if (r < 0) { return rt.start; }
+        if (r >= rt.rows.length) { return rt.boss; }
+        return rt.rows[r][i];
+    }
+
+    // Plinths look smaller further back; their painted radius grows with height in the picture.
+    plinthR (pt) { return Math.max(8, 0.17 * (pt.y - 280)); }
+
+    viewFor (row, col)
+    {
+        const rt = this.route, run = this.run;
+        const here = this.plinthAt(row, col);
+        const nextRow = row + 1;
+        const pts = [ here ];
+        if (nextRow < run.map.length) { run.map[nextRow].forEach((_, j) => pts.push(this.plinthAt(nextRow, j))); }
+        const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+        const bw = Math.max(...xs) - Math.min(...xs) + 2.5 * this.plinthR(here), bh = Math.max(...ys) - Math.min(...ys) + 2.5 * this.plinthR(here);
+        const k0 = Math.max(W / rt.w, H / rt.h);
+        let k = Math.min(0.62 * W / bw, 0.52 * H / bh);
+        k = Math.max(k0, Math.min(k0 * PAINTED.maxZoom, k));
+        let cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2 - PAINTED.lookAhead * H / k;
+        cx = Math.max(W / 2 / k, Math.min(rt.w - W / 2 / k, cx));
+        cy = Math.max(H / 2 / k, Math.min(rt.h - H / 2 / k, cy));
+        return { cx, cy, k };
+    }
+
+    toScreen (pt) { const v = this.view; return { x: W / 2 + (pt.x - v.cx) * v.k, y: H / 2 + (pt.y - v.cy) * v.k }; }
+
+    createPainted (route)
+    {
+        const run = this.run;
+        this.route = route;
+        this.bgImg = this.add.image(0, 0, `map_${route.id}`).setOrigin(0).setDepth(-3);
+        this.glowG = this.add.graphics().setDepth(1);
+        this.markG = this.add.graphics().setDepth(2);
+        this.shade = this.add.graphics().setDepth(-1);
+        this.shade.fillGradientStyle(0x000000, 0x000000, 0x000000, 0x000000, 0.55, 0.55, 0, 0); this.shade.fillRect(0, 0, W, 110);
+        this.shade.fillGradientStyle(0x000000, 0x000000, 0x000000, 0x000000, 0, 0, 0.7, 0.7); this.shade.fillRect(0, H - 150, W, 150);
+        const prev = run.row < 0 ? { row: -1, col: 0 } : { row: run.row - 1, col: 0 };
+        this.viewTo = this.viewFor(run.row, run.col);
+        this.viewFrom = run.row < 0 ? { ...this.viewTo, k: this.viewTo.k * 0.8 } : this.viewFor(prev.row, Math.min(prev.col, (run.map[prev.row] || [ 0 ]).length - 1));
+        this.camT = 0;
+        this.view = this.viewTo;
+        const next = R.reachable(run);
+        const items = next.map(i =>
+        {
+            const pt = this.plinthAt(run.row + 1, i);
+            const p = this.toScreen(pt);
+            p.s = this.plinthR(pt) * this.view.k / 40;
+            const it = this.itemFor(run.map[run.row + 1][i], i, p);
+            return it;
+        });
+        this.view = this.viewFrom;
+        this.drawPainted();
+        this.runBar();
+        this.focusText = this.add.text(W / 2, 630, '', { fontFamily: UI_FONT, fontSize: '17px', color: INK, align: 'center' }).setOrigin(0.5).setDepth(3);
+        this.menu(items);
+        this.m.g.setDepth(0.5);
+        this.m.g.setAlpha(0);
+    }
+
+    drawPainted ()
+    {
+        const run = this.run, v = this.view, g = this.markG.clear();
+        this.bgImg.setPosition(W / 2 - v.cx * v.k, H / 2 - v.cy * v.k).setScale(v.k);
+        const debug = new URLSearchParams(location.search).get('debug') === 'map';
+        // Light the painted paths that are open from here.
+        this.trails = [];
+        const here = run.row < 0 ? { r: -1, i: 0 } : { r: run.row, i: run.col };
+        for (const j of R.reachable(run))
+        {
+            const a = this.toScreen(this.plinthAt(here.r, here.i)), b = this.toScreen(this.plinthAt(here.r + 1, j));
+            a.s = b.s = this.plinthR(this.plinthAt(here.r + 1, j)) * v.k / 40;
+            this.trails.push({ a, b, col: this.nodeColor(run.map[here.r + 1][j]) });
+        }
+        if (debug)
+        {
+            g.lineStyle(2, 0x00ffcc, 0.8);
+            for (let r = 0; r < run.map.length - 1; r++) { run.map[r].forEach((nd, i) => { for (const j of nd.links) { const a = this.toScreen(this.plinthAt(r, i)), b = this.toScreen(this.plinthAt(r + 1, j)); g.lineBetween(a.x, a.y, b.x, b.y); } }); }
+        }
+        // A marker over each plinth: a ring of the reward's color with its sign floating above.
+        for (let r = run.map.length - 1; r >= 0; r--)
+        {
+            run.map[r].forEach((nd, i) =>
+            {
+                const pt = this.plinthAt(r, i), p = this.toScreen(pt), rad = this.plinthR(pt) * v.k;
+                const sh = nd.type === 'fight' ? shapeOf(nd.reward) : nd.type;
+                const col = this.nodeColor(nd);
+                const isHere = r === run.row && i === run.col, past = r <= run.row && !isHere;
+                const a = past ? 0.3 : 1;
+                g.lineStyle(Math.max(1.5, rad * 0.08), isHere ? 0xffffff : col, 0.85 * a);
+                g.strokeEllipse(p.x, p.y, rad * 1.7, rad * 0.62);
+                drawShape(g, sh, p.x, p.y - rad * 0.75, Math.max(5, rad * 0.42), col, a);
+            });
+        }
+        const st = this.toScreen(this.route.start);
+        if (run.row < 0) { const rad = this.plinthR(this.route.start) * v.k; g.lineStyle(3, 0xffffff, 0.9); g.strokeEllipse(st.x, st.y, rad * 1.7, rad * 0.62); }
     }
 
     // ------------------------------------------------------------ depth map
@@ -397,7 +516,16 @@ export class MapScene extends Screen
     update (time, delta)
     {
         super.update(time, delta);
-        if (this.cam && this.camT < 1)
+        if (this.route && this.camT < 1)
+        {
+            this.camT = Math.min(1, this.camT + delta / 1000 / DEPTH.glide);
+            const e = 1 - Math.pow(1 - this.camT, 3), A = this.viewFrom, B = this.viewTo;
+            const lk = Math.log(A.k) + (Math.log(B.k) - Math.log(A.k)) * e;
+            this.view = { cx: A.cx + (B.cx - A.cx) * e, cy: A.cy + (B.cy - A.cy) * e, k: Math.exp(lk) };
+            this.drawPainted();
+            if (this.camT === 1) { this.m.g.setAlpha(0.35); }
+        }
+        else if (this.cam && this.camT < 1)
         {
             this.camT = Math.min(1, this.camT + delta / 1000 / DEPTH.glide);
             const e = 1 - Math.pow(1 - this.camT, 3);
