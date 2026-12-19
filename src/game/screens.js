@@ -83,7 +83,7 @@ export class TitleScene extends Screen
 // ---------------------------------------------------------------------- map
 
 // Painted map view: how far it may zoom past fitting the painting, and how far above the plinths it looks.
-const PAINTED = { maxZoom: 3.2, lookAhead: 0.08 };
+const PAINTED = { maxZoom: 2.4, lookAhead: 0.08 };
 
 // Depth map camera. Units: one depth step = 1. focal sets how big the near steps look.
 const DEPTH = { horizon: 90, focal: 250, height: 3, near: 0.35, step: 2.3, back: 0.1, soft: 0.7, lean: 1.6, laneX: 4.2, laneZ: 0.6, follow: 2.2, nodeScale: 2.6, glide: 0.9 };
@@ -196,7 +196,7 @@ export class MapScene extends Screen
     }
 
     // Plinths look smaller further back; their painted radius grows with height in the picture.
-    plinthR (pt) { return Math.max(8, 0.17 * (pt.y - 280)); }
+    plinthR (pt) { const r = this.route.radius; return Math.max(8, r.k * (pt.y - r.y0)); }
 
     viewFor (row, col)
     {
