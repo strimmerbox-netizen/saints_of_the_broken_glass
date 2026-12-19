@@ -5,7 +5,7 @@ import { W, H, WALL, PLAYER, LIGHT, ENEMIES, ARENAS, SAINTS, PANES, ROUNDELS, TO
 import { traceBeam } from '../beam.js';
 import * as R from '../sim/run.js';
 import { LIT, Lit, preloadLit } from './lit.js';
-import { PAINTED, Room, paintedPick, preloadRoom } from './room.js';
+import { PAINTED, Room, ZOOM, paintedPick, preloadRoom } from './room.js';
 import { fitScene, px, py } from './res.js';
 import { Menu, sfxOf, bar, fmtTime, drawShape, FONT, UI_FONT, INK, DIM } from './ui.js';
 
@@ -40,9 +40,10 @@ export class FightScene extends Phaser.Scene
         this.reward = null;
         this.pauseMenu = null;
         this.padAim = undefined;
+        this.exitMode = false;
         const opts = R.fightOptions(this.run, (name, d) => this.onFx(name, d));
         // Painted room test: every fight but the boss happens in a painted room.
-        if (PAINTED && opts.kind !== 'boss') { opts.arena = paintedPick(); }
+        if (PAINTED && opts.kind !== 'boss') { opts.arena = paintedPick(this.run); }
         this.f = new Fight(opts);
         this.arena = ARENAS[this.f.arenaId];
 
@@ -101,7 +102,7 @@ export class FightScene extends Phaser.Scene
         const p = { id: ptr.id, x: px(ptr), y: py(ptr) };
         const T = this.touch;
         this.updateHelp();
-        if (this.paused || this.f.over) { return; }
+        if (this.paused || (this.f.over && !this.exitMode)) { return; }
         for (const b of this.buttons())
         {
             if (Math.hypot(p.x - b.x, p.y - b.y) <= b.r + 12)
@@ -283,6 +284,18 @@ export class FightScene extends Phaser.Scene
             if (stepped) { this.dashPress = false; this.flarePress = false; }
             if (f.over) { this.onEnd(); }
         }
+        else if (this.exitMode)
+        {
+            // Won: the door lights up and Carre walks out through it.
+            this.endT -= delta / 1000;
+            const inp = this.readInput();
+            this.acc += Math.min(delta / 1000, 0.1);
+            let stepped = false;
+            while (this.acc >= STEP) { f.stroll(STEP, stepped ? { ...inp, dash: false } : inp); stepped = true; this.acc -= STEP; }
+            if (stepped) { this.dashPress = false; this.flarePress = false; }
+            const ex = this.arena.exit;
+            if (Math.hypot(f.player.x - ex.x, f.player.y - ex.y) < 60 && !this.left) { this.leave(); }
+        }
         else
         {
             this.endT -= delta / 1000;
@@ -307,6 +320,43 @@ export class FightScene extends Phaser.Scene
             this.txtBig.setText(f.kind === 'boss' ? 'THE CARILLON FALLS' : `CLEARED  ${fmtTime(f.time)}\n+${run.jewels - jBefore} Jewels`);
         }
         else { this.txtBig.setText('CARRÉ SHATTERED'); }
+        if (f.over === 'cleared' && f.kind !== 'boss' && !run.result && this.arena.exit) { this.openExit(); }
+    }
+
+    // The painted door swings open: the room fades to Gemini's open-door repaint around it.
+    openExit ()
+    {
+        this.exitMode = true;
+        if (this.room) { this.room.showOpen(); }
+    }
+
+    // While the door is off screen, an arrow at the screen edge points to it.
+    drawExitArrow (g)
+    {
+        const cam = this.cameras.main;
+        const d = this.arena.door;
+        // Point at the top of the painted doorway, or above the exit spot.
+        const tx = d ? d.reduce((a, p) => a + p.x, 0) / d.length : this.arena.exit.x;
+        const ty = d ? Math.min(...d.map(p => p.y)) + 70 : this.arena.exit.y - 60;
+        const sx = (tx - cam.worldView.x) * ZOOM;
+        const sy = (ty - cam.worldView.y) * ZOOM;
+        const m = 40;
+        const inView = sx > m && sx < W - m && sy > m && sy < H - m;
+        const t = this.time.now / 1000;
+        const a = 0.55 + 0.35 * Math.sin(t * 4);
+        if (inView)
+        {
+            g.fillStyle(0xffd98a, a);
+            g.fillTriangle(sx - 12, sy - 96, sx + 12, sy - 96, sx, sy - 78);
+            return;
+        }
+        const cx = W / 2; const cy = H / 2;
+        const ang = Math.atan2(sy - cy, sx - cx);
+        const k = Math.min((W / 2 - m) / Math.abs(Math.cos(ang) || 1e-6), (H / 2 - m) / Math.abs(Math.sin(ang) || 1e-6));
+        const ax = cx + Math.cos(ang) * k; const ay = cy + Math.sin(ang) * k;
+        const c = Math.cos(ang); const sn = Math.sin(ang);
+        g.fillStyle(0xffd98a, a);
+        g.fillTriangle(ax + c * 16, ay + sn * 16, ax - c * 10 - sn * 13, ay - sn * 10 + c * 13, ax - c * 10 + sn * 13, ay - sn * 10 - c * 13);
     }
 
     leave ()
@@ -797,8 +847,8 @@ export class FightScene extends Phaser.Scene
         if (run.panes.includes('tollingPulse') && f.beamFiring) { pips.push(`Release ${p.beamHeld >= 1 ? 'now' : '...'}`); }
         this.txtPips.setText(pips.join('   '));
 
-        const lvl = clockLevel(f.clockStart + f.time);
-        this.txtTop.setText(`${this.arena.name} · depth ${f.depth}${f.kind === 'elite' ? ' · ELITE' : ''}   ${fmtTime(f.time)}\nClock ${fmtTime(f.clockStart + f.time)} · ${lvl.name}${this.paused ? '   PAUSED' : ''}`);
+        const lvl = clockLevel(f.clockStart + (f.endTime ?? f.time));
+        this.txtTop.setText(`${this.arena.name} · depth ${f.depth}${f.kind === 'elite' ? ' · ELITE' : ''}   ${fmtTime(f.endTime ?? f.time)}\nClock ${fmtTime(f.clockStart + (f.endTime ?? f.time))} · ${lvl.name}${this.paused ? '   PAUSED' : ''}`);
 
         const boss = f.enemies.find(e => e.boss);
         if (boss)
@@ -812,8 +862,10 @@ export class FightScene extends Phaser.Scene
         this.txtLine.setText(line ? `${SAINTS[line.saint].name}: "${line.text}"` : '').setColor(line ? SAINTS[line.saint].css : INK).setAlpha(line ? Math.min(1, line.t) : 0);
 
         if (this.isTouch()) { this.drawTouch(g); }
-        if (this.paused || f.over) { g.fillStyle(0x000000, 0.6); g.fillRect(0, 0, W, H); }
-        this.txtBig.setVisible(!!f.over);
+        const banner = !!f.over && !(this.exitMode && this.endT <= 0);
+        if (this.paused || banner) { g.fillStyle(0x000000, 0.6); g.fillRect(0, 0, W, H); }
+        this.txtBig.setVisible(banner);
+        if (this.exitMode && !this.paused) { this.drawExitArrow(g); }
     }
 
     drawTouch (g)
