@@ -82,7 +82,22 @@ export class TitleScene extends Screen
 // ---------------------------------------------------------------------- map
 
 // Depth map camera. Units: one depth step = 1. focal sets how big the near steps look.
-const DEPTH = { horizon: 90, focal: 320, height: 3, near: 0.35, back: 1.0, lean: 0.9, laneX: 1.9, laneZ: 0.25, follow: 2.4, nodeScale: 2.4, glide: 0.9 };
+const DEPTH = { horizon: 90, focal: 250, height: 3, near: 0.35, step: 1.7, back: 0.35, soft: 0.7, lean: 1.3, laneX: 2.9, laneZ: 0.45, follow: 2.2, nodeScale: 2.6, glide: 0.9 };
+
+// Each act dresses the map differently. Matins: grey stone at dawn, warm light from the far end.
+// The Held Breath: the choir under still black water. Nearer the Stars: open roof, night sky.
+// Only Act 1 is playable; ?act=2 or ?act=3 previews the others.
+const ACT_LOOK = {
+    1: { name: 'Act 1: Matins', floor: 0x23252b, far: 0x6b5a4a, grid: 0x34363e, wall: 0x15161a, pier: 0x2e3038, glass: [ 0x6a4fa0, 0x2f6fb0, 0xb0473a, 0xc9a23a, 0x3d8a5a ], pools: 0.16, sky: null, water: false },
+    2: { name: 'Act 2: The Held Breath', floor: 0x0c1a1e, far: 0x1d4a4a, grid: 0x1a3a40, wall: 0x0a1416, pier: 0x1a2a2e, glass: [ 0x2f8a8a, 0x2f6fb0, 0x3d8a5a, 0x6a9ab0 ], pools: 0.1, sky: null, water: true },
+    3: { name: 'Act 3: Nearer the Stars', floor: 0x1a1830, far: 0x3a3070, grid: 0x2a2848, wall: null, pier: 0x2a2840, glass: [ 0x6a4fa0, 0xc9a23a, 0x8a7ad0, 0xd8c890 ], pools: 0.12, sky: 0x07061a, water: false }
+};
+
+function mix (a, b, t)
+{
+    const ch = (c, k) => (c >> k) & 255, m = k => Math.round(ch(a, k) + (ch(b, k) - ch(a, k)) * t);
+    return (m(16) << 16) | (m(8) << 8) | m(0);
+}
 
 const NODE_LABEL = { fight: 'Fight', elite: 'Elite', shop: 'Shop', rest: 'Rest', event: 'Event', boss: 'The Carillon' };
 
@@ -95,7 +110,9 @@ export class MapScene extends Screen
         fitScene(this);
         const run = this.run;
         R.save(run);
-        this.add.text(W / 2, 10, 'Act 1: Matins', { fontFamily: FONT, fontSize: '26px', color: INK }).setOrigin(0.5, 0);
+        const actQ = +new URLSearchParams(location.search).get('act');
+        this.look = ACT_LOOK[actQ] || ACT_LOOK[run.act || 1];
+        this.add.text(W / 2, 10, this.look.name, { fontFamily: FONT, fontSize: '26px', color: INK }).setOrigin(0.5, 0);
         this.add.text(W / 2, 42, 'Colored doors lead to a saint\'s Panes. The ring is a Roundel.',
             { fontFamily: UI_FONT, fontSize: '14px', color: DIM, align: 'center', wordWrap: { width: 1100 } }).setOrigin(0.5, 0);
 
@@ -162,21 +179,23 @@ export class MapScene extends Screen
     worldPos (r, i, n)
     {
         const lane = n === 1 ? 0 : (i + 0.5) / n - 0.5;
-        return { x: r * DEPTH.lean + lane * DEPTH.laneX, z: r + lane * DEPTH.laneZ };
+        return { x: r * DEPTH.lean + lane * DEPTH.laneX, z: r * DEPTH.step + lane * DEPTH.laneZ };
     }
 
     // Perspective onto the screen from a camera at (cam.x, height 1, cam.z), horizon at DEPTH.horizon.
     project (x, z, y = 0)
     {
-        const dz = z - this.cam.z;
-        if (dz < DEPTH.near) { return null; }
+        const dz0 = z - this.cam.z;
+        if (dz0 < DEPTH.near) { return null; }
+        // Softened perspective: far rows shrink less than true perspective so they stay readable.
+        const dz = Math.pow(dz0, DEPTH.soft);
         return { x: W / 2 + DEPTH.focal * (x - this.cam.x) / dz, y: DEPTH.horizon + DEPTH.focal * (DEPTH.height - y) / dz, s: DEPTH.nodeScale / dz };
     }
 
     camFor (row)
     {
         const r = Math.max(-1, Math.min(row, this.run.map.length - 3));
-        return { z: r - DEPTH.back, x: (r + DEPTH.follow) * DEPTH.lean };
+        return { z: r * DEPTH.step - DEPTH.back, x: (r + DEPTH.follow) * DEPTH.lean };
     }
 
     createDepth ()
@@ -226,7 +245,7 @@ export class MapScene extends Screen
         };
         if (run.row < 0)
         {
-            const door = this.project(-0.6 * DEPTH.lean, -1);
+            const door = this.project(-0.6 * DEPTH.lean, -DEPTH.step);
             R.reachable(run).forEach(i => link(door, at(0, i), this.nodeColor(run.map[0][i]), 0.95, true));
         }
         for (let r = run.map.length - 2; r >= 0; r--)
@@ -256,47 +275,81 @@ export class MapScene extends Screen
         }
     }
 
-    // The nave in depth: floor slabs, a row of piers down each side, the rose window at the far end.
+    // The act's hall in depth: floor fading into haze, piers down each side with window light
+    // falling between them, and the far end (rose window, or open sky in Act 3).
     drawNaveDepth (g)
     {
-        const end = this.run.map.length + 0.6;
-        const left = -2.2, right = (this.run.map.length - 1) * DEPTH.lean + 2.2;
+        const L = this.look;
+        const end = (this.run.map.length - 1) * DEPTH.step + 1.2;
+        const left = -3, right = (this.run.map.length - 1) * DEPTH.lean + 3;
         const P = (x, z, y) => this.project(x, z, y);
         const z0 = this.cam.z + DEPTH.near + 0.02;
-        const floor = [ P(left - 1.5, z0), P(right + 1.5, z0), P(right, end), P(left, end) ].filter(Boolean);
-        g.fillStyle(0x15161a, 1); g.fillPoints(floor, true);
-        g.lineStyle(1, 0x22242a, 1);
+        const haze = z => Math.min(1, Math.max(0, (z - this.cam.z - 1.5) / 9));
+        const backH = P(left, end) ? P(left, end).y - P(left, end, 5).y : 0;
+        if (L.sky !== null)
+        {
+            const hz = P(left, end);
+            g.fillStyle(L.sky, 1); g.fillRect(0, 0, W, hz ? hz.y : DEPTH.horizon);
+            for (let k = 0; k < 90; k++)
+            {
+                const sx = (k * 733) % W, sy = (k * 397) % Math.max(1, (hz ? hz.y : 200));
+                g.fillStyle(0xffffff, 0.25 + (k % 5) * 0.12); g.fillCircle(sx, sy, k % 7 === 0 ? 1.8 : 1);
+            }
+        }
+        // Floor in bands so the far end sinks into the act's haze.
+        for (let z = z0; z < end; z += 0.25)
+        {
+            const a = P(left - 3, z), b = P(right + 3, z), c = P(right + 3, Math.min(end, z + 0.26)), d = P(left - 3, Math.min(end, z + 0.26));
+            if (!a || !d) { continue; }
+            g.fillStyle(mix(L.floor, L.far, haze(z)), 1); g.fillPoints([ a, b, c, d ], true);
+        }
+        g.lineStyle(1, L.grid, 0.8);
         for (let z = Math.ceil(z0 * 2) / 2; z <= end; z += 0.5)
         {
             const a = P(left, z), b = P(right, z);
-            if (a && b) { g.lineBetween(a.x, a.y, b.x, b.y); }
+            if (a && b) { g.lineStyle(1, mix(L.grid, L.far, haze(z)), L.water ? 0.35 : 0.8); g.lineBetween(a.x, a.y, b.x, b.y); }
         }
-        for (let x = left; x <= right + 0.01; x += 0.5)
+        if (!L.water)
         {
-            const a = P(x, z0), b = P(x, end);
-            if (a && b) { g.lineBetween(a.x, a.y, b.x, b.y); }
+            for (let x = left; x <= right + 0.01; x += 0.5)
+            {
+                const a = P(x, z0), b = P(x, end);
+                if (a && b) { g.lineStyle(1, L.grid, 0.5); g.lineBetween(a.x, a.y, b.x, b.y); }
+            }
         }
-        // Back wall with the rose window above the Carillon.
+        // Back wall with the rose window above the Carillon (Act 3 has no roof or wall, only sky).
         const bl = P(left, end), br = P(right, end);
-        const wallH = bl.y - P(left, end, 4).y;
-        g.fillStyle(0x101114, 1); g.fillRect(bl.x, bl.y - wallH, br.x - bl.x, wallH);
-        const glass = [ 0x6a4fa0, 0x2f6fb0, 0xb0473a, 0xc9a23a, 0x3d8a5a ];
         const boss = this.worldPos(this.run.map.length - 1, 0, 1);
-        const rose = P(boss.x, end), rr = wallH * 0.28;
-        for (let k = 0; k < 8; k++) { g.fillStyle(glass[k % glass.length], 0.55); g.slice(rose.x, rose.y - wallH * 0.6, rr, k * Math.PI / 4, (k + 1) * Math.PI / 4, false); g.fillPath(); }
-        g.lineStyle(2, 0x08090b, 1); g.strokeCircle(rose.x, rose.y - wallH * 0.6, rr); g.strokeCircle(rose.x, rose.y - wallH * 0.6, rr * 0.35);
-        // Piers down both sides, far ones first, each with a lancet of colored glass between.
+        const rose = P(boss.x, end), rr = backH * 0.24;
+        if (L.wall !== null && bl && br)
+        {
+            g.fillStyle(mix(L.wall, L.far, 0.35), 1); g.fillRect(bl.x, bl.y - backH * 1.3, br.x - bl.x, backH * 1.3);
+            for (let k = 0; k < 8; k++) { g.fillStyle(L.glass[k % L.glass.length], 0.6); g.slice(rose.x, rose.y - backH * 0.6, rr, k * Math.PI / 4, (k + 1) * Math.PI / 4, false); g.fillPath(); }
+            g.lineStyle(2, 0x08090b, 1); g.strokeCircle(rose.x, rose.y - backH * 0.6, rr); g.strokeCircle(rose.x, rose.y - backH * 0.6, rr * 0.35);
+        }
+        else if (rose)
+        {
+            g.fillStyle(0xf0e6c0, 0.9); g.fillCircle(rose.x, rose.y - backH * 0.8, rr * 0.5);
+            g.fillStyle(0xf0e6c0, 0.12); g.fillCircle(rose.x, rose.y - backH * 0.8, rr * 1.2);
+        }
+        // Piers down both sides, far ones first. Light from the window between two piers lands
+        // on the floor beside them (on water it is a long broken shimmer).
         for (let z = Math.floor(end); z >= Math.ceil(z0); z--)
         {
             for (const x of [ left, right ])
             {
                 const b = P(x, z);
                 if (!b) { continue; }
-                const h = b.y - P(x, z, 6).y, w = Math.max(4, 0.3 * DEPTH.focal / (z - this.cam.z));
-                const lit = P(x, z + 0.5);
-                if (lit) { const lh = h * 0.35, lw = w * 0.5; g.fillStyle(glass[(z + (x === left ? 0 : 2)) % glass.length], 0.3); g.fillRect(lit.x - lw / 2, lit.y - h * 0.8, lw, lh); }
-                g.fillStyle(0x24262c, 1); g.fillRect(b.x - w / 2, b.y - h, w, h);
-                g.fillStyle(0x000000, 0.3); g.fillEllipse(b.x, b.y, w * 1.6, w * 0.5);
+                const dz = z - this.cam.z, h = b.y - P(x, z, L.sky !== null ? 3.5 : 7).y, w = Math.max(4, 0.35 * DEPTH.focal / Math.pow(dz, DEPTH.soft));
+                const col = L.glass[(z + (x === left ? 0 : 2)) % L.glass.length];
+                const inward = x === left ? 1 : -1;
+                const p1 = P(x + inward * 0.2, z + 0.25), p2 = P(x + inward * 1.6, z + 0.45), p3 = P(x + inward * 1.6, z + 0.85), p4 = P(x + inward * 0.2, z + 0.75);
+                if (p1 && p2 && p3 && p4) { g.fillStyle(col, L.pools * (1 - haze(z) * 0.6)); g.fillPoints([ p1, p2, p3, p4 ], true); }
+                const win = P(x, z + 0.5, 4.2), winB = P(x, z + 0.5, 2.2);
+                if (win && winB) { g.fillStyle(col, 0.45 * (1 - haze(z) * 0.5)); g.fillRect(win.x - w * 0.25, win.y, w * 0.5, winB.y - win.y); }
+                g.fillStyle(mix(L.pier, L.far, haze(z) * 0.7), 1); g.fillRect(b.x - w / 2, b.y - h, w, h);
+                if (L.water) { g.fillStyle(mix(L.pier, L.far, haze(z) * 0.7), 0.25); g.fillRect(b.x - w / 2, b.y, w, h * 0.35); }
+                else { g.fillStyle(0x000000, 0.3); g.fillEllipse(b.x, b.y, w * 1.6, w * 0.5); }
             }
         }
     }
