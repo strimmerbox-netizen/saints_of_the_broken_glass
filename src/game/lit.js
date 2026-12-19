@@ -12,7 +12,8 @@ export const HERO = new URLSearchParams(location.search).get('hero') === 'aurel'
 const CARRE = {
     front: { key: 'carre_walk', url: 'art/carre_walk_SW.png', fw: 90, fh: 160, frames: 49 },
     back: { key: 'carre_walk_back', url: 'art/carre_walk_NE.png', fw: 80, fh: 160, frames: 55 },
-    fps: 24
+    fps: 24,
+    walkRate: 2.2   // the clips are a slow stroll; at full run speed play them this much faster so the feet keep up
 };
 
 export function preloadLit (scene)
@@ -153,7 +154,7 @@ export class Lit
         {
             // Walk loop plays while moving, at a rate tied to speed; standing holds the first frame.
             const spd = Math.hypot(p.vx || 0, p.vy || 0);
-            if (moving) { this.walkT += dt * CARRE.fps * Math.min(1.6, Math.max(0.6, spd / 160)); }
+            if (moving) { this.walkT += dt * CARRE.fps * CARRE.walkRate * Math.min(1.3, Math.max(0.4, spd / 230)); }
             else { this.walkT = 0; }
             const hx = moving ? (p.vx || 0) : sx;
             const hy = moving ? (p.vy || 0) : sy;
