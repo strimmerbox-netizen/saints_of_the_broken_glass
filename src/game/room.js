@@ -7,7 +7,7 @@ import { RES } from './res.js';
 
 const Q = new URLSearchParams(location.search);
 export const PAINTED = Q.get('room') !== 'old';
-const ZOOM = Math.max(1, Math.min(2.5, Number(Q.get('zoom')) || 1.35));
+const ZOOM = Math.max(1, Math.min(2.5, Number(Q.get('zoom')) || 1.1));
 const DEBUG = Q.get('debug') === 'room';
 const UI_DEPTH = 9;        // objects at or above this depth are screen space (HUD, menus)
 
