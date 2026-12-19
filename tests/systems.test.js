@@ -66,6 +66,20 @@ describe('fight simulation', () =>
         expect(f.player.ardor).toBeGreaterThan(a);
     });
 
+    it("fans Herald's Gilt rays out at bends and rolls Bronze Peal rings down the beam", () =>
+    {
+        const g = new Fight({ arena: 'nave', depth: 1, kind: 'fight', build: build([ 'heraldsGilt' ]), carry, clock: 0, seed: 3 });
+        g.schedule = []; g.enemies = [];
+        const a = g.spawn('hollow', g.player.x + 150, g.player.y + 8); a.spawnT = 0;
+        g.step(1 / 60, { ...idle, beam: true });
+        expect(g.beamTrace.bends).toBeGreaterThan(0);
+        expect(g.beamTraces.filter(t => t.ray).length).toBe(2 * g.beamTrace.bends);
+
+        const c = new Fight({ arena: 'nave', depth: 1, kind: 'fight', build: build([ 'bronzePeal' ]), carry: { ...carry, ardor: 100 }, clock: 0, seed: 3 });
+        for (let i = 0; i < 62; i++) { c.step(1 / 60, { ...idle, beam: true }); }
+        expect(c.peals.length).toBe(1);
+    });
+
     it('splits the Prism lens into three beams', () =>
     {
         const f = new Fight({ arena: 'nave', depth: 1, kind: 'fight', build: build([], 'shardcast', 'prism'), carry, clock: 0, seed: 3 });

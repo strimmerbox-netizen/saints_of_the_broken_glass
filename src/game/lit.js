@@ -184,7 +184,7 @@ export class Lit
         for (const tr of (f.beamTraces || []))
         {
             const pts = tr.points;
-            const k = f.beamDim ? 0.35 : f.beamBrim ? 1.6 : 1;
+            const k = (f.beamDim ? 0.35 : f.beamBrim ? 1.6 : 1) * (tr.ray ? 0.5 : 1);
             for (let i = 0; i < pts.length - 1; i++)
             {
                 const len = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
@@ -203,6 +203,7 @@ export class Lit
             if (!f.beamDim && Math.random() < 0.6) { ctx.spark(end.x, end.y, ctx.beamCol); }
         }
 
+        for (const pl of (f.peals || [])) { if (pl.x !== undefined) { this.glow(pl.x, pl.y, 70, 0xff9a3c, 0.6); } }
         for (const m of f.motes) { this.glow(m.x, m.y, m.big ? 60 : 38, 0xffe08a, 0.45 * Math.min(1, m.life)); }
         if (f.embers) { for (const em of f.embers) { const a = Math.min(1, em.life); this.glow(em.x, em.y, em.r, 0xff8a30, 0.55 * a); this.pool(em.x, em.y, em.r * 2, 0xff7a20, 0.3 * a); } }
         for (const z of f.zones) { if (z.kind === 'fire') { this.pool(z.x, z.y, z.r * 3, 0xff6a20, 0.3); } }

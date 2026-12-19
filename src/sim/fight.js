@@ -62,6 +62,7 @@ export class Fight
         this.flareQueued = -99;
         this.toolQueued = null;
         this.embers = [];      // Kiln Embers fires on the floor
+        this.peals = [];       // Bronze Peal rings rolling down the beam
         this.beamTrace = null;
         this.beamTraces = [];
         this.beamFiring = false;
@@ -222,6 +223,7 @@ export class Fight
         this.beamFiring = false;
         this.beamTrace = null;
         this.beamTraces = [];
+        this.peals.length = 0;
         this.beamDim = false;
         this.beamBrim = false;
         this.player.beamHeld = 0;
@@ -584,8 +586,27 @@ export class Fight
             p.beamHeld += dt;
             const lens = this.build.lens || 'clear';
             const traces = this.beamShape(dim);
-            this.beamTraces = traces;
             const tr = traces[0];
+            // Herald's Gilt: two short gold rays fan out from every bend.
+            if (this.has('heraldsGilt') && !dim)
+            {
+                const G = LIGHT.gildRay;
+                const ro = { ...LIGHT.beam, maxLen: G.len, maxGlassBends: 0, maxTotal: 0 };
+                const world = this.beamWorld();
+                for (const t of traces.slice())
+                {
+                    for (const b of t.bendPts)
+                    {
+                        for (const sg of [ -1, 1 ])
+                        {
+                            const ray = traceBeam(world, b.x, b.y, b.a + sg * G.deg * Math.PI / 180, ro);
+                            ray.ray = true;
+                            traces.push(ray);
+                        }
+                    }
+                }
+            }
+            this.beamTraces = traces;
             this.beamTrace = tr;
             // Burning Glass heats up while the beam stays on the same first enemy.
             let mul = dim ? LIGHT.dim.dpsMul : 1;
@@ -609,7 +630,7 @@ export class Fight
                     const e = byId.get(h.id);
                     if (!e || e.dead) { continue; }
                     touched.add(e.id);
-                    let dmg = LIGHT.beam.dps * dt * mul;
+                    let dmg = LIGHT.beam.dps * dt * mul * (t.ray ? LIGHT.gildRay.dpsMul : 1);
                     if (this.has('prismPride') && h.bendsBefore >= 2) { dmg *= 2; }
                     if (this.has('heraldsGilt') && e.mat === 'glass') { this.glare(e, STATUS.glare.time); }
                     this.damage(e, dmg, 'beam', h.dx, h.dy, 0.6);
@@ -634,9 +655,9 @@ export class Fight
                 if (p.pulseT >= 1)
                 {
                     p.pulseT -= 1;
-                    const end = tr.points[tr.points.length - 1];
-                    this.toll(end.x, end.y, 60, 0.65);
+                    this.peals.push({ d: 0, hit: new Set() });
                 }
+                this.updatePeals(dt, tr);
             }
             this.fx('hum', { level: dim ? 0.2 : 0.4 + 0.6 * (tr.bends + tr.reflections) / LIGHT.beam.maxTotal });
         }
@@ -651,6 +672,7 @@ export class Fight
             p.pulseT = 0;
             p.brimT = 0;
             p.burnT = 0; p.burnId = null;
+            this.peals.length = 0;
             this.beamTrace = null;
             this.beamTraces = [];
             this.beamDim = false;
@@ -663,6 +685,44 @@ export class Fight
             {
                 const trickle = this.temper('banked') ? 8 : TOOLS.embers.trickle;
                 p.ardor = Math.min(LIGHT.maxArdor, p.ardor + trickle * dt);
+            }
+        }
+    }
+
+    // Bronze Peal: a heavy ring rolls from Carre down the beam, hits and shoves what it passes,
+    // and rings a small Toll when it reaches the end.
+    updatePeals (dt, tr)
+    {
+        const P = LIGHT.peal;
+        const pts = tr.points;
+        let total = 0;
+        for (let i = 0; i < pts.length - 1; i++) { total += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y); }
+        for (let k = this.peals.length - 1; k >= 0; k--)
+        {
+            const pl = this.peals[k];
+            pl.d += P.speed * dt;
+            if (pl.d >= total)
+            {
+                const end = pts[pts.length - 1];
+                this.toll(end.x, end.y, 60, 0.65);
+                this.peals.splice(k, 1);
+                continue;
+            }
+            let d = pl.d;
+            for (let i = 0; i < pts.length - 1; i++)
+            {
+                const len = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+                if (d > len) { d -= len; continue; }
+                const ux = (pts[i + 1].x - pts[i].x) / (len || 1);
+                const uy = (pts[i + 1].y - pts[i].y) / (len || 1);
+                pl.x = pts[i].x + ux * d; pl.y = pts[i].y + uy * d;
+                for (const e of this.enemies)
+                {
+                    if (e.dead || e.spawnT > 0 || pl.hit.has(e.id) || Math.hypot(e.x - pl.x, e.y - pl.y) > P.radius + e.r) { continue; }
+                    pl.hit.add(e.id);
+                    this.damage(e, P.damage, 'beam', ux, uy, P.shove);
+                }
+                break;
             }
         }
     }

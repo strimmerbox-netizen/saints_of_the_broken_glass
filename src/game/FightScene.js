@@ -662,7 +662,7 @@ export class FightScene extends Phaser.Scene
             const pulse = beamPane === 'bronzePeal' ? 1 + 0.6 * Math.max(0, 1 - p.pulseT * 4) : 1;
             // Dim beam: thin and pale. Brimming: wide. Burning Glass: narrow, whiter as it heats.
             const lens = this.run.lens || 'clear';
-            const wide = (f.beamDim ? 0.4 : f.beamBrim ? 2 : lens === 'burning' ? 0.6 : lens === 'prism' ? 0.7 : 1) * pulse;
+            const wide = (f.beamDim ? 0.4 : f.beamBrim ? 2 : lens === 'burning' ? 0.6 : lens === 'prism' ? 0.7 : 1) * pulse * (tr.ray ? 0.45 : 1);
             const alpha = f.beamDim ? 0.45 : 1;
             const line = (w, c, a) => { g.lineStyle(w, c, a); for (let i = 0; i < pts.length - 1; i++) { g.lineBetween(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y); } };
             line(12 * wide, beamCol, 0.13 * alpha * (0.85 + 0.15 * Math.sin(t * 50)));
@@ -687,6 +687,14 @@ export class FightScene extends Phaser.Scene
                     }
                 }
             }
+        }
+
+        // Bronze Peal: heavy bronze rings rolling down the beam.
+        for (const pl of (f.peals || []))
+        {
+            if (pl.x === undefined) { continue; }
+            g.lineStyle(5, 0xff9a3c, 0.85); g.strokeCircle(pl.x, pl.y, 22);
+            g.lineStyle(2, 0xffe0a0, 0.9); g.strokeCircle(pl.x, pl.y, 14);
         }
 
         for (const r of f.rings)

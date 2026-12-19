@@ -23,7 +23,10 @@ export const LIGHT = {
     // At 0 Ardor the beam stays on, dim: weaker, shorter, no bends, stops at the first enemy.
     dim: { dpsMul: 0.35, lenMul: 0.5 },
     // Firing from a full gauge opens with a short, wide blast.
-    brim: { time: 1, dpsMul: 1.6 }
+    brim: { time: 1, dpsMul: 1.6 },
+    // Saint beam shapes. Herald's Gilt: rays fan out at each bend. Bronze Peal: a peal rolls down the beam.
+    gildRay: { len: 170, deg: 28, dpsMul: 0.4 },
+    peal: { speed: 1100, radius: 26, damage: 8, shove: 260 }
 };
 
 // Lenses: picked with the tool before the run, like a weapon aspect in Hades.
@@ -47,7 +50,7 @@ export const SAINTS = {
 
 // slot: beam, flare, dash, tool, passive. req: what must be held first (doc, "When Panes unlock").
 export const PANES = {
-    heraldsGilt: { saint: 'aurel', slot: 'beam', name: "Herald's Gilt", text: 'The beam turns gold and Glares every enemy it bends through.' },
+    heraldsGilt: { saint: 'aurel', slot: 'beam', name: "Herald's Gilt", text: 'The beam turns gold and fans out two short rays at every bend. Everything it bends through and every ray it touches is Glared.' },
     proclamation: { saint: 'aurel', slot: 'dash', name: 'Proclamation', text: 'Dashing leaves a flash of light that Glares nearby enemies.' },
     sunburst: { saint: 'aurel', slot: 'flare', name: 'Sunburst', text: 'The Flare Glares everything it reaches.' },
     giltEdge: { saint: 'aurel', slot: 'tool', name: 'Gilt Edge', text: 'Tool hits Glare.' },
@@ -56,7 +59,7 @@ export const PANES = {
     gildedPride: { saint: 'aurel', slot: 'passive', name: 'Gilded Pride', text: 'Glared enemies take 10% more damage, +5% for each other Aurel Pane.', req: { anySlot: 1 } },
     traceryHalo: { saint: 'aurel', slot: 'passive', name: 'Tracery Halo', text: 'When hit, a flash Glares attackers (every 8 s).', req: { panes: [ 'proclamation' ] } },
 
-    bronzePeal: { saint: 'cendre', slot: 'beam', name: 'Bronze Peal', text: 'The beam turns amber and pulses once a second; each pulse rings a small Toll where it ends.' },
+    bronzePeal: { saint: 'cendre', slot: 'beam', name: 'Bronze Peal', text: 'The beam turns amber. Once a second a heavy peal rolls down it, hitting and shoving every enemy it passes, and rings a small Toll where the beam ends.' },
     bellRope: { saint: 'cendre', slot: 'dash', name: 'Bell Rope', text: 'The dash ends in a Toll ring.' },
     greatBell: { saint: 'cendre', slot: 'flare', name: 'Great Bell', text: 'The Flare drops a bronze bell that tolls three times.' },
     bellClapper: { saint: 'cendre', slot: 'tool', name: 'Bell Clapper', text: 'Every 4th tool hit rings a small Toll.' },

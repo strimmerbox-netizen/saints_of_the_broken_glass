@@ -514,7 +514,7 @@ export class OptionsScene extends MenuScreen
         y += 6;
         head('Controls');
         row('Aim help (touch and gamepad)', 'Nudges your aim toward a nearby enemy when you aim with a thumb or a stick.', flag('assist', 'On', 'Off'));
-        row('Touch buttons', 'Which thumb gets Dash and Flare on a phone. Left side swaps the screen halves too.', { value: () => s.touchSide === 'left' ? 'Left side' : 'Right side', onAdjust: () => { s.touchSide = s.touchSide === 'left' ? 'right' : 'left'; saveSettings(); } });
+        row('Touch buttons', 'Which thumb gets Dash, Flare and Tool on a phone. Left side swaps the screen halves too.', { value: () => s.touchSide === 'left' ? 'Left side' : 'Right side', onAdjust: () => { s.touchSide = s.touchSide === 'left' ? 'right' : 'left'; saveSettings(); } });
         items.push({ style: 'list', x: W / 2 - 70, y: py + ph + 6, w: 140, h: 44, size: 24, title: 'Back', desc: '', onPick: () => this.back() });
         this.descT = this.add.text(W / 2, H - 14, '', { fontFamily: FONT, fontStyle: 'italic', fontSize: '17px', color: '#c9ced8', align: 'center', wordWrap: { width: 1000 } }).setOrigin(0.5, 1);
         this.menu(items, { onFocus: (it) => this.descT.setText(it && it.desc ? `${it.title}: ${it.desc}` : '') });
