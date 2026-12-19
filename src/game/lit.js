@@ -133,12 +133,12 @@ export class Lit
         Phaser.Actions.AddEffectBloom(scene.cameras.main, { threshold: 0.7, blurRadius: 3, blurSteps: 3, blurQuality: 1, blendAmount: 0.3 + 0.6 * this.flashK });
     }
 
-    light (list, depth, x, y, size, color, alpha)
+    light (list, depth, x, y, size, color, alpha, h = size * 0.8, rot = 0)
     {
         const n = list === this.floor ? this.nFloor++ : this.nAir++;
         let im = list[n];
         if (!im) { im = this.scene.add.image(0, 0, 'glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(depth); list.push(im); }
-        im.setVisible(true).setPosition(x, y).setDisplaySize(size, size * 0.8).setTint(color).setAlpha(Math.min(1, alpha));
+        im.setVisible(true).setPosition(x, y).setRotation(rot).setDisplaySize(size, h).setTint(color).setAlpha(Math.min(1, alpha));
         return im;
     }
 
@@ -168,6 +168,45 @@ export class Lit
             .setScale(im.scaleX, im.scaleY).setRotation(im.rotation).setPosition(im.x, im.y)
             .setTintMode(Phaser.TintModes.FILL).setTint(0xffd98a).setVisible(true).setAlpha(0.55);
         g.life = 0.3;
+    }
+
+    // Specks of dust that drift into the beam light up for a moment, then fall dark again.
+    seedMotes (pts, k, col, dt)
+    {
+        if (!dt) { return; }
+        this.beamMotes = this.beamMotes || [];
+        for (let i = 0; i < pts.length - 1; i++)
+        {
+            const dx = pts[i + 1].x - pts[i].x, dy = pts[i + 1].y - pts[i].y;
+            const len = Math.hypot(dx, dy);
+            if (len < 1) { continue; }
+            let n = len / 450 * 60 * dt * Math.sqrt(k);
+            while (n > 0 && this.beamMotes.length < 160)
+            {
+                if (n < 1 && Math.random() > n) { break; }
+                n -= 1;
+                const u = Math.random();
+                const off = (Math.random() - 0.5) * 22 * Math.sqrt(k);
+                const life = 0.35 + Math.random() * 0.5;
+                this.beamMotes.push({
+                    x: pts[i].x + dx * u - dy / len * off, y: pts[i].y + dy * u + dx / len * off,
+                    vx: (Math.random() - 0.5) * 14, vy: (Math.random() - 0.7) * 12,
+                    life, total: life, size: 8 + Math.random() * 8, col: Math.random() < 0.6 ? 0xffffff : col
+                });
+            }
+        }
+    }
+
+    drawMotes (dt)
+    {
+        if (!this.beamMotes) { return; }
+        for (const m of this.beamMotes)
+        {
+            m.life -= dt; m.x += m.vx * dt; m.y += m.vy * dt;
+            const a = Math.sin(Math.PI * Math.max(0, m.life) / m.total);
+            if (m.life > 0) { this.glow(m.x, m.y, m.size, m.col, 0.9 * a); }
+        }
+        this.beamMotes = this.beamMotes.filter(m => m.life > 0);
     }
 
     flash (x, y, size, color, life = 0.25) { this.flashes.push({ x, y, size, color, t: life, total: life }); }
@@ -216,8 +255,20 @@ export class Lit
             const fl = 0.8 + 0.2 * Math.sin(t * 40);
             this.glow(end.x, end.y, 120 * fl * Math.sqrt(k), ctx.beamCol, 0.7 * Math.min(1, k));
             this.pool(end.x, end.y, 200, ctx.beamCol, 0.4 * Math.min(1, k));
+            // Where it lands, the light spills over the floor in a long splash, stretched the way
+            // the beam was going (light striking at a low angle smears along its path), with a hot core.
+            const last = pts[pts.length - 2] || end;
+            const ang = Math.atan2(end.y - last.y, end.x - last.x);
+            const km = Math.min(1, k);
+            const sw = 0.9 + 0.1 * Math.sin(t * 23) + 0.05 * Math.sin(t * 61);
+            this.light(this.floor, 1, end.x + Math.cos(ang) * 30, end.y + Math.sin(ang) * 30, 300 * sw * Math.sqrt(k), ctx.beamCol, 0.32 * km, 110 * sw * Math.sqrt(k), ang);
+            this.light(this.floor, 1, end.x, end.y, 70 * sw, 0xfff4dc, 0.55 * km, 40 * sw, ang);
+            // Dust in the beam's path catches the light and sparkles.
+            this.seedMotes(pts, k, ctx.beamCol, dt);
             if (!f.beamDim && Math.random() < 0.6) { ctx.spark(end.x, end.y, ctx.beamCol); }
         }
+
+        this.drawMotes(dt);
 
         for (const pl of (f.peals || [])) { if (pl.x !== undefined) { this.glow(pl.x, pl.y, 70, 0xff9a3c, 0.6); } }
         for (const m of f.motes) { this.glow(m.x, m.y, m.big ? 60 : 38, 0xffe08a, 0.45 * Math.min(1, m.life)); }

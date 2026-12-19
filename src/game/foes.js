@@ -197,7 +197,7 @@ export class Foes
                 break;
             }
         }
-        if (e.flash > 0) { im.setTintFill(0xffffff); } else { im.clearTint(); }
+        if (e.flash > 0) { im.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL); } else { im.clearTint().setTintMode(Phaser.TintModes.MULTIPLY); }
         im.setPosition(x, y);
         o.prev = e.state;
         if (o.shadow)

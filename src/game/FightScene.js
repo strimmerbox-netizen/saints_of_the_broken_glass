@@ -702,6 +702,24 @@ export class FightScene extends Phaser.Scene
             line(12 * wide, beamCol, 0.13 * alpha * (0.85 + 0.15 * Math.sin(t * 50)));
             line(5 * wide, beamCol, 0.45 * alpha);
             line(Math.max(1, 2 * wide), C.beamCore, alpha);
+            // Glass splits light as it bends it: a short rainbow fringe fans out past each bend.
+            if (!tr.ray && !f.beamDim)
+            {
+                for (const b of (tr.bendPts || []))
+                {
+                    const j = pts.findIndex(q => Math.abs(q.x - b.x) < 0.5 && Math.abs(q.y - b.y) < 0.5);
+                    const nx = j >= 0 && pts[j + 1] ? Math.hypot(pts[j + 1].x - b.x, pts[j + 1].y - b.y) : 90;
+                    const L = Math.min(120, nx);
+                    const fan = [ [ -0.2, 0xff4a3a ], [ -0.11, 0xffc23a ], [ 0.11, 0x4adf8a ], [ 0.2, 0x7a5aff ] ];
+                    for (const [ da, c ] of fan)
+                    {
+                        const ex = b.x + Math.cos(b.a + da) * L, ey = b.y + Math.sin(b.a + da) * L;
+                        const mx = b.x + Math.cos(b.a + da) * L * 0.5, my = b.y + Math.sin(b.a + da) * L * 0.5;
+                        g.lineStyle(Math.max(1.5, 3 * wide), c, 0.75); g.lineBetween(b.x, b.y, mx, my);
+                        g.lineStyle(Math.max(1, 2 * wide), c, 0.25); g.lineBetween(mx, my, ex, ey);
+                    }
+                }
+            }
             if (lens === 'burning' && f.beamHeat > 0 && tr.hits.length)
             {
                 const h = tr.hits[0];
