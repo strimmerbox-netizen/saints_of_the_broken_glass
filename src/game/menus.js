@@ -327,11 +327,32 @@ export class TitleScene extends MenuScreen
         add('New Run', () => this.newRun(saved));
         add('Options', () => this.scene.start('Options', { from: 'Title' }));
         add('Credits', () => this.scene.start('Credits'));
+        add('Exit Game', () => this.exitGame());
         const n = R.currentSlot();
         items.push({ style: 'list', x: 54, y: H - 58, w: 300, h: 36, size: 18, title: `Save ${n} · ${meta.runs} ${meta.runs === 1 ? 'run' : 'runs'} · Change`, onPick: () => this.scene.start('Saves') });
         this.menu(items, { focus: 0 });
         this.hintT = hint(this, chooseHint(this), W - 30, H - 40, 1);
+        // Which build this is, so a bug report or a screenshot says what it was played on.
+        this.add.text(W - 30, H - 14, `v${__VERSION__} · ${__BUILD__}`, { fontFamily: FONT, fontSize: '14px', color: '#8a8378' }).setOrigin(1, 0.5);
         this.t = 0;
+    }
+
+    // A web page can only close a tab the game itself opened, so Exit tries to close, and
+    // if the browser says no, it leaves full screen and says the tab can be closed.
+    // The run is already saved (autosave), so nothing is lost either way.
+    exitGame ()
+    {
+        this.dialog('Leave Grisaille? Your run is saved.', [
+            { title: 'Leave', onPick: () => this.leave() },
+            { title: 'Stay', focus: true, onPick: () => {} }
+        ]);
+    }
+
+    leave ()
+    {
+        if (this.scale.isFullscreen) { try { this.scale.stopFullscreen(); } catch (e) { /* not in full screen */ } }
+        try { window.close(); } catch (e) { /* not allowed */ }
+        setTimeout(() => { if (!window.closed && this.scene.isActive()) { this.scene.start('Farewell'); } }, 250);
     }
 
     continueRun (saved)
@@ -654,6 +675,23 @@ export class OptionsScene extends MenuScreen
 }
 
 // ---------------------------------------------------------------------- credits
+
+// After Exit Game, when the browser won't let the page close its own tab.
+export class FarewellScene extends MenuScreen
+{
+    constructor () { super('Farewell'); }
+
+    create ()
+    {
+        fitScene(this);
+        this.cameras.main.setBackgroundColor('#050507');
+        this.add.text(W / 2, H / 2 - 60, 'The window is dark.', { fontFamily: TITLE_FONT, fontSize: '48px', color: '#dfe2e8' }).setOrigin(0.5);
+        this.add.text(W / 2, H / 2 + 4, 'Your run is saved. You can close this tab.', { fontFamily: FONT, fontSize: '22px', color: INK }).setOrigin(0.5);
+        this.menu([ { style: 'list', x: W / 2 - 90, y: H / 2 + 70, w: 180, h: 44, size: 24, title: 'Return', onPick: () => this.scene.start('Title') } ], { focus: 0 });
+    }
+
+    back () { this.scene.start('Title'); }
+}
 
 export class CreditsScene extends MenuScreen
 {

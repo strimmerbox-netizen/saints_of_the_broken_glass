@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import { RES } from './res.js';
 import * as R from '../sim/run.js';
+import { depthAt, FLOOR_HI } from './depth.js';
 
 const Q = new URLSearchParams(location.search);
 export const PAINTED = Q.get('room') !== 'old';
@@ -46,7 +47,14 @@ export class Room
         this.scene = scene;
         this.arena = arena;
         scene.add.image(0, 0, `${arena.art}_bg`).setOrigin(0).setScale(arena.imgScale).setDepth(0);
-        this.layers = arena.layers.map(l => ({ ...l, im: scene.add.image(l.x, l.y, `${arena.art}_${l.key}`).setOrigin(0).setScale(arena.imgScale).setDepth(3.2) }));
+        // Each cut-out sits in the floor draw order at the middle of its footprint (sortY), so
+        // whoever stands behind it is covered and whoever stands beside or in front is not.
+        // sortY past the room's bottom (the chapel's front pews) means always in front.
+        this.layers = arena.layers.map(l => ({ ...l, im: scene.add.image(l.x, l.y, `${arena.art}_${l.key}`).setOrigin(0).setScale(arena.imgScale)
+            .setDepth(l.sortY >= arena.h ? FLOOR_HI + 0.02 : depthAt(l.sortY, arena.h) + 0.0005) }));
+        // When a pillar or heap covers most of Carre, his light shows through it as a faint
+        // glow in his shape, so he is never lost behind the scenery mid-fight.
+        this.ghost = null;
         this.buildTintMap();
         this.buildDust();
         this.buildCameras();
@@ -192,8 +200,7 @@ export class Room
         const p = f.player;
         this.follow.x = p.x;
         this.follow.y = p.y - 30;
-        // A pillar draws over Carre only when he is behind it (his feet above its base).
-        for (const l of this.layers) { l.im.setDepth(p.y < l.sortY ? 3.2 : 2.8); }
+        this.updateGhost(f);
         for (const d of this.dust)
         {
             if (!d.sh) { continue; }
@@ -201,6 +208,45 @@ export class Room
             d.e.emitting = !s || s.dousedT <= 0;
         }
         this.assignCameras();
+    }
+
+    // How much of Carre's sprite is covered by cut-outs drawn in front of him, 0..1. Tests a
+    // few points down his middle against the cut-outs' painted pixels (not their boxes).
+    covered (im)
+    {
+        const tex = this.scene.textures;
+        let hit = 0;
+        const n = 6;
+        for (let i = 0; i < n; i++)
+        {
+            const wy = im.y - im.displayHeight * im.originY + im.displayHeight * (0.12 + 0.8 * i / (n - 1));
+            for (const l of this.layers)
+            {
+                if (l.im.depth <= im.depth) { continue; }
+                const lx = (im.x - l.im.x) / l.im.scaleX;
+                const ly = (wy - l.im.y) / l.im.scaleY;
+                if (lx < 0 || ly < 0 || lx >= l.im.width || ly >= l.im.height) { continue; }
+                if (tex.getPixelAlpha(Math.floor(lx), Math.floor(ly), l.im.texture.key) > 128) { hit++; break; }
+            }
+        }
+        return hit / n;
+    }
+
+    updateGhost (f)
+    {
+        const im = this.scene.lit && this.scene.lit.sprite;
+        if (!im) { return; }
+        if (!this.ghost)
+        {
+            this.ghost = this.scene.add.image(0, 0, im.texture.key, 0).setBlendMode(Phaser.BlendModes.ADD)
+                .setTintMode(Phaser.TintModes.FILL).setTint(0xffd9a0).setDepth(FLOOR_HI + 0.05).setAlpha(0);
+            this.ghostA = 0;
+        }
+        const want = this.covered(im) >= 0.5 ? 0.45 : 0;
+        this.ghostA += (want - this.ghostA) * 0.2;
+        const g = this.ghost.setTexture(im.texture.key, im.frame.name).setOrigin(im.originX, im.originY).setFlipX(im.flipX)
+            .setScale(im.scaleX, im.scaleY).setRotation(im.rotation).setPosition(im.x, im.y);
+        g.setAlpha(this.ghostA * im.alpha).setVisible(this.ghostA > 0.01);
     }
 
     drawDebug ()

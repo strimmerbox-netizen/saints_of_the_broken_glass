@@ -2,6 +2,7 @@
 // Shardcast slivers fly tip first and stick in the floor as small mirrors; Kiln Embers are
 // kiln coals with melted glass on them, thrown in an arc. ?tools=box shows the old lines.
 import Phaser from 'phaser';
+import { depthAt } from './depth.js';
 
 export const TOOL_ART = new URLSearchParams(location.search).get('tools') !== 'box';
 const FLY_LEN = 42;      // a sliver about a hand long, next to Carre at 150
@@ -48,7 +49,7 @@ export class ToolArt
     }
 
     // Behind Carre when above him on screen, in front when below, like the enemies.
-    depth (f, y) { return y > f.player.y ? 3.05 : 2.95; }
+    depth (f, y) { return depthAt(y, f.H); }
 
     draw (f, t)
     {
