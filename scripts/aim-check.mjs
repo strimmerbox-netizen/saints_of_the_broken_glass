@@ -113,9 +113,7 @@ async function check (type, room)
                     if (Math.hypot(q[2] - P[i + 1].x, q[3] - (P[i + 1].y - lift)) < 0.01) { i++; }
                 }
                 if (i !== P.length - 1) { off = 999; }
-                // A weeper is child sized: the beam strikes its hood or passes just over it.
-                const near = e.weeper ? 15 : 0;
-                const crosses = segs.some(([ ax, ay, bx, by ]) => { for (let i = 0; i <= 200; i++) { const x = ax + (bx - ax) * i / 200; const y = ay + (by - ay) * i / 200; if (Math.abs(x - b.centerX) <= b.width / 2 + near && Math.abs(y - b.centerY) <= b.height / 2 + near) { return true; } } return false; });
+                const crosses = segs.some(([ ax, ay, bx, by ]) => { for (let i = 0; i <= 200; i++) { const x = ax + (bx - ax) * i / 200; const y = ay + (by - ay) * i / 200; if (Math.abs(x - b.centerX) <= b.width / 2 && Math.abs(y - b.centerY) <= b.height / 2) { return true; } } return false; });
                 return { intent: !!s.aimAt && s.aimAt.id === e.id, hit: !!tr.hits[0] && tr.hits[0].id === e.id, shield: !!tr.reflectPts[0] && Math.hypot(tr.reflectPts[0].x - e.x, tr.reflectPts[0].y - e.y) < e.r + 25, off, crosses };
             });
             out.n++;
