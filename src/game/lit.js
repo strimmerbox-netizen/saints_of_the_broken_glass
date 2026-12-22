@@ -3,6 +3,7 @@
 import Phaser from 'phaser';
 import { depthAt } from './depth.js';
 import { flashLevel } from './settings.js';
+import { raise } from '../aim.js';
 
 export const LIT = new URLSearchParams(location.search).get('look') !== 'flat';
 const VIEWS = [ 'front', 'back', 'side' ];
@@ -150,12 +151,8 @@ export class Lit
         return { x: p.x, y: top + (HERO === 'carre' ? 0.38 * this.h : 14) };
     }
 
-    // A beam trace drawn from the chest instead of the feet. Gold rays start at their bend.
-    fromChest (p, tr)
-    {
-        if (tr.ray) { return tr.points; }
-        return [ this.chest(p), ...tr.points.slice(1) ];
-    }
+    // How far above the floor the beam is drawn: the height of the chest pane.
+    lift (p) { return p.y - this.chest(p).y; }
 
     pool (x, y, size, color, alpha) { return this.light(this.floor, 1, x, y, size, color, alpha); }
     glow (x, y, size, color, alpha) { return this.light(this.air, 4, x, y, size, color, alpha); }
@@ -239,7 +236,9 @@ export class Lit
 
         for (const tr of (f.beamTraces || []))
         {
-            const pts = this.fromChest(p, tr);
+            // The beam glows at chest height; the light it spills lies on the floor below it.
+            const lift = this.lift(p);
+            const pts = raise(tr.points, lift);
             const k = (f.beamDim ? 0.35 : f.beamBrim ? 1.6 : 1) * (tr.ray ? 0.5 : 1);
             for (let i = 0; i < pts.length - 1; i++)
             {
@@ -248,22 +247,22 @@ export class Lit
                 {
                     const x = pts[i].x + (pts[i + 1].x - pts[i].x) * d / len;
                     const y = pts[i].y + (pts[i + 1].y - pts[i].y) * d / len;
-                    this.pool(x, y, 110 * Math.sqrt(k), ctx.beamCol, 0.22 * k);
+                    this.pool(x, y + lift, 110 * Math.sqrt(k), ctx.beamCol, 0.22 * k);
                     this.glow(x, y, 34 * Math.sqrt(k), ctx.beamCol, 0.35 * k);
                 }
             }
             const end = pts[pts.length - 1];
             const fl = 0.8 + 0.2 * Math.sin(t * 40);
             this.glow(end.x, end.y, 120 * fl * Math.sqrt(k), ctx.beamCol, 0.7 * Math.min(1, k));
-            this.pool(end.x, end.y, 200, ctx.beamCol, 0.4 * Math.min(1, k));
+            this.pool(end.x, end.y + lift, 200, ctx.beamCol, 0.4 * Math.min(1, k));
             // Where it lands, the light spills over the floor in a long splash, stretched the way
             // the beam was going (light striking at a low angle smears along its path), with a hot core.
             const last = pts[pts.length - 2] || end;
             const ang = Math.atan2(end.y - last.y, end.x - last.x);
             const km = Math.min(1, k);
             const sw = 0.9 + 0.1 * Math.sin(t * 23) + 0.05 * Math.sin(t * 61);
-            this.light(this.floor, 1, end.x + Math.cos(ang) * 30, end.y + Math.sin(ang) * 30, 300 * sw * Math.sqrt(k), ctx.beamCol, 0.32 * km, 110 * sw * Math.sqrt(k), ang);
-            this.light(this.floor, 1, end.x, end.y, 70 * sw, 0xfff4dc, 0.55 * km, 40 * sw, ang);
+            this.light(this.floor, 1, end.x + Math.cos(ang) * 30, end.y + lift + Math.sin(ang) * 30, 300 * sw * Math.sqrt(k), ctx.beamCol, 0.32 * km, 110 * sw * Math.sqrt(k), ang);
+            this.light(this.floor, 1, end.x, end.y + lift, 70 * sw, 0xfff4dc, 0.55 * km, 40 * sw, ang);
             // Dust in the beam's path catches the light and sparkles.
             this.seedMotes(pts, k, ctx.beamCol, dt);
             if (!f.beamDim && Math.random() < 0.6) { ctx.spark(end.x, end.y, ctx.beamCol); }
@@ -271,11 +270,11 @@ export class Lit
 
         this.drawMotes(dt);
 
-        for (const pl of (f.peals || [])) { if (pl.x !== undefined) { this.glow(pl.x, pl.y, 70, 0xff9a3c, 0.6); } }
+        for (const pl of (f.peals || [])) { if (pl.x !== undefined) { this.glow(pl.x, pl.y - this.lift(p), 70, 0xff9a3c, 0.6); } }
         for (const m of f.motes) { this.glow(m.x, m.y, m.big ? 60 : 38, 0xffe08a, 0.45 * Math.min(1, m.life)); }
         if (f.embers) { for (const em of f.embers) { const a = Math.min(1, em.life); this.glow(em.x, em.y, em.r, 0xff8a30, 0.55 * a); this.pool(em.x, em.y, em.r * 2, 0xff7a20, 0.3 * a); } }
         for (const z of f.zones) { if (z.kind === 'fire') { this.pool(z.x, z.y, z.r * 3, 0xff6a20, 0.3); } }
-        for (const e of f.enemies) { if (e.flash > 0) { this.glow(e.x, e.y, e.r * 5, 0xffffff, 0.6); } }
+        for (const e of f.enemies) { if (e.flash > 0) { this.glow(e.x, e.y - ctx.rise(e), e.r * 5, 0xffffff, 0.6); } }
 
         for (let i = this.flashes.length - 1; i >= 0; i--)
         {

@@ -41,6 +41,14 @@ npm run fights -- 100
 
 Plays the nearest bot through 100 single fights in each painted room, on the same seeds every time, and prints how long the last enemies take, damage taken and Leadspout placement. Run it before and after a change to compare.
 
+## Aim check
+
+```
+npm run build && npm run aim-check
+```
+
+Opens the built game in a headless browser and points the mouse at each enemy from 8 sides. It checks that the game picks that enemy, that the beam hits it, and that the beam is drawn along its real path. Add a list to test only some, such as `-- hollow,carillon`. Set `CHROMIUM` to a browser's path if none is found.
+
 ## Seeded replay
 
 `tests/replay.test.js` plays 20 recorded fights, the same fights with the bot, and six whole bot runs. Each must end in exactly the stored state, including the random generator's position. After a change that is meant to alter fights, run `npm run replay:record` and say in the pull request what changed and why.

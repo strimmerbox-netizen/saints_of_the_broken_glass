@@ -19,6 +19,8 @@ const ART = {
     carillon: { keys: [ 'carillon' ], h: 330, float: true }
 };
 const WEEPER_H = 92;
+// These fly or hang on a wall, so their art sits at the height of the beam, above their floor spot.
+const RAISED = [ 'shardling', 'leadspout' ];
 
 export function preloadFoes (scene)
 {
@@ -38,6 +40,23 @@ export class Foes
     }
 
     has (type) { return FOES && !!ART[type]; }
+
+    // How far above its floor spot an enemy is drawn.
+    rise (e) { return this.has(e.type) && RAISED.includes(e.type) ? this.scene.beamLift() : 0; }
+
+    // The drawn bodies a cursor can be on, for aim.js. Plain shapes use their floor circle.
+    bodies (f)
+    {
+        const out = [];
+        for (const e of f.enemies)
+        {
+            if (e.dead || e.spawnT > 0) { continue; }
+            const o = this.list.get(e.id);
+            const b = o ? o.im.getBounds() : { centerX: e.x, centerY: e.y, width: e.r * 2, height: e.r * 2 };
+            out.push({ id: e.id, x: e.x, y: e.y, r: e.r, cx: b.centerX, cy: b.centerY, hw: b.width / 2, hh: b.height / 2 });
+        }
+        return out;
+    }
 
     make (e)
     {
@@ -87,7 +106,7 @@ export class Foes
             {
                 // The art dives toward the lower left; turn it to fly along its path.
                 im.setOrigin(0.5, 0.5).setRotation(Math.atan2(e.vy, e.vx) - 2.36 + Math.sin(t * 9) * 0.12);
-                y = e.y - 6 + Math.sin(t * 7) * 3;
+                y = e.y - this.rise(e) + Math.sin(t * 7) * 3;
                 break;
             }
             case 'hollow':
@@ -114,7 +133,7 @@ export class Foes
                 const key = front ? 'foe_leadspout_front' : 'foe_leadspout_side';
                 if (im.texture.key !== key) { im.setTexture(key); }
                 im.setScale(o.h / im.height).setOrigin(0.5, 0.5).setFlipX(!front && dx > 0);
-                y = e.y;
+                y = e.y - this.rise(e);
                 const glow = e.state === 'windup' ? 1 - e.stateT / 0.8 : 0;
                 // Swells as the lead reaches its throat, then kicks back when it spits.
                 if (o.prev === 'windup' && e.state !== 'windup') { o.slamT = 0.18; }
