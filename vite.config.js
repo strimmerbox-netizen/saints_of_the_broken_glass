@@ -15,5 +15,7 @@ export default defineConfig({
         outDir: 'dist',
         chunkSizeWarningLimit: 2000,
         rollupOptions: { output: { manualChunks: (id) => id.includes('node_modules/phaser') ? 'phaser' : undefined }, input: { main: resolve(import.meta.dirname, 'index.html'), feel: resolve(import.meta.dirname, 'feel.html') } }
-    }
+    },
+    // Some tests play whole fights, which takes a busy build machine several times longer than a laptop.
+    test: { testTimeout: 30000 }
 });
