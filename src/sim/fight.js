@@ -941,7 +941,9 @@ export class Fight
         let t = time;
         if (e.elite || e.boss)
         {
+            if (e.glareT > 0) { return; }
             t = time / Math.pow(2, e.resistN);
+            if (t < STATUS.resist.min) { return; }
             e.resistN++;
             e.resistT = STATUS.resist.reset;
         }
