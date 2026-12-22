@@ -4,7 +4,7 @@
 // Dm Dm Dm Bb Bb Bb C G heard at 58 s. They are not meant to be good music.
 import { loopLength, beatLength } from './music.js';
 
-const NOTE = { G1: 49, Bb1: 58.27, C2: 65.41, D2: 73.42, G2: 98, B2: 123.47, Bb2: 116.54, C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196, A3: 220, D5: 587.33 };
+const NOTE = { G1: 49, Bb1: 58.27, C2: 65.41, D2: 73.42, G2: 98, B2: 123.47, Bb2: 116.54, C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196, A3: 220, Bb4: 466.16, C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880, B4: 493.88 };
 const CHORDS = {
     Dm: [ 'D2', 'D3', 'F3', 'A3' ],
     Bb: [ 'Bb1', 'Bb2', 'D3', 'F3' ],
@@ -12,6 +12,18 @@ const CHORDS = {
     G: [ 'G1', 'G2', 'B2', 'D3' ]
 };
 const BARS = [ 'Dm', 'Dm', 'Dm', 'Bb', 'Bb', 'Bb', 'C', 'G' ];
+// The bell's line, bar by bar: [beat, note, loudness]. Chord tones only, falling and rising
+// so each bar sounds different; the last bar (G major) is the lift back into Dm.
+const BELL = [
+    [ [ 0, 'A5', 1 ], [ 2.5, 'F5', 0.5 ] ],
+    [ [ 0, 'D5', 0.8 ] ],
+    [ [ 0, 'F5', 0.9 ], [ 1.5, 'E5', 0.4 ], [ 2, 'D5', 0.6 ] ],
+    [ [ 0, 'F5', 1 ], [ 3, 'D5', 0.5 ] ],
+    [ [ 0, 'Bb4', 0.7 ] ],
+    [ [ 0, 'D5', 0.8 ], [ 2, 'F5', 0.6 ] ],
+    [ [ 0, 'E5', 1 ], [ 2, 'G5', 0.7 ] ],
+    [ [ 0, 'B4', 0.9 ], [ 1, 'D5', 0.5 ], [ 2, 'G5', 0.8 ], [ 3.5, 'A5', 0.4 ] ]
+];
 const TAIL = 2; // seconds of ring-out folded back onto the loop's start
 
 // Writes a sound into `out` starting at time t (s), wrapping nothing; tails past the end
@@ -74,14 +86,16 @@ function pulse (buf, sr, beat)
             const acc = k % 2 ? 0.6 : 1;
             add(buf, sr, b * bar + k * beat / 2, 0.4, (t) => acc * Math.exp(-t / 0.09) * (Math.sin(2 * Math.PI * f * t) + 0.4 * Math.sin(4 * Math.PI * f * t)));
         }
-        // Struck metal on beats 1 and 3: inharmonic partials, like a small bell.
-        for (const k of [ 0, 2 ])
+        // Struck metal: a small bell that walks through the chord's notes, so it changes with
+        // the harmony and never repeats one note for long.
+        for (const [ k, note, vel ] of BELL[b])
         {
-            add(buf, sr, b * bar + k * beat, 1.6, (t) =>
+            const f = NOTE[note];
+            add(buf, sr, b * bar + k * beat, 1.8, (t) =>
             {
                 let s = 0;
-                for (const [ r, a, d ] of [ [ 1, 1, 0.9 ], [ 2.76, 0.5, 0.5 ], [ 5.4, 0.3, 0.25 ], [ 8.93, 0.15, 0.12 ] ]) { s += a * Math.exp(-t / d) * Math.sin(2 * Math.PI * NOTE.D5 * r * t); }
-                return 0.25 * s;
+                for (const [ r, a, d ] of [ [ 1, 1, 1.0 ], [ 2.76, 0.4, 0.45 ], [ 5.4, 0.2, 0.2 ], [ 8.93, 0.1, 0.1 ] ]) { s += a * Math.exp(-t / d) * Math.sin(2 * Math.PI * f * r * t); }
+                return 0.2 * vel * s;
             });
         }
     });
