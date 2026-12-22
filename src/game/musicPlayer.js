@@ -44,7 +44,7 @@ export class MusicPlayer
         lim.threshold.value = -6;
         lim.knee.value = 3;
         lim.ratio.value = 20;
-        lim.attack.value = 0.003;
+        lim.attack.value = 0.01; // not faster: a very fast limiter bends low notes into grit
         lim.release.value = 0.25;
         this.master = c.createGain();
         this.master.gain.value = this.level();
