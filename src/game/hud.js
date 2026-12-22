@@ -6,7 +6,8 @@ import { TITLE_FONT } from './ui.js';
 
 export const HUD_PARTS = [ 'medallion', 'hp_start', 'hp_mid', 'hp_end', 'ar_start', 'ar_mid', 'ar_end',
     'pane_red', 'pane_red_broken', 'pane_amber', 'pane_amber_dark', 'tip_red', 'tip_red_broken', 'tip_amber', 'tip_amber_dark',
-    'jewel_pearl', 'jewel_amber', 'btn_flare', 'btn_flare_dim', 'btn_dash', 'btn_dash_dim', 'btn_pause' ];
+    'jewel_pearl', 'jewel_amber', 'btn_flare', 'btn_flare_dim', 'btn_dash', 'btn_dash_dim', 'btn_pause',
+    'btn_tool_shardcast', 'btn_tool_shardcast_dim', 'btn_tool_embers', 'btn_tool_embers_dim' ];
 
 export function preloadHud (scene)
 {
@@ -20,7 +21,7 @@ const FRAME = {
 };
 
 // Buttons: the painted glass disc's radius in its picture, so it can be fitted to the touch circle.
-const BTN = { flare: 102, flare_dim: 102, dash: 105, dash_dim: 105, pause: 89 };
+const BTN = { flare: 102, flare_dim: 102, dash: 105, dash_dim: 105, pause: 89, tool: 105 };
 const JEWEL_R = 68;
 const MED_R = 125;
 
@@ -43,8 +44,9 @@ export class Hud
                 .setOrigin(0.5, 0).setDepth(11).setShadow(0, 2, '#000000', 5, false, true).setVisible(false);
             this.btn[id] = { img, label, wasReady: true };
         }
-        // The tool button has no painted art yet: a dark glass disc with a clear shard, drawn in code.
-        this.btn.tool = { img: null, label: scene.add.text(0, 0, 'Tool', { fontFamily: TITLE_FONT, fontSize: '22px', color: '#efe2c4' })
+        // The tool button shows what it throws: the Dash button's gold rim around dark glass, with the
+        // same painted sliver or ember that flies when it is pressed (art/hud/make_tool_buttons.py).
+        this.btn.tool = { img: scene.add.image(0, 0, 'hud_btn_tool_shardcast').setDepth(D + 0.1).setVisible(false), label: scene.add.text(0, 0, 'Tool', { fontFamily: TITLE_FONT, fontSize: '22px', color: '#efe2c4' })
             .setOrigin(0.5, 0).setDepth(11).setShadow(0, 2, '#000000', 5, false, true).setVisible(false), wasReady: true };
         this.g = scene.add.graphics().setDepth(D + 0.5);       // cooldown shading, hit flash
         this.fx = scene.add.graphics().setDepth(D + 0.6);      // shards, ready rings
@@ -201,13 +203,17 @@ export class Hud
             const B = this.btn.tool;
             const b = d.touch ? d.buttons.find(x => x.id === 'tool') : null;
             B.label.setVisible(!!b);
+            B.img.setVisible(!!b);
             if (b)
             {
                 const rd = d.toolK >= 1;
-                g.fillStyle(0x15121a, 0.85); g.fillCircle(b.x, b.y, b.r);
-                g.lineStyle(4, 0xc9a04a, rd ? 1 : 0.5); g.strokeCircle(b.x, b.y, b.r - 2);
-                g.fillStyle(0xcfe4f2, rd ? 0.95 : 0.35);
-                g.fillTriangle(b.x - b.r * 0.12, b.y - b.r * 0.5, b.x + b.r * 0.3, b.y + b.r * 0.35, b.x - b.r * 0.32, b.y + b.r * 0.2);
+                const key = `hud_btn_tool_${d.tool === 'embers' ? 'embers' : 'shardcast'}${rd ? '' : '_dim'}`;
+                if (this.scene.textures.exists(key)) { B.img.setTexture(key).setPosition(b.x, b.y).setScale(b.r / BTN.tool); }
+                else
+                {
+                    g.fillStyle(0x15121a, 0.85); g.fillCircle(b.x, b.y, b.r);
+                    g.lineStyle(4, 0xc9a04a, rd ? 1 : 0.5); g.strokeCircle(b.x, b.y, b.r - 2);
+                }
                 B.label.setPosition(b.x, b.y + b.r + 6).setAlpha(rd ? 1 : 0.55);
                 if (!rd)
                 {

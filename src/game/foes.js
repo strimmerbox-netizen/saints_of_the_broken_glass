@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { depthAt } from './depth.js';
 
 // Painted enemies: Gemini art cut into sprites (art/enemies/cut/cut_enemies.py in project
 // files), moved in code. Stone, glass and metal move stiffly, so tilts, bobs and swings
@@ -75,8 +76,8 @@ export class Foes
         const a0 = e.spawnT > 0 ? 1 - e.spawnT / 0.25 : 1;
         const sc = o.h / im.height;
         im.setScale(sc).setAlpha(a0).setRotation(0).setFlipX(false).setOrigin(0.5, 0.96);
-        // In front of Carre when lower on screen, behind him when higher.
-        im.setDepth(e.y > p.y ? 3.05 : 2.95);
+        // Draw order by floor y, shared with Carre and the room's cut-outs (depth.js).
+        im.setDepth(depthAt(e.y, f.H));
         let x = e.x; let y = e.y + e.r * 0.6;
         const moving = Math.hypot(e.vx || 0, e.vy || 0) > 5;
         const toward = p.x < e.x;
@@ -101,7 +102,7 @@ export class Foes
                     // The chest hole: faint when empty, brighter while it soaks up a shaft.
                     const lit = f.inShaft && f.inShaft(e.x, e.y) ? 1 : 0;
                     o.lit = (o.lit || 0) + (lit - (o.lit || 0)) * Math.min(1, dt * 3);
-                    o.glow.setPosition(x + (e.vx > 0 ? 2 : -2), y - o.h * 0.63).setScale(0.18 + 0.12 * o.lit).setAlpha((0.25 + 0.55 * o.lit) * a0).setTint(0xe8f0ff);
+                    o.glow.setPosition(x + (e.vx > 0 ? 2 : -2), y - o.h * 0.63).setScale(0.18 + 0.12 * o.lit).setAlpha((0.25 + 0.55 * o.lit) * a0).setTint(0xe8f0ff).setDepth(im.depth + 0.001);
                 }
                 break;
             }

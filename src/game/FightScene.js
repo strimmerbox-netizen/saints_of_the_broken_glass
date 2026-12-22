@@ -999,7 +999,7 @@ export class FightScene extends Phaser.Scene
         this.hud.update(dt, {
             big, hp, maxHp: p.maxIntegrity, hurt: this.hurtT,
             ardor: Math.max(0, Math.min(1, p.ardor / LIGHT.maxArdor)), ardorAlpha: p.ardor < 15 ? 0.55 + 0.45 * Math.sin(f.time * 12) : 1, beam: f.beamFiring,
-            dashK: Math.max(0, Math.min(1, 1 - p.dashCd / PLAYER.dash.cooldown)), flareK: Math.max(0, Math.min(1, 1 - p.flareCd / LIGHT.flare.cooldown)), toolK: Math.max(0, Math.min(1, 1 - p.toolT / TOOLS[run.tool].cooldown)),
+            dashK: Math.max(0, Math.min(1, 1 - p.dashCd / PLAYER.dash.cooldown)), flareK: Math.max(0, Math.min(1, 1 - p.flareCd / LIGHT.flare.cooldown)), toolK: Math.max(0, Math.min(1, 1 - p.toolT / TOOLS[run.tool].cooldown)), tool: run.tool,
             boss: boss ? Math.max(0, boss.hp / boss.maxHp) : null, touch: this.isTouch(), buttons: this.buttons(), W, H
         });
         this.txtPips.setPosition(14 + 80 * big, this.hud.below + 6 * big).setFontSize(Math.round(15 * big));

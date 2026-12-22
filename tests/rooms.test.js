@@ -66,4 +66,34 @@ describe('painted rooms', () =>
         }
         finally { delete ARENAS.bigTest; }
     });
+
+    it('leadspouts never cling to the wall behind a pillar', () =>
+    {
+        for (const arena of [ 'painted', 'paintedNave' ])
+        {
+            for (let seed = 1; seed <= 6; seed++)
+            {
+                const f = fightIn(arena, seed);
+                for (let i = 0; i < 40; i++)
+                {
+                    const s = f.wallSpot();
+                    for (const c of f.pillars.filter(q => q.tall))
+                    {
+                        expect(s.y < c.y + c.r && Math.abs(s.x - c.x) < c.r * 1.3 + 60).toBe(false);
+                    }
+                }
+            }
+        }
+    });
+
+    it('the middle of each nave rubble heap is solid', () =>
+    {
+        const f = fightIn('paintedNave', 1);
+        const k = ARENAS.paintedNave.artScale;
+        // Footprint middles, traced on the painting.
+        for (const [ x, y ] of [ [ 600, 420 ], [ 668, 410 ], [ 740, 455 ], [ 1010, 470 ], [ 1090, 470 ], [ 400, 530 ], [ 490, 548 ] ])
+        {
+            expect(f.blocked(x * k, y * k, 1)).toBe(true);
+        }
+    });
 });

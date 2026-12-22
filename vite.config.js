@@ -1,8 +1,16 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
+
+// The version shown on the title screen: package.json's version, plus the commit it was built from.
+const VERSION = JSON.parse(readFileSync(new URL('./package.json', import.meta.url))).version;
+let BUILD = 'dev';
+try { BUILD = execSync('git rev-parse --short HEAD').toString().trim(); } catch (e) { /* not a git checkout */ }
 
 export default defineConfig({
     base: './',
+    define: { __VERSION__: JSON.stringify(VERSION), __BUILD__: JSON.stringify(BUILD) },
     build: {
         outDir: 'dist',
         chunkSizeWarningLimit: 2000,

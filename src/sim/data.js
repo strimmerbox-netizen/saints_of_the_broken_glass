@@ -143,13 +143,14 @@ function paintedRoom (a)
     return {
         ...a, artScale: k, w, h: Math.round(a.traceH * k), imgScale: w / a.artW, lead: [], pews: [],
         floor: a.floor.map(([ x, y ]) => ({ x: x * k, y: y * k })),
-        pillars: a.pillars.map(p => ({ x: p.x * k, y: p.y * k, r: p.r * k })),
+        pillars: a.pillars.map(p => ({ ...p, x: p.x * k, y: p.y * k, r: p.r * k })),
         shafts: a.shafts.map(s => ({ x: s.x * k, y: s.y * k, w: s.w * k, h: s.h * k })),
         layers: a.layers.map(l => ({ ...l, x: l.x * k, y: l.y * k, sortY: l.sortY * k })),
         start: a.start ? { x: a.start[0] * k, y: a.start[1] * k } : null,
         exit: a.exit ? { x: a.exit[0] * k, y: a.exit[1] * k } : null,
         door: a.door ? a.door.map(([ x, y ]) => ({ x: x * k, y: y * k })) : null,
-        open: a.open ? { x: a.open[0] * k, y: a.open[1] * k } : null
+        open: a.open ? { x: a.open[0] * k, y: a.open[1] * k } : null,
+        noSpout: (a.noSpout || []).map(([ x0, y0, x1, y1 ]) => ({ x0: x0 * k, y0: y0 * k, x1: x1 * k, y1: y1 * k }))
     };
 }
 
@@ -199,11 +200,13 @@ export const ARENAS = {
         floor: [ [ 60, 265 ], [ 210, 215 ], [ 300, 175 ], [ 440, 150 ], [ 560, 160 ], [ 680, 200 ], [ 760, 238 ], [ 1010, 320 ], [ 1120, 360 ],
             [ 1344, 400 ], [ 1344, 756 ], [ 735, 756 ], [ 730, 715 ], [ 690, 692 ], [ 500, 608 ], [ 395, 600 ], [ 395, 560 ], [ 190, 455 ],
             [ 135, 445 ], [ 130, 350 ], [ 60, 330 ] ],
-        pillars: [ { x: 515, y: 287, r: 50 }, { x: 888, y: 425, r: 62 } ],
+        pillars: [ { x: 515, y: 287, r: 50, tall: true }, { x: 888, y: 425, r: 62, tall: true } ],
         shafts: [ { x: 640, y: 240, w: 180, h: 90 }, { x: 1035, y: 395, w: 240, h: 120 }, { x: 300, y: 170, w: 170, h: 80 } ],
         // Cut-out layers drawn over Carre when he is behind them. sortY: he is behind when his feet are above it.
         layers: [ { key: 'pillar1', x: 448, y: 0, sortY: 287 }, { key: 'pillar2', x: 805, y: 0, sortY: 425 },
-            { key: 'pewsL', x: 0, y: 416, sortY: 9999 }, { key: 'pewsB', x: 282, y: 572, sortY: 9999 } ]
+            { key: 'pewsL', x: 0, y: 416, sortY: 9999 }, { key: 'pewsB', x: 282, y: 572, sortY: 9999 } ],
+        // The floor's edge runs along the pews here; a Leadspout needs stone to cling to, not a pew back.
+        noSpout: [ [ 0, 410, 400, 756 ], [ 275, 565, 730, 756 ] ]
     }),
     // Second painted room: a ruined nave two screens wide (Gemini 1493 x 640, Upscayl 4x,
     // stored 2986 wide). The roof broke over the middle, so ceiling rubble lies in heaps.
@@ -214,16 +217,22 @@ export const ARENAS = {
             [ 255, 420 ], [ 245, 405 ], [ 270, 375 ], [ 310, 348 ], [ 360, 315 ], [ 410, 285 ], [ 470, 272 ], [ 600, 285 ], [ 760, 290 ],
             [ 1000, 305 ], [ 1200, 318 ], [ 1400, 345 ], [ 1493, 355 ], [ 1493, 640 ] ],
         // Three arcade pillars, then the rubble heaps as clusters of stones.
-        pillars: [ { x: 532, y: 345, r: 36 }, { x: 812, y: 372, r: 38 }, { x: 1092, y: 396, r: 38 },
-            { x: 615, y: 440, r: 28 }, { x: 680, y: 428, r: 40 }, { x: 745, y: 437, r: 30 },
-            { x: 1025, y: 480, r: 24 }, { x: 1085, y: 475, r: 32 }, { x: 410, y: 535, r: 26 }, { x: 468, y: 532, r: 28 } ],
+        // The heap circles cover each heap's whole footprint on the floor (back stones to front
+        // stones), so nobody can stand inside a heap and vanish behind it.
+        pillars: [ { x: 532, y: 345, r: 36, tall: true }, { x: 812, y: 372, r: 38, tall: true }, { x: 1092, y: 396, r: 38, tall: true },
+            { x: 585, y: 437, r: 20 }, { x: 620, y: 440, r: 30 }, { x: 665, y: 440, r: 34 }, { x: 710, y: 445, r: 32 }, { x: 752, y: 440, r: 24 },
+            { x: 995, y: 484, r: 18 }, { x: 1030, y: 482, r: 22 }, { x: 1065, y: 487, r: 24 }, { x: 1100, y: 485, r: 22 }, { x: 1123, y: 488, r: 12 }, { x: 1012, y: 467, r: 14 }, { x: 1048, y: 466, r: 14 }, { x: 1090, y: 465, r: 16 },
+            { x: 380, y: 540, r: 16 }, { x: 410, y: 548, r: 20 }, { x: 445, y: 548, r: 22 }, { x: 480, y: 543, r: 20 }, { x: 503, y: 535, r: 14 }, { x: 398, y: 527, r: 14 } ],
         // Window light on the floor, plus the daylight under the hole in the roof.
         shafts: [ { x: 380, y: 285, w: 110, h: 70 }, { x: 600, y: 300, w: 160, h: 55 }, { x: 860, y: 315, w: 150, h: 60 },
             { x: 1150, y: 340, w: 200, h: 80 }, { x: 780, y: 405, w: 110, h: 70 } ],
-        layers: [ { key: 'pillar1', x: 486, y: 0, sortY: 362 }, { key: 'pillar2', x: 764, y: 0, sortY: 390 },
-            { key: 'pillar3', x: 1046, y: 0, sortY: 414 }, { key: 'heap1', x: 558, y: 353, sortY: 460 },
-            { key: 'heap2', x: 978, y: 433, sortY: 505 }, { key: 'heap3', x: 358, y: 493, sortY: 558 },
-            { key: 'pews', x: 83, y: 416, sortY: 595 } ]
+        // sortY is the middle of each thing's footprint, so standing beside a pillar puts Carre
+        // in front of it, and only standing behind it hides him.
+        layers: [ { key: 'pillar1', x: 486, y: 0, sortY: 345 }, { key: 'pillar2', x: 764, y: 0, sortY: 372 },
+            { key: 'pillar3', x: 1046, y: 0, sortY: 396 }, { key: 'heap1', x: 560, y: 359, sortY: 440 },
+            { key: 'heap2', x: 972, y: 431, sortY: 485 }, { key: 'heap3', x: 362, y: 494, sortY: 545 },
+            { key: 'pews', x: 83, y: 416, sortY: 595 } ],
+        noSpout: [ [ 80, 410, 370, 600 ] ]
     }),
     tower: {
         name: 'The Bell Tower', hazard: 'none',

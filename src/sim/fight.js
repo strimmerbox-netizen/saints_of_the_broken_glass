@@ -294,7 +294,10 @@ export class Fight
                 let x = a.x + (b.x - a.x) * u; let y = a.y + (b.y - a.y) * u;
                 const nx = -(b.y - a.y); const ny = b.x - a.x; const l = Math.hypot(nx, ny) || 1;
                 for (const sgn of [ 1, -1 ]) { const tx = x + sgn * nx / l * 22; const ty = y + sgn * ny / l * 22; if (!this.blocked(tx, ty, 14)) { x = tx; y = ty; break; } }
-                if (!this.blocked(x, y, 14) && Math.hypot(x - this.player.x, y - this.player.y) > 200) { return { x, y }; }
+                // Not on the wall behind a pillar: the pillar would cover it, or it would look stuck to the pillar.
+                const hidden = this.pillars.some(c => c.tall && y < c.y + c.r && Math.abs(x - c.x) < c.r * 1.3 + 60)
+                    || (this.arena.noSpout || []).some(b => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1);
+                if (!hidden && !this.blocked(x, y, 14) && Math.hypot(x - this.player.x, y - this.player.y) > 200) { return { x, y }; }
             }
         }
         for (let tries = 0; tries < 30; tries++)
