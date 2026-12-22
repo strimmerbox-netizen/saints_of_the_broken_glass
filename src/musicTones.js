@@ -4,14 +4,14 @@
 // Dm Dm Dm Bb Bb Bb C G heard at 58 s. They are not meant to be good music.
 import { loopLength, beatLength } from './music.js';
 
-const NOTE = { G1: 49, Bb1: 58.27, C2: 65.41, D2: 73.42, G2: 98, B2: 123.47, Bb2: 116.54, C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196, A3: 220, Bb4: 466.16, C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880, B4: 493.88 };
+const NOTE = { F4: 349.23, A4: 440, D4: 293.66, E4: 329.63, G4: 392, B3: 246.94, G1: 49, Bb1: 58.27, C2: 65.41, D2: 73.42, G2: 98, B2: 123.47, Bb2: 116.54, C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196, A3: 220, Bb4: 466.16, C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880, B4: 493.88 };
 // The lowest note of each chord sits at about 100 to 150 Hz: phone speakers can't play
 // much lower, and pushing them there is what crackles.
 const CHORDS = {
-    Dm: [ 'D3', 'D3', 'F3', 'A3' ],
-    Bb: [ 'Bb2', 'Bb2', 'D3', 'F3' ],
-    C: [ 'C3', 'C3', 'E3', 'G3' ],
-    G: [ 'G2', 'G2', 'B2', 'D3' ]
+    Dm: [ 'D3', 'A3', 'D4', 'F4' ],
+    Bb: [ 'Bb2', 'F3', 'D4', 'F4' ],
+    C: [ 'C3', 'G3', 'E4', 'G4' ],
+    G: [ 'G2', 'D3', 'B3', 'D4' ]
 };
 const BARS = [ 'Dm', 'Dm', 'Dm', 'Bb', 'Bb', 'Bb', 'C', 'G' ];
 // The bell's line, bar by bar: [beat, note, loudness]. Chord tones only, falling and rising
@@ -90,12 +90,12 @@ function pulse (buf, sr, beat)
     const bar = beat * 4;
     BARS.forEach((c, b) =>
     {
-        const root = NOTE[CHORDS[c][1]];
+        const root = NOTE[CHORDS[c][0]];
         for (let k = 0; k < 8; k++)
         {
             const f = k % 2 ? root * 1.5 : root; // root and fifth, in eighths
             const acc = k % 2 ? 0.6 : 1;
-            add(buf, sr, b * bar + k * beat / 2, 0.4, (t) => acc * Math.exp(-t / 0.09) * (Math.sin(2 * Math.PI * f * t) + 0.2 * Math.sin(4 * Math.PI * f * t)));
+            add(buf, sr, b * bar + k * beat / 2, 0.4, (t) => acc * Math.min(1, t / 0.008) * Math.exp(-t / 0.09) * (Math.sin(2 * Math.PI * f * t) + 0.2 * Math.sin(4 * Math.PI * f * t)));
         }
         // Struck metal: a small bell that walks through the chord's notes, so it changes with
         // the harmony and never repeats one note for long.
@@ -105,8 +105,8 @@ function pulse (buf, sr, beat)
             add(buf, sr, b * bar + k * beat, 1.8, (t) =>
             {
                 let s = 0;
-                for (const [ r, a, d ] of [ [ 1, 1, 1.0 ], [ 2.76, 0.4, 0.45 ], [ 5.4, 0.2, 0.2 ], [ 8.93, 0.1, 0.1 ] ]) { s += a * Math.exp(-t / d) * Math.sin(2 * Math.PI * f * r * t); }
-                return 0.2 * vel * s;
+                for (const [ r, a, d ] of [ [ 1, 1, 1.0 ], [ 2.76, 0.3, 0.45 ], [ 5.4, 0.1, 0.2 ] ]) { s += a * Math.exp(-t / d) * Math.sin(2 * Math.PI * f * r * t); }
+                return 0.2 * vel * Math.min(1, t / 0.004) * s;
             });
         }
     });
