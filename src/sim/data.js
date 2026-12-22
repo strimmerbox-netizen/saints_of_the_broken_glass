@@ -145,7 +145,7 @@ function paintedRoom (a)
         floor: a.floor.map(([ x, y ]) => ({ x: x * k, y: y * k })),
         pillars: a.pillars.map(p => ({ ...p, x: p.x * k, y: p.y * k, r: p.r * k })),
         shafts: a.shafts.map(s => ({ x: s.x * k, y: s.y * k, w: s.w * k, h: s.h * k })),
-        layers: a.layers.map(l => ({ ...l, x: l.x * k, y: l.y * k, sortY: l.sortY * k })),
+        layers: a.layers.map(l => ({ ...l, x: l.x * k, y: l.y * k, sortY: l.sortY * k, edge: l.edge ? l.edge.map(([ x, y ]) => ({ x: x * k, y: y * k })) : undefined })),
         start: a.start ? { x: a.start[0] * k, y: a.start[1] * k } : null,
         exit: a.exit ? { x: a.exit[0] * k, y: a.exit[1] * k } : null,
         door: a.door ? a.door.map(([ x, y ]) => ({ x: x * k, y: y * k })) : null,
@@ -200,10 +200,14 @@ export const ARENAS = {
         floor: [ [ 60, 265 ], [ 210, 215 ], [ 300, 175 ], [ 440, 150 ], [ 560, 160 ], [ 680, 200 ], [ 760, 238 ], [ 1010, 320 ], [ 1120, 360 ],
             [ 1344, 400 ], [ 1344, 756 ], [ 735, 756 ], [ 730, 715 ], [ 690, 692 ], [ 500, 608 ], [ 395, 600 ], [ 395, 560 ], [ 190, 455 ],
             [ 135, 445 ], [ 130, 350 ], [ 60, 330 ] ],
-        pillars: [ { x: 515, y: 287, r: 50, tall: true }, { x: 888, y: 425, r: 62, tall: true } ],
+        // Each pillar base is three circles across its width (see the Nave), sitting on the base's front.
+        pillars: [ { x: 463, y: 266, r: 30, tall: true }, { x: 515, y: 289, r: 30, tall: true }, { x: 564, y: 263, r: 30, tall: true },
+            { x: 826, y: 415, r: 36, tall: true }, { x: 887, y: 444, r: 36, tall: true }, { x: 949, y: 415, r: 36, tall: true } ],
         shafts: [ { x: 640, y: 240, w: 180, h: 90 }, { x: 1035, y: 395, w: 240, h: 120 }, { x: 300, y: 170, w: 170, h: 80 } ],
-        // Cut-out layers drawn over Carre when he is behind them. sortY: he is behind when his feet are above it.
-        layers: [ { key: 'pillar1', x: 448, y: 0, sortY: 287 }, { key: 'pillar2', x: 805, y: 0, sortY: 425 },
+        // Cut-out layers drawn over Carre when he is behind them. sortY: he is behind when his feet are
+        // above it. For a pillar that is the front corner of its base.
+        layers: [ { key: 'pillar1', x: 448, y: 0, sortY: 319, edge: [ [ 450, 296 ], [ 515, 319 ], [ 577, 293 ] ] },
+            { key: 'pillar2', x: 805, y: 0, sortY: 480, edge: [ [ 807, 451 ], [ 885, 480 ], [ 968, 451 ] ] },
             { key: 'pewsL', x: 0, y: 416, sortY: 9999 }, { key: 'pewsB', x: 282, y: 572, sortY: 9999 } ],
         // The floor's edge runs along the pews here; a Leadspout needs stone to cling to, not a pew back.
         noSpout: [ [ 0, 410, 400, 756 ], [ 275, 565, 730, 756 ] ]
@@ -219,19 +223,26 @@ export const ARENAS = {
         // Three arcade pillars, then the rubble heaps as clusters of stones.
         // The heap circles cover each heap's whole footprint on the floor (back stones to front
         // stones), so nobody can stand inside a heap and vanish behind it.
-        pillars: [ { x: 532, y: 345, r: 36, tall: true }, { x: 812, y: 372, r: 38, tall: true }, { x: 1092, y: 396, r: 38, tall: true },
+        // Each pillar base is three circles across its full width, sitting on the base's front edge.
+        // Carre is drawn about twice as wide as he stands, so the outer circles reach past the base
+        // by that much: standing beside a base, his picture stops at its edge instead of overlapping it.
+        pillars: [ { x: 500, y: 340, r: 22, tall: true }, { x: 531, y: 348, r: 22, tall: true }, { x: 562, y: 330, r: 22, tall: true },
+            { x: 779, y: 370, r: 22, tall: true }, { x: 812, y: 378, r: 22, tall: true }, { x: 845, y: 365, r: 22, tall: true },
+            { x: 1061, y: 392, r: 22, tall: true }, { x: 1092, y: 401, r: 22, tall: true }, { x: 1124, y: 390, r: 22, tall: true },
             { x: 585, y: 437, r: 20 }, { x: 620, y: 440, r: 30 }, { x: 665, y: 440, r: 34 }, { x: 710, y: 445, r: 32 }, { x: 752, y: 440, r: 24 },
             { x: 995, y: 484, r: 18 }, { x: 1030, y: 482, r: 22 }, { x: 1065, y: 487, r: 24 }, { x: 1100, y: 485, r: 22 }, { x: 1123, y: 488, r: 12 }, { x: 1012, y: 467, r: 14 }, { x: 1048, y: 466, r: 14 }, { x: 1090, y: 465, r: 16 },
             { x: 380, y: 540, r: 16 }, { x: 410, y: 548, r: 20 }, { x: 445, y: 548, r: 22 }, { x: 480, y: 543, r: 20 }, { x: 503, y: 535, r: 14 }, { x: 398, y: 527, r: 14 } ],
         // Window light on the floor, plus the daylight under the hole in the roof.
         shafts: [ { x: 380, y: 285, w: 110, h: 70 }, { x: 600, y: 300, w: 160, h: 55 }, { x: 860, y: 315, w: 150, h: 60 },
             { x: 1150, y: 340, w: 200, h: 80 }, { x: 780, y: 405, w: 110, h: 70 } ],
-        // sortY is the middle of each thing's footprint, so standing beside a pillar puts Carre
-        // in front of it, and only standing behind it hides him.
-        layers: [ { key: 'pillar1', x: 486, y: 0, sortY: 345 }, { key: 'pillar2', x: 764, y: 0, sortY: 372 },
-            { key: 'pillar3', x: 1046, y: 0, sortY: 396 }, { key: 'heap1', x: 560, y: 359, sortY: 440 },
+        // sortY: a pillar's is the front corner of its base, a heap's the middle of its footprint.
+        // Pillars and the slanted pews also carry their front edge on the floor (depth.js), so
+        // standing just past a corner puts Carre in front of it.
+        layers: [ { key: 'pillar1', x: 486, y: 0, sortY: 370, edge: [ [ 488, 362 ], [ 540, 370 ], [ 574, 352 ] ] },
+            { key: 'pillar2', x: 764, y: 0, sortY: 400, edge: [ [ 766, 392 ], [ 815, 400 ], [ 858, 387 ] ] },
+            { key: 'pillar3', x: 1046, y: 0, sortY: 423, edge: [ [ 1048, 414 ], [ 1095, 423 ], [ 1137, 412 ] ] }, { key: 'heap1', x: 560, y: 359, sortY: 440 },
             { key: 'heap2', x: 972, y: 431, sortY: 485 }, { key: 'heap3', x: 362, y: 494, sortY: 545 },
-            { key: 'pews', x: 83, y: 416, sortY: 595 } ],
+            { key: 'pews', x: 83, y: 416, sortY: 595, edge: [ [ 85, 568 ], [ 125, 570 ], [ 160, 573 ], [ 190, 575 ], [ 228, 579 ], [ 258, 582 ], [ 300, 540 ], [ 357, 499 ] ] } ],
         // The left pews and the strip of open floor in front of them: there is no wall there to hang on.
         noSpout: [ [ 0, 410, 370, 640 ] ]
     }),

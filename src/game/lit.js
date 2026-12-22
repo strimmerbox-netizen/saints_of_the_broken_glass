@@ -345,7 +345,7 @@ export class Lit
             im.setScale(this.h / im.height).setPosition(p.x, p.y + p.r + bob);
             im.setRotation(moving ? Math.sin(t * 11) * 0.03 : 0);
         }
-        im.setDepth(depthAt(p.y, f.H));
+        im.setDepth(depthAt(p.y, f.H, p.x, f.arena.layers));
         const blink = p.invuln > 0 && p.dashT <= 0 && Math.floor(t * 20) % 2 === 0;
         im.setAlpha(blink ? 0.35 : p.dashT > 0 ? 0.75 : 1);
         if (p.hurtFlash > 0) { im.setTintMode(Phaser.TintModes.FILL).setTint(0xff9a8a); }
