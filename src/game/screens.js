@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import { W, H, PANES, ROUNDELS, SAINTS, TOOLS, LENSES, ECONOMY, LINES, ARENAS, clockLevel } from '../sim/data.js';
 import * as R from '../sim/run.js';
 import { ROUTES, routeFor } from '../sim/routes.js';
-import { Menu, drawShape, bar, fmtTime, sfxOf, FONT, UI_FONT, TITLE_FONT, INK, DIM } from './ui.js';
+import { Menu, drawShape, bar, fmtTime, sfxOf, musicOf, FONT, UI_FONT, TITLE_FONT, INK, DIM } from './ui.js';
 import { fitScene } from './res.js';
 import { preloadRose, roseBackdrop } from './menus.js';
 
@@ -86,6 +86,7 @@ export class MapScene extends Screen
         const run = this.run;
         run.pending = null;
         R.save(run);
+        musicOf(this).want('map');
         const actQ = +new URLSearchParams(location.search).get('act');
         this.look = ACT_LOOK[actQ] || ACT_LOOK[run.act || 1];
         this.add.text(W / 2, 6, this.look.name, { fontFamily: TITLE_FONT, fontSize: '32px', color: '#f1dfb6' }).setOrigin(0.5, 0);
@@ -534,6 +535,7 @@ export class ChoiceScene extends Screen
         roseBackdrop(this, 0.86);
         const d = this.data_;
         const run = this.run;
+        musicOf(this).want(d.mode === 'summary' ? 'menu' : 'map');
         if (d.mode === 'pane') { this.paneOffer(d.reward.saint, d.reward.options); }
         else if (d.mode === 'roundel') { this.roundelOffer(d.reward.options); }
         else if (d.mode === 'shop') { this.shop(R.shopStock(run)); }

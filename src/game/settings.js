@@ -44,5 +44,8 @@ export function saveSettings ()
 // Sound effects volume, 0 to 1, from the All and Effects bars.
 export function fxVolume (s = loadSettings()) { return (s.volAll / 10) * (s.volFx / 10); }
 
+// Music volume, 0 to 1, from the All and Music bars.
+export function musicVolume (s = loadSettings()) { return (s.volAll / 10) * (s.volMusic / 10); }
+
 // How strong light flashes and bloom are, 0 to 1.
 export function flashLevel (s = loadSettings()) { return s.flashes / 10; }
