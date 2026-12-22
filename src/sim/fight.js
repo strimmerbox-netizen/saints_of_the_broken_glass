@@ -6,6 +6,8 @@ import { pushCircleFromCircle, pushCircleFromSegment, pointInPolygon, nearestOnP
 import { W, H, WALL, VIEW, PLAYER, LIGHT, STATUS, TOOLS, LENSES, ENEMIES, ARENAS, DEPTH_POOL, FIGHT, PANES, LINES, clockLevel } from './data.js';
 
 export const STEP = 1 / 60;
+// Least distance between two Leadspouts, centre to centre (a front-view one is about 66 wide).
+const SPOUT_GAP = 160;
 
 export class Fight
 {
@@ -303,6 +305,9 @@ export class Fight
     {
         const p = this.player;
         const away = (s) => Math.hypot(s.x - p.x, s.y - p.y);
+        // Each Leadspout gets its own stretch of wall: two side by side read as one lump of stone.
+        const others = [ ...this.enemies.filter(e => e.type === 'leadspout' && !e.dead), ...this.pending.filter(q => q.type === 'leadspout') ];
+        const free = (s) => !others.some(o => Math.hypot(o.x - s.x, o.y - s.y) < SPOUT_GAP);
         if (this.floor)
         {
             // Painted room: a spot just inside a random stretch of the floor's outline.
@@ -310,12 +315,14 @@ export class Fight
             {
                 const i = this.rng.int(0, this.floor.length - 1);
                 const s = this.spoutSpotOn(i, this.rng.range(0.15, 0.85));
-                if (s && away(s) > 200) { return s; }
+                if (s && away(s) > 200 && free(s)) { return s; }
             }
             // Unlucky: pick from the spots known to work, or the farthest one if he is near them all.
-            if (!this.spoutSpots.length) { return null; }
-            const far = this.spoutSpots.filter(s => away(s) > 200);
-            const s = far.length ? this.rng.pick(far) : this.spoutSpots.reduce((a, b) => away(b) > away(a) ? b : a);
+            // If every wall spot is taken, this one doesn't come.
+            const open = this.spoutSpots.filter(free);
+            if (!open.length) { return null; }
+            const far = open.filter(s => away(s) > 200);
+            const s = far.length ? this.rng.pick(far) : open.reduce((a, b) => away(b) > away(a) ? b : a);
             return { x: s.x, y: s.y };
         }
         for (let tries = 0; tries < 30; tries++)
@@ -323,7 +330,7 @@ export class Fight
             const edge = this.rng.int(0, 3);
             const x = edge === 1 ? this.W - WALL - 16 : edge === 3 ? WALL + 16 : this.rng.range(120, this.W - 120);
             const y = edge === 0 ? WALL + 16 : edge === 2 ? this.H - WALL - 16 : this.rng.range(120, this.H - 120);
-            if (!this.enemies.some(e => e.type === 'leadspout' && Math.hypot(e.x - x, e.y - y) < 120) && Math.hypot(x - p.x, y - p.y) > 200) { return { x, y }; }
+            if (free({ x, y }) && Math.hypot(x - p.x, y - p.y) > 200) { return { x, y }; }
         }
         return { x: this.W / 2, y: WALL + 16 };
     }
