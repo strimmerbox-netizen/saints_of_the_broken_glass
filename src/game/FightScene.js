@@ -106,7 +106,7 @@ export class FightScene extends Phaser.Scene
         const onPad = () => this.updateHelp();
         if (this.input.gamepad) { this.input.gamepad.on('connected', onPad); this.events.once('shutdown', () => this.input.gamepad.off('connected', onPad)); }
         // A phone call or a switched tab pauses the fight instead of letting it run on.
-        this.onHide = () => { if (document.hidden && !this.paused && !this.f.over) { this.togglePause(); } };
+        this.onHide = () => { if (document.hidden && !this.paused && (!this.f.over || this.exitMode)) { this.togglePause(); } };
         document.addEventListener('visibilitychange', this.onHide);
         this.events.once('shutdown', () =>
         {
@@ -288,7 +288,8 @@ export class FightScene extends Phaser.Scene
 
     togglePause ()
     {
-        if (this.f.over || this.optionsOpen) { return; }
+        // After a win Carre still walks to the door, so pause works then too.
+        if ((this.f.over && !this.exitMode) || this.left || this.optionsOpen) { return; }
         this.paused = !this.paused;
         this.music.setPaused(this.paused);
         if (this.paused)
@@ -301,14 +302,29 @@ export class FightScene extends Phaser.Scene
             this.pauseMenu = new Menu(this, [
                 it(240, 'Resume', () => this.togglePause()),
                 it(306, 'Options', () => this.openOptions()),
-                it(372, 'Save and quit', () => this.scene.start('Title')),
+                it(372, 'Save and quit', () => this.saveAndQuit()),
                 it(438, 'Give up this run', () => { this.run.result = 'shattered'; this.run.lastHitBy = 'giving up'; this.scene.start('Choice', { mode: 'summary' }); })
             ], { depth: 40 });
             Object.assign(this.pauseMenu.items[3], { ink: '#a8685a', inkOn: '#ffb4a0' });
-            this.pauseNote = this.add.text(W / 2, 545, 'Save and quit brings you back to the start of this room.', { fontFamily: FONT, fontStyle: 'italic', fontSize: '16px', color: '#9a9284' }).setOrigin(0.5, 0).setDepth(41);
+            const note = this.exitMode ? 'This room is won. Save and quit keeps the win.' : 'Save and quit brings you back to the start of this room.';
+            this.pauseNote = this.add.text(W / 2, 545, note, { fontFamily: FONT, fontStyle: 'italic', fontSize: '16px', color: '#9a9284' }).setOrigin(0.5, 0).setDepth(41);
             this.pauseMenu.cool = 0.2;
         }
         else { this.closePause(); }
+    }
+
+    // Mid-fight the save still points at the start of this room. Once the room is won, the
+    // save moves past it (to the reward, or the map) so quitting on the way to the door
+    // doesn't throw the win away.
+    saveAndQuit ()
+    {
+        if (this.exitMode)
+        {
+            const run = this.run;
+            run.pending = this.reward ? { scene: 'Choice', data: { mode: this.reward.type, reward: this.reward } } : null;
+            R.save(run);
+        }
+        this.scene.start('Title');
     }
 
     closePause ()
