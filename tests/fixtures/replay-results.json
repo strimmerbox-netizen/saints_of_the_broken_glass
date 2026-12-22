@@ -78,7 +78,7 @@
    "damage": 1360.379,
    "taken": 135,
    "nextRandom": 0.19004662288352847,
-   "trace": "3b8c54ca5fcc5eff"
+   "trace": "5b8fd22484ae60f6"
   },
   "06 paintedNave fight": {
    "over": null,
@@ -270,7 +270,7 @@
    "damage": 659.421,
    "taken": 145,
    "nextRandom": 0.06769544817507267,
-   "trace": "e0adb1405b1914cc"
+   "trace": "20cfcaff33a12a0d"
   },
   "18 paintedNave elite": {
    "over": null,
@@ -544,7 +544,7 @@
    "damage": 2196.815,
    "taken": 1.733,
    "nextRandom": 0.4010091652162373,
-   "trace": "b6f1db028e0755a9"
+   "trace": "e03cfe02751925dd"
   },
   "15 painted elite": {
    "over": null,
@@ -707,13 +707,14 @@
    }
   },
   "40595 embers noUpgrade": {
-   "won": true,
+   "won": false,
    "depth": 9,
-   "time": 604.767,
-   "kills": 502,
-   "taken": 74.5,
+   "time": 610.3,
+   "kills": 499,
+   "taken": 92.4,
    "held": "",
-   "roundels": {}
+   "roundels": {},
+   "lastHitBy": "Carillon shockwave"
   }
  }
 }
