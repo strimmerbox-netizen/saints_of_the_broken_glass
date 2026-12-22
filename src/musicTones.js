@@ -5,11 +5,13 @@
 import { loopLength, beatLength } from './music.js';
 
 const NOTE = { G1: 49, Bb1: 58.27, C2: 65.41, D2: 73.42, G2: 98, B2: 123.47, Bb2: 116.54, C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196, A3: 220, Bb4: 466.16, C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880, B4: 493.88 };
+// The lowest note of each chord sits at about 100 to 150 Hz: phone speakers can't play
+// much lower, and pushing them there is what crackles.
 const CHORDS = {
-    Dm: [ 'D2', 'D3', 'F3', 'A3' ],
-    Bb: [ 'Bb1', 'Bb2', 'D3', 'F3' ],
-    C: [ 'C2', 'C3', 'E3', 'G3' ],
-    G: [ 'G1', 'G2', 'B2', 'D3' ]
+    Dm: [ 'D3', 'D3', 'F3', 'A3' ],
+    Bb: [ 'Bb2', 'Bb2', 'D3', 'F3' ],
+    C: [ 'C3', 'C3', 'E3', 'G3' ],
+    G: [ 'G2', 'G2', 'B2', 'D3' ]
 };
 const BARS = [ 'Dm', 'Dm', 'Dm', 'Bb', 'Bb', 'Bb', 'C', 'G' ];
 // The bell's line, bar by bar: [beat, note, loudness]. Chord tones only, falling and rising
@@ -28,11 +30,20 @@ const TAIL = 2; // seconds of ring-out folded back onto the loop's start
 
 // Writes a sound into `out` starting at time t (s), wrapping nothing; tails past the end
 // land in the spare TAIL seconds and are folded back later.
+// Every sound gets a 3 ms fade in and a 25 ms fade out, so no note starts or stops with a
+// jump in the waveform (a jump is heard as a click).
+const FADE_IN = 0.003;
+const FADE_OUT = 0.025;
 function add (out, sr, t, dur, fn)
 {
     const i0 = Math.round(t * sr);
     const n = Math.min(Math.round(dur * sr), out.length - i0);
-    for (let i = 0; i < n; i++) { out[i0 + i] += fn(i / sr); }
+    const a = Math.round(FADE_IN * sr), z = Math.round(FADE_OUT * sr);
+    for (let i = 0; i < n; i++)
+    {
+        const e = Math.min(1, i / a, (n - i) / z);
+        out[i0 + i] += e * fn(i / sr);
+    }
 }
 
 function fold (buf, sr, len)
@@ -84,7 +95,7 @@ function pulse (buf, sr, beat)
         {
             const f = k % 2 ? root * 1.5 : root; // root and fifth, in eighths
             const acc = k % 2 ? 0.6 : 1;
-            add(buf, sr, b * bar + k * beat / 2, 0.4, (t) => acc * Math.exp(-t / 0.09) * (Math.sin(2 * Math.PI * f * t) + 0.4 * Math.sin(4 * Math.PI * f * t)));
+            add(buf, sr, b * bar + k * beat / 2, 0.4, (t) => acc * Math.exp(-t / 0.09) * (Math.sin(2 * Math.PI * f * t) + 0.2 * Math.sin(4 * Math.PI * f * t)));
         }
         // Struck metal: a small bell that walks through the chord's notes, so it changes with
         // the harmony and never repeats one note for long.
@@ -109,7 +120,7 @@ function edge (buf, sr, beat)
         // Low drum on 1 and 3: a falling sine thump.
         for (const k of [ 0, 2 ])
         {
-            add(buf, sr, b * bar + k * beat, 0.6, (t) => Math.exp(-t / 0.18) * Math.sin(2 * Math.PI * (45 * t + 40 * 0.08 * (1 - Math.exp(-t / 0.08)))));
+            add(buf, sr, b * bar + k * beat, 0.8, (t) => Math.exp(-t / 0.15) * Math.sin(2 * Math.PI * (90 * t + 60 * 0.08 * (1 - Math.exp(-t / 0.08)))));
         }
         // A brass-like swell on the chord's low root, rising through the bar.
         const f = NOTE[CHORDS[c][0]] * 2;
@@ -117,7 +128,7 @@ function edge (buf, sr, beat)
         {
             const env = Math.pow(Math.min(1, t / bar), 2) * (t > bar ? Math.exp(-(t - bar) / 0.08) : 1);
             let s = 0;
-            for (let h = 1; h <= 6; h++) { s += Math.sin(2 * Math.PI * f * h * t) / h; }
+            for (let h = 1; h <= 4; h++) { s += Math.sin(2 * Math.PI * f * h * t) / (h * h); }
             return 0.3 * env * s;
         });
     });
