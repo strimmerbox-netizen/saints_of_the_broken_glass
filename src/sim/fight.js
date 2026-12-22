@@ -362,6 +362,17 @@ export class Fight
         return false;
     }
 
+    // Can Carre stand anywhere within r of this point? Looks along 48 directions every 6 units.
+    inReach (x, y, r)
+    {
+        if (!this.floor) { return true; }
+        for (let d = r; d > 0; d -= 6)
+        {
+            for (let k = 0; k < 48; k++) { const a = k * Math.PI / 24; if (!this.blocked(x + Math.cos(a) * d, y + Math.sin(a) * d, this.player.r)) { return true; } }
+        }
+        return !this.blocked(x, y, this.player.r);
+    }
+
     spawn (type, x, y)
     {
         const d = ENEMIES[type];
@@ -411,12 +422,19 @@ export class Fight
             if (hz === 'glassfall')
             {
                 this.hazardT = 6;
-                for (let i = 0; i < 2; i++) { this.zones.push({ kind: 'mark', x: this.rng.range(140, this.W - 140), y: this.rng.range(120, this.H - 120), r: 42, t: 1.2, life: 1.2, then: 'glass' }); }
+                for (let i = 0; i < 2; i++)
+                {
+                    const z = { kind: 'mark', x: this.rng.range(140, this.W - 140), y: this.rng.range(120, this.H - 120), r: 42, t: 1.2, life: 1.2, then: 'glass' };
+                    // Behind a wall it could never matter: nothing is shown and nothing lands.
+                    if (!this.inReach(z.x, z.y, z.r + this.player.r * 0.5)) { z.kind = 'missed'; z.r = 0; }
+                    this.zones.push(z);
+                }
             }
             else if (hz === 'fire')
             {
                 this.hazardT = 9;
-                this.zones.push({ kind: 'fire', x: this.rng.range(160, this.W - 160), y: this.rng.range(140, this.H - 140), r: 18, grow: 5, max: 70, life: 13 });
+                const z = { kind: 'fire', x: this.rng.range(160, this.W - 160), y: this.rng.range(140, this.H - 140), r: 18, grow: 5, max: 70, life: 13 };
+                if (this.inReach(z.x, z.y, z.max + this.player.r * 0.5)) { this.zones.push(z); }
             }
             else if (hz === 'stairs')
             {
@@ -1612,6 +1630,9 @@ export class Fight
                 }
                 else { this.zones.push({ kind: 'pit', x: z.x, y: z.y, r: z.r * 0.8, life: 4 }); this.fx('crack'); }
             }
+            // A dropped mark still draws the random numbers its glass would have, so every later
+            // roll in the fight, and so every other hazard, stays where it was.
+            if (z.kind === 'missed' && z.life <= 0) { for (let k = 0; k < 9; k++) { this.rng.range(0, 1); } }
             if (z.life <= 0) { this.zones.splice(i, 1); }
         }
     }
