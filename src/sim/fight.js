@@ -115,6 +115,7 @@ export class Fight
         }
         this.pillars = A.pillars.map(p => ({ ...p }));
         this.shafts = A.shafts.map(s => ({ ...s, dousedT: 0 }));
+        this.spoutSpots = this.floor ? this.findSpoutSpots() : [];
     }
 
     setupHazard ()
@@ -250,7 +251,7 @@ export class Fight
             if (wr.t > 0) { continue; }
             for (let n = 0; n < wr.n; n++)
             {
-                if (wr.type === 'leadspout') { const s = this.wallSpot(); this.pending.push({ type: wr.type, x: s.x, y: s.y }); continue; }
+                if (wr.type === 'leadspout') { const s = this.wallSpot(); if (s) { this.pending.push({ type: wr.type, x: s.x, y: s.y }); } continue; }
                 const spread = wr.type === 'shardling' ? 28 : 70;
                 this.pending.push({ type: wr.type, x: clamp(wr.x + this.rng.range(-spread, spread), 60, this.W - 60), y: clamp(wr.y + this.rng.range(-spread, spread), 60, this.H - 60) });
             }
@@ -274,40 +275,80 @@ export class Fight
             const y = edge === 0 ? m : edge === 2 ? this.H - m : this.rng.range(m, this.H - m);
             if (Math.hypot(x - p.x, y - p.y) > 320 && !this.blocked(x, y, 30)) { return { x, y }; }
         }
-        return { x: m, y: m };
+        if (!this.floor) { return { x: m, y: m }; }
+        // Painted room: its corners are off the floor, so take the open floor spot farthest from him.
+        let best = null;
+        for (let y = m; y <= this.H - m; y += 40)
+        {
+            for (let x = m; x <= this.W - m; x += 40)
+            {
+                const d = Math.hypot(x - p.x, y - p.y);
+                if ((!best || d > best.d) && !this.blocked(x, y, 30)) { best = { x, y, d }; }
+            }
+        }
+        return best ? { x: best.x, y: best.y } : { x: p.x, y: p.y };
     }
 
-    // Leadspouts cling to the walls.
+    // Leadspouts cling to the walls. Returns null when a painted room has nowhere to put one.
     wallSpot ()
     {
+        const p = this.player;
+        const away = (s) => Math.hypot(s.x - p.x, s.y - p.y);
         if (this.floor)
         {
             // Painted room: a spot just inside a random stretch of the floor's outline.
-            const F = this.floor;
             for (let tries = 0; tries < 30; tries++)
             {
-                const i = this.rng.int(0, F.length - 1);
-                const a = F[i]; const b = F[(i + 1) % F.length]; const u = this.rng.range(0.15, 0.85);
-                // Only real walls: not the open picture edge (the room goes on past it), not tiny nooks.
-                const edgeOfPicture = (a.y >= this.H - 2 && b.y >= this.H - 2) || (a.x >= this.W - 2 && b.x >= this.W - 2) || (a.x <= 2 && b.x <= 2);
-                if (edgeOfPicture || Math.hypot(b.x - a.x, b.y - a.y) < 120) { continue; }
-                let x = a.x + (b.x - a.x) * u; let y = a.y + (b.y - a.y) * u;
-                const nx = -(b.y - a.y); const ny = b.x - a.x; const l = Math.hypot(nx, ny) || 1;
-                for (const sgn of [ 1, -1 ]) { const tx = x + sgn * nx / l * 22; const ty = y + sgn * ny / l * 22; if (!this.blocked(tx, ty, 14)) { x = tx; y = ty; break; } }
-                // Not on the wall behind a pillar: the pillar would cover it, or it would look stuck to the pillar.
-                const hidden = this.pillars.some(c => c.tall && y < c.y + c.r && Math.abs(x - c.x) < c.r * 1.3 + 60)
-                    || (this.arena.noSpout || []).some(b => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1);
-                if (!hidden && !this.blocked(x, y, 14) && Math.hypot(x - this.player.x, y - this.player.y) > 200) { return { x, y }; }
+                const i = this.rng.int(0, this.floor.length - 1);
+                const s = this.spoutSpotOn(i, this.rng.range(0.15, 0.85));
+                if (s && away(s) > 200) { return s; }
             }
+            // Unlucky: pick from the spots known to work, or the farthest one if he is near them all.
+            if (!this.spoutSpots.length) { return null; }
+            const far = this.spoutSpots.filter(s => away(s) > 200);
+            const s = far.length ? this.rng.pick(far) : this.spoutSpots.reduce((a, b) => away(b) > away(a) ? b : a);
+            return { x: s.x, y: s.y };
         }
         for (let tries = 0; tries < 30; tries++)
         {
             const edge = this.rng.int(0, 3);
             const x = edge === 1 ? this.W - WALL - 16 : edge === 3 ? WALL + 16 : this.rng.range(120, this.W - 120);
             const y = edge === 0 ? WALL + 16 : edge === 2 ? this.H - WALL - 16 : this.rng.range(120, this.H - 120);
-            if (!this.enemies.some(e => e.type === 'leadspout' && Math.hypot(e.x - x, e.y - y) < 120) && Math.hypot(x - this.player.x, y - this.player.y) > 200) { return { x, y }; }
+            if (!this.enemies.some(e => e.type === 'leadspout' && Math.hypot(e.x - x, e.y - y) < 120) && Math.hypot(x - p.x, y - p.y) > 200) { return { x, y }; }
         }
         return { x: this.W / 2, y: WALL + 16 };
+    }
+
+    // The Leadspout spot on stretch i of a painted floor's outline, u of the way along it, or null
+    // if one can't hang there.
+    spoutSpotOn (i, u)
+    {
+        const F = this.floor;
+        const a = F[i]; const b = F[(i + 1) % F.length];
+        // Only real walls: not the open picture edge (the room goes on past it), not tiny nooks.
+        const edgeOfPicture = (a.y >= this.H - 2 && b.y >= this.H - 2) || (a.x >= this.W - 2 && b.x >= this.W - 2) || (a.x <= 2 && b.x <= 2);
+        if (edgeOfPicture || Math.hypot(b.x - a.x, b.y - a.y) < 120) { return null; }
+        let x = a.x + (b.x - a.x) * u; let y = a.y + (b.y - a.y) * u;
+        const nx = -(b.y - a.y); const ny = b.x - a.x; const l = Math.hypot(nx, ny) || 1;
+        for (const sgn of [ 1, -1 ]) { const tx = x + sgn * nx / l * 22; const ty = y + sgn * ny / l * 22; if (!this.blocked(tx, ty, 14)) { x = tx; y = ty; break; } }
+        // Not on the wall behind a pillar: the pillar would cover it, or it would look stuck to the pillar.
+        const hidden = this.pillars.some(c => c.tall && y < c.y + c.r && Math.abs(x - c.x) < c.r * 1.3 + 60)
+            || (this.arena.noSpout || []).some(q => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1);
+        return hidden || this.blocked(x, y, 14) ? null : { x, y };
+    }
+
+    // Every spot that works, about 40 units apart along the walls.
+    findSpoutSpots ()
+    {
+        const out = [];
+        const F = this.floor;
+        for (let i = 0; i < F.length; i++)
+        {
+            const a = F[i]; const b = F[(i + 1) % F.length];
+            const n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.y - a.y) * 0.7 / 40));
+            for (let k = 0; k <= n; k++) { const s = this.spoutSpotOn(i, 0.15 + 0.7 * k / n); if (s) { out.push(s); } }
+        }
+        return out;
     }
 
     blocked (x, y, r)

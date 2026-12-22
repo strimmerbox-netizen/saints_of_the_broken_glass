@@ -232,7 +232,8 @@ export const ARENAS = {
             { key: 'pillar3', x: 1046, y: 0, sortY: 396 }, { key: 'heap1', x: 560, y: 359, sortY: 440 },
             { key: 'heap2', x: 972, y: 431, sortY: 485 }, { key: 'heap3', x: 362, y: 494, sortY: 545 },
             { key: 'pews', x: 83, y: 416, sortY: 595 } ],
-        noSpout: [ [ 80, 410, 370, 600 ] ]
+        // The left pews and the strip of open floor in front of them: there is no wall there to hang on.
+        noSpout: [ [ 0, 410, 370, 640 ] ]
     }),
     tower: {
         name: 'The Bell Tower', hazard: 'none',

@@ -35,6 +35,16 @@ npm run sim -- 20
 
 Plays 20 runs for each tool and strategy (random, greedy, Aurel only, Cendre only, defensive, no upgrades) and prints win rate, depth reached, run time, the tool's share of damage, what killed the bots, and the win rate with and without each Pane, Roundel and temper. Outliers are flagged.
 
+```
+npm run fights -- 100
+```
+
+Plays the nearest bot through 100 single fights in each painted room, on the same seeds every time, and prints how long the last enemies take, damage taken and Leadspout placement. Run it before and after a change to compare.
+
+## Seeded replay
+
+`tests/replay.test.js` plays 20 recorded fights, the same fights with the bot, and six whole bot runs. Each must end in exactly the stored state, including the random generator's position. After a change that is meant to alter fights, run `npm run replay:record` and say in the pull request what changed and why.
+
 ## Development
 
 ```
