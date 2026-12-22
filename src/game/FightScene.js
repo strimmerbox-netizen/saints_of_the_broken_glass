@@ -50,6 +50,8 @@ export class FightScene extends Phaser.Scene
         if (opts.kind !== 'boss') { opts.arena = roomFor(this.run, opts.arena); }
         opts.zoom = ZOOM;
         this.f = new Fight(opts);
+        this.savedHealth = this.f.player.integrity;
+        this.savedAt = 0;
         // A button still held from the screen before (a reward click, the end of the last fight)
         // must be let go once before the beam fires.
         this.f.player.beamLocked = true;
@@ -107,8 +109,11 @@ export class FightScene extends Phaser.Scene
         const onPad = () => this.updateHelp();
         if (this.input.gamepad) { this.input.gamepad.on('connected', onPad); this.events.once('shutdown', () => this.input.gamepad.off('connected', onPad)); }
         // A phone call or a switched tab pauses the fight instead of letting it run on.
-        this.onHide = () => { if (document.hidden && !this.paused && (!this.f.over || this.exitMode)) { this.togglePause(); } };
+        this.onHide = () => { if (document.hidden) { this.checkpoint(); } if (document.hidden && !this.paused && (!this.f.over || this.exitMode)) { this.togglePause(); } };
         document.addEventListener('visibilitychange', this.onHide);
+        const onLeave = () => this.checkpoint();
+        window.addEventListener('pagehide', onLeave);
+        this.events.once('shutdown', () => window.removeEventListener('pagehide', onLeave));
         this.events.once('shutdown', () =>
         {
             this.sfx.setHum(false);
@@ -304,28 +309,31 @@ export class FightScene extends Phaser.Scene
                 it(240, 'Resume', () => this.togglePause()),
                 it(306, 'Options', () => this.openOptions()),
                 it(372, 'Save and quit', () => this.saveAndQuit()),
-                it(438, 'Give up this run', () => { this.run.result = 'shattered'; this.run.lastHitBy = 'giving up'; this.scene.start('Choice', { mode: 'summary' }); })
+                it(438, 'Give up this run', () => { this.run.result = 'shattered'; this.run.lastHitBy = 'giving up'; R.settle(this.run); this.scene.start('Choice', { mode: 'summary' }); })
             ], { depth: 40 });
             Object.assign(this.pauseMenu.items[3], { ink: '#a8685a', inkOn: '#ffb4a0' });
-            const note = this.exitMode ? 'This room is won. Save and quit keeps the win.' : 'Save and quit brings you back to the start of this room.';
+            const note = this.exitMode ? 'This room is won. Save and quit keeps the win.' : 'Save and quit brings you back to the start of this room. Lost Integrity stays lost.';
             this.pauseNote = this.add.text(W / 2, 545, note, { fontFamily: FONT, fontStyle: 'italic', fontSize: '16px', color: '#9a9284' }).setOrigin(0.5, 0).setDepth(41);
             this.pauseMenu.cool = 0.2;
         }
         else { this.closePause(); }
     }
 
-    // Mid-fight the save still points at the start of this room. Once the room is won, the
-    // save moves past it (to the reward, or the map) so quitting on the way to the door
-    // doesn't throw the win away.
+    // Mid-fight the save points at the start of this room, with the health he has left. Once the
+    // room is won, onEnd has already saved past it (to the reward, or the map).
     saveAndQuit ()
     {
-        if (this.exitMode)
-        {
-            const run = this.run;
-            run.pending = this.reward ? { scene: 'Choice', data: { mode: this.reward.type, reward: this.reward } } : null;
-            R.save(run);
-        }
+        this.checkpoint();
         this.scene.start('Title');
+    }
+
+    // Writes his health to the save, so closing the page can't undo the damage taken.
+    checkpoint ()
+    {
+        if (this.f.over) { return; }
+        this.savedHealth = this.f.player.integrity;
+        this.savedAt = this.time.now;
+        R.checkpoint(this.run, this.savedHealth);
     }
 
     closePause ()
@@ -387,6 +395,8 @@ export class FightScene extends Phaser.Scene
             }
             if (stepped) { this.dashPress = false; this.flarePress = false; this.toolPress = false; }
             if (f.over) { this.onEnd(); }
+            // A crash or a dead battery gives no warning, so damage is also saved as it happens.
+            else if (Math.abs(f.player.integrity - this.savedHealth) >= 1 && this.time.now - this.savedAt > 250) { this.checkpoint(); }
         }
         else if (this.exitMode)
         {
@@ -418,6 +428,10 @@ export class FightScene extends Phaser.Scene
         const run = this.run;
         const jBefore = run.jewels;
         this.reward = R.finishFight(run, f);
+        // Saved now, not after the animation or the walk to the door: a finished run is over, and
+        // a won room comes back at its reward.
+        if (run.result) { R.settle(run); }
+        else { R.saveAt(run, this.reward ? { scene: 'Choice', data: { mode: this.reward.type, reward: this.reward } } : null); }
         this.music.fightEnd(f.over);
         this.endT = 1.6;
         this.sfx.setHum(false);

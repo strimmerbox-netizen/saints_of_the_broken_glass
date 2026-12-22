@@ -571,7 +571,7 @@ export class ChoiceScene extends Screen
             return { title: p.name, body, color: colorOf(p.saint === 'tracery' ? 'aurel' : p.saint), shape: shapeOf(p.saint === 'tracery' ? 'aurel' : p.saint), onPick: () => { R.takePane(run, id); this.back(); } };
         }));
         items.push({ x: 380, y: 520, w: 250, h: 64, small: true, title: `Reroll (${ECONOMY.rerollPrice} Jewels)`, body: '', disabled: run.jewels < ECONOMY.rerollPrice, color: 0x9aa1ad,
-            onPick: () => { const o = R.reroll(run, saint); if (o) { this.scene.restart({ mode: 'pane', reward: { saint, options: o } }); } } });
+            onPick: () => { const o = R.reroll(run, saint); if (o) { const data = { mode: 'pane', reward: { type: 'pane', saint, options: o } }; R.saveAt(run, { scene: 'Choice', data }); this.scene.restart(data); } } });
         items.push({ x: 650, y: 520, w: 250, h: 64, small: true, title: 'Skip (+10 Jewels)', body: '', color: 0x9aa1ad, onPick: () => { run.jewels += 10; this.back(); } });
         this.menu(items);
     }
@@ -623,7 +623,7 @@ export class ChoiceScene extends Screen
         this.title(ev.title, ev.text);
         const items = ev.options.map((o, i) => ({
             x: 240, y: 200 + i * 110, w: 800, h: 90, small: true, title: o.label, body: '', color: 0x9aa1ad,
-            onPick: () => { const msg = R.resolveEvent(run, ev, i); this.m.destroy(); this.m = null; this.result(msg); }
+            onPick: () => { const msg = R.resolveEvent(run, ev, i); R.saveAt(run, null); this.m.destroy(); this.m = null; this.result(msg); }
         }));
         this.menu(items);
     }
@@ -637,10 +637,9 @@ export class ChoiceScene extends Screen
     summary ()
     {
         const run = this.run;
-        R.clearSave();
+        R.settle(run);
         const s = run.stats;
         const won = run.result === 'won';
-        R.updateMeta(m => { if (won) { m.wins += 1; } m.bestDepth = Math.max(m.bestDepth, run.row + 1); });
         this.title(won ? 'The Carillon falls' : 'Carré shattered', won
             ? 'Its bells crack open, and a thread of stolen gold light drifts upward. The prototype ends here.'
             : `Last hit by ${run.lastHitBy}. The borrowed Panes fly home to their saints' windows.`);

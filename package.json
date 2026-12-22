@@ -10,6 +10,7 @@
     "sim": "node scripts/sim.mjs",
     "fights": "node scripts/fights.mjs",
     "aim-check": "node scripts/aim-check.mjs",
+    "save-check": "node scripts/save-check.mjs",
     "replay:record": "node scripts/record-replays.mjs"
   },
   "author": "",

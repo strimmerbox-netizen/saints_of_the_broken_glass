@@ -121,6 +121,7 @@ export function enter (run, col)
 {
     run.row += 1;
     run.col = col;
+    delete run.fightHealth;
     const nd = node(run);
     if (nd.type !== 'fight' && nd.type !== 'elite' && nd.type !== 'boss') { run.clock += 5; }
     return nd;
@@ -128,19 +129,31 @@ export function enter (run, col)
 
 export function node (run) { return run.map[run.row][run.col]; }
 
+// Health a fight in this room starts with. After an abandoned attempt that is the health he left
+// with, never more than he came in with (see checkpoint).
+export function startHealth (run) { return Math.min(run.integrity, run.fightHealth ?? Infinity); }
+
 export function fightOptions (run, fx)
 {
     const nd = node(run);
     return {
         arena: nd.arena, depth: run.row + 1, kind: nd.type, build: buildOf(run),
-        carry: { integrity: run.integrity, maxIntegrity: run.maxIntegrity, ardor: run.ardor },
+        carry: { integrity: startHealth(run), maxIntegrity: run.maxIntegrity, ardor: run.ardor },
         clock: run.clock, seed: rngFor(run, 'fight', run.row, run.col).int(1, 2 ** 30), fx
     };
 }
 
-// Applies a finished fight to the run and returns the reward to offer.
+// Applies a finished fight to the run and returns the reward to offer. A fight counts once:
+// asking again gives the same answer and changes nothing.
 export function finishFight (run, fight)
 {
+    if (fight.reward === undefined) { fight.reward = applyFight(run, fight); }
+    return fight.reward;
+}
+
+function applyFight (run, fight)
+{
+    delete run.fightHealth;
     const nd = node(run);
     const c = fight.carryOut();
     run.integrity = c.integrity;
@@ -438,16 +451,41 @@ export function save (run)
     writeSlot(current, d);
 }
 
+// Saves the run at a screen to come back to, or at the map (pending = null).
+export function saveAt (run, pending)
+{
+    run.pending = pending;
+    save(run);
+}
+
+// During a fight only his health is written, into the stored run, so nothing else gained in an
+// abandoned attempt is kept. The run in memory is not touched.
+export function checkpoint (run, health)
+{
+    const d = slotData();
+    const r = d.run;
+    if (run.result || health <= 0 || !sameRun(r, run) || r.row !== run.row || r.col !== run.col || !r.pending || r.pending.scene !== 'Fight') { return; }
+    r.fightHealth = Math.min(startHealth(run), health);
+    writeSlot(current, d);
+}
+
+// Ends a run that has a result: counts it once and removes it, in a single write.
+export function settle (run)
+{
+    if (!run.result || run.settled) { return; }
+    run.settled = true;
+    const d = slotData();
+    if (run.result === 'won') { d.meta.wins += 1; }
+    d.meta.bestDepth = Math.max(d.meta.bestDepth, run.row + 1);
+    if (sameRun(d.run, run)) { d.run = null; }
+    writeSlot(current, d);
+}
+
+function sameRun (a, b) { return !!a && a.seed === b.seed; }
+
 export function load ()
 {
     return slotData().run;
-}
-
-export function clearSave ()
-{
-    const d = slotData();
-    d.run = null;
-    writeSlot(current, d);
 }
 
 export function eraseSlot (n)
