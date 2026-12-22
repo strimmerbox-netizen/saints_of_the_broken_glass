@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grisaille sound test</title>
+<style>
+body { background: #15131a; color: #ddd; font: 18px sans-serif; padding: 20px; }
+button { display: block; width: 100%; margin: 12px 0; padding: 18px; font-size: 20px; background: #2c2836; color: #eee; border: 1px solid #665; border-radius: 8px; }
+#info { color: #aaa; font-size: 15px; white-space: pre-line; }
+</style>
+</head>
+<body>
+<p>Play each one with headphones for about 20 seconds. Which ones crackle?</p>
+<button id="a">1. Plain audio player (mp3)</button>
+<button id="b">2. Web Audio, same mp3</button>
+<button id="c">3. Web Audio, music made in code (like the game)</button>
+<button id="stop">Stop</button>
+<p id="info"></p>
+<script type="module" src="/src/audiotest.js"></script>
+</body>
+</html>
