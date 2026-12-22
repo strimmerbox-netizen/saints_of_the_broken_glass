@@ -7,7 +7,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "sim": "node scripts/sim.mjs"
+    "sim": "node scripts/sim.mjs",
+    "fights": "node scripts/fights.mjs",
+    "replay:record": "node scripts/record-replays.mjs"
   },
   "author": "",
   "license": "ISC",
