@@ -24,6 +24,7 @@ export function traceBeam (world, ox, oy, angle, opts)
     let remaining = maxLen;
     let bends = 0;
     let reflections = 0;
+    let mirrors = 0;          // reflections off a room's fixed mirrors, not litter or shields
     let lastMirror = null;
     const reflectPts = [];
     const bendPts = [];
@@ -82,7 +83,7 @@ export function traceBeam (world, ox, oy, angle, opts)
         if (kind === 'stone')
         {
             points.push({ x: hx, y: hy });
-            if (target.id !== undefined) { hits.push({ id: target.id, x: hx, y: hy, dx, dy, bendsBefore: bends }); }
+            if (target.id !== undefined) { hits.push({ id: target.id, x: hx, y: hy, dx, dy, bendsBefore: bends, reflectsBefore: reflections, mirrorsBefore: mirrors }); }
             stoppedBy = target;
             break;
         }
@@ -105,7 +106,8 @@ export function traceBeam (world, ox, oy, angle, opts)
             dx -= 2 * dot * nx;
             dy -= 2 * dot * ny;
             reflections++;
-            reflectPts.push({ x: hx, y: hy });
+            if (target.mirror) { mirrors++; }
+            reflectPts.push({ x: hx, y: hy, by: target });
             lastMirror = target;
             x = hx; y = hy;
             continue;
@@ -114,7 +116,7 @@ export function traceBeam (world, ox, oy, angle, opts)
         // Glass: pass through, bending at the point closest to the enemy's center.
         passed.add(target.id);
         lastMirror = null;
-        hits.push({ id: target.id, x: hx, y: hy, dx, dy, bendsBefore: bends });
+        hits.push({ id: target.id, x: hx, y: hy, dx, dy, bendsBefore: bends, reflectsBefore: reflections, mirrorsBefore: mirrors });
         if (opts.stopAtFirst) { points.push({ x: hx, y: hy }); stoppedBy = target; break; }
 
         const along = Math.max(0, (target.x - hx) * dx + (target.y - hy) * dy);
@@ -144,5 +146,5 @@ export function traceBeam (world, ox, oy, angle, opts)
         x = px; y = py;
     }
 
-    return { points, hits, bends, reflections, stoppedBy, reflectPts, bendPts };
+    return { points, hits, bends, reflections, mirrors, stoppedBy, reflectPts, bendPts };
 }

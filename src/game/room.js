@@ -2,6 +2,7 @@
 // Carre can walk behind, a camera that follows him around a room bigger than the screen,
 // a tint taken from the painted floor under his feet, and dust drifting in the window light.
 // ?room=old goes back to the grey-box arenas, ?room=chapel or ?room=nave picks a room. ?zoom=1 shows the whole room at once.
+// ?mirrors=on puts the test mirrors in the Side Chapel; on or off also shows what they did after each fight there.
 import Phaser from 'phaser';
 import { RES } from './res.js';
 import * as R from '../sim/run.js';
@@ -11,6 +12,7 @@ import { VIEW } from '../sim/data.js';
 const Q = new URLSearchParams(location.search);
 export const PAINTED = Q.get('room') !== 'old';
 export const ZOOM = Math.max(1, Math.min(2.5, Number(Q.get('zoom')) || VIEW.zoom));
+export const MIRRORS = Q.get('mirrors');   // 'on', 'off' or null
 const DEBUG = Q.get('debug') === 'room';
 const UI_DEPTH = 9;        // objects at or above this depth are screen space (HUD, menus)
 
@@ -71,6 +73,56 @@ export class Room
         const im = this.scene.add.image(o.x, o.y, `${this.arena.art}_open`).setOrigin(0).setScale(this.arena.imgScale).setDepth(0.5).setAlpha(0);
         this.scene.tweens.add({ targets: im, alpha: 1, duration: 1400, ease: 'Sine.easeOut' });
         return true;
+    }
+
+    // The test mirrors, drawn in code until they earn a painting: polished lead plates on the
+    // window wall, and leaded panels standing on the floor. All reach past the height the beam is
+    // drawn at, so it meets the panel and not the air above it.
+    showMirrors (mirrors, lift)
+    {
+        for (const m of mirrors)
+        {
+            const g = this.scene.add.graphics().setDepth(m.wall ? 0.6 : depthAt((m.ay + m.by) / 2, this.arena.h) + 0.0005);
+            const lo = m.wall ? lift - 34 : 0;
+            const hi = lift + (m.wall ? 34 : 22);
+            // A point u of the way along the mirror and v of the way up it.
+            const at = (u, v) => ({ x: m.ax + (m.bx - m.ax) * u, y: m.ay + (m.by - m.ay) * u - lo - (hi - lo) * v });
+            const quad = (v0, v1) => [ at(0, v0), at(1, v0), at(1, v1), at(0, v1) ];
+            const line = (a, b) => g.lineBetween(a.x, a.y, b.x, b.y);
+            // Darker at the foot, paler at the top, with the window's blue in it.
+            for (let i = 0; i < 8; i++)
+            {
+                g.fillStyle(Phaser.Display.Color.GetColor(48 + 8 * i, 62 + 10 * i, 88 + 12 * i), m.wall ? 0.95 : 0.72);
+                g.fillPoints(quad(i / 8, (i + 1) / 8), true);
+            }
+            // The faint sheen: slanted streaks.
+            for (const [ u, w, a ] of [ [ 0.2, 0.12, 0.28 ], [ 0.38, 0.05, 0.2 ], [ 0.72, 0.08, 0.16 ] ])
+            {
+                g.fillStyle(0xe6f0ff, a); g.fillPoints([ at(u, 0), at(u + w, 0), at(u + w + 0.12, 1), at(u + 0.12, 1) ], true);
+            }
+            if (!m.wall)
+            {
+                g.lineStyle(2, 0x1c212b, 0.9);
+                for (let i = 1; i < 5; i++) { line(at(i / 5, 0), at(i / 5, 1)); }
+                line(at(0, 0.5), at(1, 0.5));
+            }
+            g.lineStyle(5, 0x1c212b, 1); g.strokePoints(quad(0, 1), true, true);
+            g.lineStyle(2, 0xdcebff, 0.95); g.strokePoints(quad(0, 1), true, true);
+            if (m.rubble) { this.drawStones(g, at); }
+        }
+    }
+
+    // The rubble that holds a standing mirror up, at both ends of its foot.
+    drawStones (g, at)
+    {
+        for (const [ u, dx, dy, r ] of [ [ 0.04, -8, 4, 15 ], [ 0.13, 4, 8, 10 ], [ 0.9, -2, 9, 12 ], [ 0.98, 8, 3, 16 ] ])
+        {
+            const o = at(u, 0);
+            const pts = [ [ -1, 0.1 ], [ -0.6, -0.7 ], [ 0.2, -0.95 ], [ 0.9, -0.3 ], [ 1, 0.35 ], [ -0.7, 0.5 ] ].map(([ x, y ]) => ({ x: o.x + dx + x * r, y: o.y + dy + y * r }));
+            g.fillStyle(0x3b3d46, 1); g.fillPoints(pts, true);
+            g.fillStyle(0x565a66, 1); g.fillPoints([ pts[1], pts[2], pts[3], { x: o.x + dx, y: o.y + dy - r * 0.2 } ], true);
+            g.lineStyle(2, 0x15161b, 1); g.strokePoints(pts, true, true);
+        }
     }
 
     // A small blurred copy of the painting. Reading it under Carre's feet tells how much
