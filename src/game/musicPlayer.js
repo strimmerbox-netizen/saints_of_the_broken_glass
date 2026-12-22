@@ -35,9 +35,20 @@ export class MusicPlayer
         this.filter = c.createBiquadFilter();
         this.filter.type = 'lowpass';
         this.filter.frequency.value = 20000;
+        // Below 90 Hz goes: phone speakers can't play it and distort trying. Then a limiter
+        // catches peaks before they can clip, whatever the real stems turn out to be.
+        const hp = c.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 90;
+        const lim = c.createDynamicsCompressor();
+        lim.threshold.value = -6;
+        lim.knee.value = 3;
+        lim.ratio.value = 20;
+        lim.attack.value = 0.003;
+        lim.release.value = 0.25;
         this.master = c.createGain();
         this.master.gain.value = this.level();
-        this.filter.connect(this.master).connect(c.destination);
+        this.filter.connect(hp).connect(lim).connect(this.master).connect(c.destination);
         this.apply();
     }
 
