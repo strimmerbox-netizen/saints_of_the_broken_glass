@@ -1250,7 +1250,8 @@ export class Fight
             }
 
             if (e.boss) { continue; }
-            if (e.state !== 'charge' && e.type !== 'leadspout') { [ tx, ty ] = this.steer(e, tx, ty); }
+            if (e.type === 'fallen') { [ tx, ty ] = this.wayTo(e, gx, gy, Math.hypot(tx, ty)); }
+            else if (e.state !== 'charge' && e.type !== 'leadspout') { [ tx, ty ] = this.steer(e, tx, ty); }
             if (p.dashT <= 0 && e.state !== 'charge') { pushCircleFromCircle(e, e.r, p.x, p.y, p.r - 2); }
             const t = Math.min(1, turn * dt);
             e.vx += (tx - e.vx) * t;
@@ -1311,6 +1312,85 @@ export class Fight
             }
         }
         return [ tx, ty ];
+    }
+
+    // The Fallen Effigy's way to a point. It is too wide for some gaps in the Nave and too slow to
+    // get past a pillar before steer() changes its mind, so it plans a whole route on a coarse grid.
+    // Where it can't fit, it goes to the nearest spot it can reach. Uses no random numbers.
+    wayTo (o, x, y, sp)
+    {
+        if (sp < 1) { return [ 0, 0 ]; }
+        if (!(o.wayT > this.time))
+        {
+            o.wayT = this.time + 0.5;
+            o.way = this.clearWay(o.x, o.y, x, y, o.r) ? null : this.route(o, x, y);
+        }
+        const to = o.way || { x, y };
+        const d = Math.hypot(to.x - o.x, to.y - o.y);
+        return d < 4 ? [ 0, 0 ] : [ (to.x - o.x) / d * sp, (to.y - o.y) / d * sp ];
+    }
+
+    clearWay (ax, ay, bx, by, r)
+    {
+        const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 10);
+        for (let k = 1; k <= n; k++) { if (this.solidAt(ax + (bx - ax) * k / n, ay + (by - ay) * k / n, r)) { return false; } }
+        return true;
+    }
+
+    // The first point to walk to on the shortest route from o to (x, y), or null if o has no room to move.
+    route (o, x, y)
+    {
+        const S = 20;
+        const W = Math.ceil(this.W / S);
+        const H = Math.ceil(this.H / S);
+        const at = (i) => ({ x: (i % W + 0.5) * S, y: (Math.floor(i / W) + 0.5) * S });
+        // Nothing solid moves during a fight, so each spot is only checked once per size of enemy.
+        const grids = this.grids ??= new Map();
+        if (!grids.has(o.r)) { grids.set(o.r, Uint8Array.from({ length: W * H }, (_, i) => { const c = at(i); return this.solidAt(c.x, c.y, o.r) ? 1 : 0; })); }
+        const solid = grids.get(o.r);
+
+        let start = -1; let near = Infinity;
+        for (let i = 0; i < solid.length; i++)
+        {
+            if (solid[i]) { continue; }
+            const d = Math.hypot((i % W + 0.5) * S - o.x, (Math.floor(i / W) + 0.5) * S - o.y);
+            if (d < near) { near = d; start = i; }
+        }
+        if (start < 0) { return null; }
+
+        // Shortest walk from the start to every spot, 5 units a step or 7 on a diagonal.
+        const from = new Int32Array(solid.length).fill(-1);
+        const cost = new Int32Array(solid.length).fill(1e9);
+        const rows = [ [ start ] ];
+        cost[start] = 0;
+        let goal = start; let best = Infinity;
+        for (let c = 0; c < rows.length; c++)
+        {
+            for (const i of rows[c] || [])
+            {
+                if (cost[i] !== c) { continue; }
+                const cx = i % W; const cy = Math.floor(i / W);
+                const d = Math.hypot((cx + 0.5) * S - x, (cy + 0.5) * S - y);
+                if (d < best) { best = d; goal = i; }
+                for (let dy = -1; dy <= 1; dy++)
+                {
+                    for (let dx = -1; dx <= 1; dx++)
+                    {
+                        const nx = cx + dx; const ny = cy + dy; const j = ny * W + nx;
+                        if (nx < 0 || ny < 0 || nx >= W || ny >= H || solid[j]) { continue; }
+                        if (dx && dy && (solid[cy * W + nx] || solid[ny * W + cx])) { continue; }
+                        const g = c + (dx && dy ? 7 : 5);
+                        if (g < cost[j]) { cost[j] = g; from[j] = i; (rows[g] ??= []).push(j); }
+                    }
+                }
+            }
+        }
+
+        // Head for the farthest spot on the route it can walk straight to. In a tight place that can be
+        // none of them, so it lines up with the start spot, then takes the route one spot at a time.
+        let next = start;
+        for (let i = goal; i !== start; i = from[i]) { const c = at(i); if (this.clearWay(o.x, o.y, c.x, c.y, o.r)) { return c; } next = i; }
+        return at(near < 5 ? next : start);
     }
 
     solidAt (x, y, r)

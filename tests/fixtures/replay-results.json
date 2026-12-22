@@ -228,33 +228,33 @@
    "over": null,
    "time": 45.1,
    "player": [
-    807.448,
-    319.168
+    777.845,
+    311.165
    ],
-   "integrity": 4698,
+   "integrity": 4671,
    "ardor": 0,
-   "enemies": 15,
-   "kills": 37,
-   "damage": 1545.385,
-   "taken": 302,
+   "enemies": 17,
+   "kills": 35,
+   "damage": 1502.704,
+   "taken": 329,
    "nextRandom": 0.5203279028646648,
-   "trace": "69cc50d61cd84bec"
+   "trace": "2fc5865587691795"
   },
   "16 paintedNave elite": {
    "over": null,
    "time": 45.1,
    "player": [
-    1490.045,
-    698.855
+    1393.252,
+    516.124
    ],
-   "integrity": 4917,
-   "ardor": 28,
-   "enemies": 23,
-   "kills": 17,
-   "damage": 812.2,
-   "taken": 83,
-   "nextRandom": 0.8332329466938972,
-   "trace": "ebfa04eaac383944"
+   "integrity": 4833,
+   "ardor": 0,
+   "enemies": 29,
+   "kills": 12,
+   "damage": 1360.975,
+   "taken": 167,
+   "nextRandom": 0.28966351319104433,
+   "trace": "b915d134cea17bd2"
   },
   "17 painted elite": {
    "over": null,
@@ -550,33 +550,33 @@
    "over": null,
    "time": 45.017,
    "player": [
-    768.311,
-    559.39
+    730.591,
+    279.662
    ],
-   "integrity": 4940,
-   "ardor": 66.333,
+   "integrity": 4874,
+   "ardor": 57.333,
    "enemies": 4,
-   "kills": 46,
-   "damage": 2668.795,
-   "taken": 60,
-   "nextRandom": 0.3466585027053952,
-   "trace": "370ee2e8de01dac3"
+   "kills": 48,
+   "damage": 3053.076,
+   "taken": 126,
+   "nextRandom": 0.20744071854278445,
+   "trace": "36a5fb051cafc399"
   },
   "16 paintedNave elite": {
    "over": null,
    "time": 45.017,
    "player": [
-    1204.226,
-    563.909
+    1569.258,
+    604.912
    ],
-   "integrity": 5000,
-   "ardor": 62.333,
-   "enemies": 14,
+   "integrity": 4954,
+   "ardor": 83.667,
+   "enemies": 15,
    "kills": 27,
-   "damage": 1693.3,
-   "taken": 0,
-   "nextRandom": 0.28966351319104433,
-   "trace": "c0e462964158aaf8"
+   "damage": 2396.905,
+   "taken": 46,
+   "nextRandom": 0.41340678674168885,
+   "trace": "7c4e22bf05012995"
   },
   "17 painted elite": {
    "over": null,
