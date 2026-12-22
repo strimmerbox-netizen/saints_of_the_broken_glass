@@ -4,13 +4,13 @@ import { Fight, STEP, shieldSeg } from '../sim/fight.js';
 import { W, H, WALL, PLAYER, LIGHT, ENEMIES, ARENAS, SAINTS, PANES, ROUNDELS, TOOLS, clockLevel } from '../sim/data.js';
 import * as R from '../sim/run.js';
 import { LIT, Lit, preloadLit } from './lit.js';
-import { PAINTED, Room, ZOOM, roomFor, preloadRoom } from './room.js';
+import { PAINTED, MIRRORS, Room, ZOOM, roomFor, preloadRoom } from './room.js';
 import { fitScene, px, py, loadBar } from './res.js';
 import { Menu, glassPane, sfxOf, musicOf, bar, fmtTime, drawShape, FONT, UI_FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
 import { Hud, preloadHud } from './hud.js';
 import { Foes, preloadFoes } from './foes.js';
 import { aimPoint, raise, bandOf, splitByBand } from '../aim.js';
-import { depthAt } from './depth.js';
+import { depthAt, mirrorLayers } from './depth.js';
 import { ToolArt, preloadTools, TOOL_ART } from './tools.js';
 import { loadSettings, fxVolume, flashLevel } from './settings.js';
 
@@ -49,7 +49,9 @@ export class FightScene extends Phaser.Scene
         const opts = R.fightOptions(this.run, (name, d) => this.onFx(name, d));
         if (opts.kind !== 'boss') { opts.arena = roomFor(this.run, opts.arena); }
         opts.zoom = ZOOM;
+        opts.mirrors = MIRRORS === 'on';
         this.f = new Fight(opts);
+        if (this.f.mirrors.length) { this.f.arena = { ...this.f.arena, layers: [ ...this.f.arena.layers, ...mirrorLayers(this.f.mirrors) ] }; }
         this.savedHealth = this.f.player.integrity;
         this.savedAt = 0;
         // A button still held from the screen before (a reward click, the end of the last fight)
@@ -63,12 +65,13 @@ export class FightScene extends Phaser.Scene
         this.gDyn = this.add.graphics().setDepth(2);
         // The beam gets one layer for each strip of floor between the painted cut-outs, so a pillar
         // or a heap hides it only where it really runs behind.
-        this.beamCuts = (this.arena.layers || []).map(l => l.sortY).filter(y => y < this.f.H).sort((a, b) => a - b);
+        this.beamCuts = (this.f.arena.layers || []).map(l => l.sortY).filter(y => y < this.f.H).sort((a, b) => a - b);
         this.gBeam = [ 2.01, ...this.beamCuts.map(y => depthAt(y, this.f.H) + 0.0006) ].map(d => this.add.graphics().setDepth(d));
         this.gHud = this.add.graphics().setDepth(10);
         this.room = this.arena.art ? new Room(this, this.arena) : null;
         if (!this.room) { this.drawStatic(); }
         this.lit = LIT ? new Lit(this, this.room) : null;
+        if (this.room) { this.room.showMirrors(this.f.mirrors, this.beamLift()); }
         this.foes = new Foes(this);
         this.toolArt = new ToolArt(this);
         this.litDt = 0;
@@ -437,10 +440,20 @@ export class FightScene extends Phaser.Scene
         this.sfx.setHum(false);
         if (f.over === 'cleared')
         {
+            if (MIRRORS && f.arenaId === 'painted') { this.showTally(); }
             this.txtBig.setText(f.kind === 'boss' ? 'The Carillon Falls' : `Cleared  ${fmtTime(f.time)}\n+${run.jewels - jBefore} Jewels`);
         }
         else { this.txtBig.setText('Carré Shattered'); }
         if (f.over === 'cleared' && f.kind !== 'boss' && !run.result && this.arena.exit) { this.openExit(); }
+    }
+
+    // For the mirror playtest: what the beam did, after each Side Chapel fight.
+    showTally ()
+    {
+        const c = this.f.tally;
+        const n = (v) => `${Math.round(100 * v / (c.dealt || 1))}%`;
+        this.add.text(W / 2, H / 2 + 60, `Mirrors ${MIRRORS}. Beam damage after a mirror ${n(c.mirrored)}, after a bend ${n(c.bent)}`, { fontFamily: UI_FONT, fontSize: '20px', color: '#d8cfbd' })
+            .setOrigin(0.5).setShadow(0, 2, '#000000', 4, false, true).setDepth(21);
     }
 
     // The painted door swings open: the room fades to Gemini's open-door repaint around it.

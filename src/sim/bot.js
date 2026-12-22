@@ -4,11 +4,24 @@ import { PANES, ROUNDELS } from './data.js';
 import * as R from './run.js';
 import { Fight } from './fight.js';
 import { traceBeam } from '../beam.js';
-import { LIGHT } from './data.js';
+import { planShot, shaky } from './planner.js';
 
-// Fight bot: charge in shafts, kite the crowd, beam the nearest threat, dash through danger.
-export function botInput (f, mem)
+// How a bot fights, chosen separately from how it picks upgrades (STRATEGIES).
+// low, full: it goes to a shaft of light below `low` Ardor and leaves at `full`. space: how close,
+// past an enemy's own radius, it lets one come. plan: it looks for the best shot (planner.js)
+// instead of aiming at the nearest enemy. delay: how many seconds late it acts on a plan. error: how many
+// degrees off its aim is, on average.
+export const FIGHT_STYLES = {
+    nearest: { low: 18, full: 85, space: 90 },
+    geometric: { low: 18, full: 85, space: 90, plan: true },
+    imperfect: { low: 18, full: 85, space: 90, plan: true, delay: 0.25, error: 4 },
+    aggressive: { low: 4, full: 60, space: 40, plan: true }
+};
+
+// Fight bot: charge in shafts, kite the crowd, beam the best target, dash through danger.
+export function botInput (f, mem, style = 'nearest')
 {
+    const S = FIGHT_STYLES[style];
     const p = f.player;
     const live = f.enemies.filter(e => !e.dead && e.spawnT <= 0);
     let mx = 0;
@@ -30,7 +43,7 @@ export function botInput (f, mem)
         const d = Math.hypot(sh.x + sh.w / 2 - p.x, sh.y + sh.h / 2 - p.y) + (sh.lens ? 150 : 0);
         if (d < sdist) { sdist = d; shaft = sh; }
     }
-    const needLight = p.ardor < 18 || (mem.charging && p.ardor < 85);
+    const needLight = p.ardor < S.low || (mem.charging && p.ardor < S.full);
     mem.charging = needLight;
     if (needLight && shaft)
     {
@@ -47,7 +60,7 @@ export function botInput (f, mem)
         const dx = p.x - e.x;
         const dy = p.y - e.y;
         const d = Math.hypot(dx, dy) || 1;
-        const reach = e.boss ? 0 : e.r + 90;
+        const reach = e.boss ? 0 : e.r + S.space;
         if (d < reach) { const k = (reach - d) / reach * (e.state === 'windup' ? 2.5 : 1.2); mx += dx / d * k; my += dy / d * k; }
         if ((e.state === 'windup' && d < 90) || (e.state === 'charge' && d < 140)) { danger = true; }
     }
@@ -95,14 +108,21 @@ export function botInput (f, mem)
     if (target && (target.elite || target.type === 'wraith' || target.boss)) { sorted.unshift(target); }
     const world = f.beamWorld();
     let seen = null;
-    for (const e of sorted.slice(0, 6))
+    const shot = S.plan ? planShot(f, mem, S) : null;
+    if (shot) { seen = shot.first; aim = shot.aim; }
+    else for (const e of sorted.slice(0, 6))
     {
         const a = Math.atan2(e.y - p.y, e.x - p.x);
-        const tr = traceBeam(world, p.x, p.y, a, LIGHT.beam);
+        const tr = traceBeam(world, p.x, p.y, a, f.beamRules);
         if (tr.hits.some(h => h.id === e.id)) { seen = e; aim = a; break; }
     }
     mem.unseen = seen ? 0 : (mem.unseen || 0) + 1 / 60;
-    if (seen)
+    if (shot)
+    {
+        beam = !needLight;
+        if (!needLight && shot.go) { mx += shot.go.x; my += shot.go.y; }
+    }
+    else if (seen)
     {
         const d = Math.hypot(seen.x - p.x, seen.y - p.y) || 1;
         beam = !needLight && d < 700;
@@ -131,7 +151,7 @@ export function botInput (f, mem)
                     const x = 60 + ((i * 7919 + Math.floor(f.time * 13)) % 997) / 997 * (f.W - 120);
                     const y = 60 + ((i * 104729 + Math.floor(f.time * 7)) % 991) / 991 * (f.H - 120);
                     if (f.blocked(x, y, 20)) { continue; }
-                    const tr = traceBeam(world, x, y, Math.atan2(e.y - y, e.x - x), LIGHT.beam);
+                    const tr = traceBeam(world, x, y, Math.atan2(e.y - y, e.x - x), f.beamRules);
                     if (!tr.hits.some(h => h.id === e.id)) { continue; }
                     const c = Math.hypot(x - p.x, y - p.y);
                     if (!best || c < best.c) { best = { x, y, c }; }
@@ -167,14 +187,15 @@ export function botInput (f, mem)
     }
     // With an empty gauge the beam is dim but still worth holding while walking to the light.
     if (needLight && seen && Math.hypot(seen.x - p.x, seen.y - p.y) < 400 && !f.inShaft(p.x, p.y)) { beam = true; }
+    if (S.error) { aim = shaky(f, mem, aim, S); }
     return { mx, my, aim, beam, dash, flare, tool };
 }
 
-export function playFight (fight, maxTime = 400)
+export function playFight (fight, maxTime = 400, style = 'nearest')
 {
     const mem = {};
     const dt = 1 / 60;
-    while (!fight.over && fight.time < maxTime) { fight.step(dt, botInput(fight, mem)); }
+    while (!fight.over && fight.time < maxTime) { fight.step(dt, botInput(fight, mem, style)); }
     if (!fight.over) { fight.over = 'shattered'; fight.stats.lastHitBy = 'timeout'; }
 }
 
@@ -205,7 +226,7 @@ function best (opts, score, rng)
 
 const TYPE_PREF = { fight: 3, elite: 1, shop: 2, rest: 2, event: 1, boss: 9 };
 
-export function playRun (seed, tool, strategyName, lens = 'clear')
+export function playRun (seed, tool, strategyName, lens = 'clear', style = 'nearest')
 {
     const S = STRATEGIES[strategyName];
     const run = R.newRun(seed, tool, lens);
@@ -232,7 +253,7 @@ export function playRun (seed, tool, strategyName, lens = 'clear')
         if (nd.type === 'fight' || nd.type === 'elite' || nd.type === 'boss')
         {
             const fight = new Fight(R.fightOptions(run));
-            playFight(fight);
+            playFight(fight, 400, style);
             const reward = R.finishFight(run, fight);
             if (reward && !S.skip)
             {

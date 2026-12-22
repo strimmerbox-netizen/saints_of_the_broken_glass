@@ -23,7 +23,7 @@ On phones the game goes full screen on the first tap, and aim assist nudges the 
 - `src/sim/` has no Phaser in it, so the game and the balance bots run the same code.
   - `data.js`: every number and list (Panes, Roundels, tools, enemies, arenas, the clock).
   - `fight.js`: one arena fight. `run.js`: the map, rewards, shop, rest, events and saves.
-  - `bot.js`: fight bots and run strategies for balance testing.
+  - `bot.js`: fight bots and run strategies for balance testing. `planner.js`: how the planning bots pick a shot.
 - `src/game/`: Phaser scenes that draw the sim and read input.
 - `src/feel/`: the feel prototype, unchanged.
 
@@ -40,6 +40,16 @@ npm run fights -- 100
 ```
 
 Plays the nearest bot through 100 single fights in each painted room, on the same seeds every time, and prints how long the last enemies take, damage taken, Leadspout placement and how many attacks started off screen. Add `painted,paintedNave 200 elite` for elite fights. Run it before and after a change to compare.
+
+## Mirror experiment
+
+`?mirrors=on` puts four test mirrors in the Side Chapel, and `?mirrors=off` leaves them out. Either one also shows, after each Side Chapel fight, how much beam damage came after a mirror and after a bend. Without the option the game has no mirrors.
+
+```
+npm run refraction -- 300
+```
+
+Plays the same seeds with mirrors on and off, and with glass bending the beam or not, for four ways of fighting (`FIGHT_STYLES` in `bot.js`, with the shot planning in `planner.js`). Prints the measures and the experiment's five answers. 300 seeds take about 15 minutes on four cores, and 20 take one.
 
 ## Aim check
 

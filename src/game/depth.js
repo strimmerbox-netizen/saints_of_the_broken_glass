@@ -28,6 +28,12 @@ export function depthAt (y, h, x, layers)
     return FLOOR_LO + (FLOOR_HI - FLOOR_LO) * Math.max(0, Math.min(1, key / h));
 }
 
+// A standing mirror's place in that order: its foot is its front line.
+export function mirrorLayers (mirrors)
+{
+    return mirrors.filter(m => !m.wall).map(m => ({ sortY: (m.ay + m.by) / 2, edge: [ { x: m.ax, y: m.ay }, { x: m.bx, y: m.by } ].sort((a, b) => a.x - b.x) }));
+}
+
 function edgeY (e, x)
 {
     if (x <= e[0].x) { return e[0].y; }

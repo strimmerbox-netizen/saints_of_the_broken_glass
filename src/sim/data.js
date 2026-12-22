@@ -157,6 +157,7 @@ function paintedRoom (a)
         exit: a.exit ? { x: a.exit[0] * k, y: a.exit[1] * k } : null,
         door: a.door ? a.door.map(([ x, y ]) => ({ x: x * k, y: y * k })) : null,
         open: a.open ? { x: a.open[0] * k, y: a.open[1] * k } : null,
+        mirrors: (a.mirrors || []).map(m => ({ ...m, ax: m.ax * k, ay: m.ay * k, bx: m.bx * k, by: m.by * k })),
         noSpout: (a.noSpout || []).map(([ x0, y0, x1, y1 ]) => ({ x0: x0 * k, y0: y0 * k, x1: x1 * k, y1: y1 * k }))
     };
 }
@@ -217,7 +218,12 @@ export const ARENAS = {
             { key: 'pillar2', x: 805, y: 0, sortY: 480, edge: [ [ 807, 451 ], [ 885, 480 ], [ 968, 451 ] ] },
             { key: 'pewsL', x: 0, y: 416, sortY: 9999 }, { key: 'pewsB', x: 282, y: 572, sortY: 9999 } ],
         // The floor's edge runs along the pews here; a Leadspout needs stone to cling to, not a pew back.
-        noSpout: [ [ 0, 410, 400, 756 ], [ 275, 565, 730, 756 ] ]
+        noSpout: [ [ 0, 410, 400, 756 ], [ 275, 565, 730, 756 ] ],
+        // The mirror experiment (off unless a fight asks for it). Two polished lead memorial plates
+        // on the window wall, a panel fallen from the great window and held up by rubble, and one
+        // propped against the front pew. The plates sit just inside the wall, so the beam meets them first.
+        mirrors: [ { ax: 562, ay: 163, bx: 682, by: 203, wall: true }, { ax: 1012, ay: 323, bx: 1118, by: 362, wall: true },
+            { ax: 1130, ay: 640, bx: 1250, by: 600, rubble: true }, { ax: 520, ay: 600, bx: 690, by: 676 } ]
     }),
     // Second painted room: a ruined nave two screens wide (Gemini 1493 x 640, Upscayl 4x,
     // stored 2986 wide). The roof broke over the middle, so ceiling rubble lies in heaps.

@@ -9,7 +9,8 @@ export const STEP = 1 / 60;
 
 export class Fight
 {
-    // opts: { arena, depth, kind: 'fight'|'elite'|'boss', build, carry: { integrity, maxIntegrity, ardor }, clock, seed, zoom, fx }
+    // opts: { arena, depth, kind: 'fight'|'elite'|'boss', build, carry: { integrity, maxIntegrity, ardor }, clock, seed, zoom, fx,
+    //         mirrors: use the room's test mirrors, straight: glass doesn't bend the beam (testing only) }
     constructor (opts)
     {
         this.opts = opts;
@@ -32,6 +33,9 @@ export class Fight
         this.over = null;
         this.nextId = 1;
 
+        this.beamRules = opts.straight ? { ...LIGHT.beam, maxGlassBends: 0 } : LIGHT.beam;
+        // Full-power beam seconds, damage, and how much of it came after a reflection, a room mirror, a bend, or a reflection and a bend.
+        this.tally = { time: 0, hits: 0, dealt: 0, reflected: 0, mirrored: 0, bent: 0, both: 0 };
         this.buildGeometry();
 
         const c = opts.carry;
@@ -101,6 +105,8 @@ export class Fight
             { ax: WALL, ay: this.H - WALL, bx: WALL, by: WALL, mat: 'stone' },
             ...A.lead.map(s => ({ ...s, mat: 'lead' }))
         ];
+        this.mirrors = this.opts.mirrors ? (A.mirrors || []).map(m => ({ ...m, mat: 'lead', mirror: true })) : [];
+        this.walls.push(...this.mirrors);
         this.pews = A.pews.map(p => ({ ...p }));
         for (const p of this.pews)
         {
@@ -337,7 +343,8 @@ export class Fight
         // Not on the wall behind a pillar: the pillar would cover it, or it would look stuck to the pillar.
         const hidden = this.pillars.some(c => c.tall && y < c.y + c.r && Math.abs(x - c.x) < c.r * 1.3 + 60)
             || (this.arena.noSpout || []).some(q => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1);
-        return hidden || this.blocked(x, y, 14) ? null : { x, y };
+        // Nor on a mirror, which it would cover.
+        return hidden || this.nearMirror(x, y, 40) || this.blocked(x, y, 14) ? null : { x, y };
     }
 
     // Every spot that works, about 40 units apart along the walls.
@@ -359,8 +366,10 @@ export class Fight
         if (this.floor && (!pointInPolygon(x, y, this.floor) || nearestOnPolygon(x, y, this.floor).d < r)) { return true; }
         for (const c of this.pillars) { if (Math.hypot(x - c.x, y - c.y) < c.r + r) { return true; } }
         for (const p of this.pews) { if (x > p.x - r && x < p.x + p.w + r && y > p.y - r && y < p.y + p.h + r) { return true; } }
-        return false;
+        return this.nearMirror(x, y, r + 3);
     }
+
+    nearMirror (x, y, d) { return this.mirrors.some(m => segmentDistance(x, y, m) < d); }
 
     // Can Carre stand anywhere within r of this point? Looks along 48 directions every 6 units.
     inReach (x, y, r)
@@ -623,8 +632,8 @@ export class Fight
         const p = this.player;
         const L = LENSES[this.build.lens || 'clear'];
         const lens = this.build.lens || 'clear';
-        let opts = LIGHT.beam;
-        if (lens === 'burning') { opts = { ...opts, maxGlassBends: L.bends }; }
+        let opts = this.beamRules;
+        if (lens === 'burning') { opts = { ...opts, maxGlassBends: Math.min(L.bends, opts.maxGlassBends) }; }
         if (lens === 'prism') { opts = { ...opts, maxLen: opts.maxLen * L.lenMul }; }
         if (dim) { opts = { ...opts, maxLen: opts.maxLen * LIGHT.dim.lenMul, maxGlassBends: 0, maxTotal: 0, stopAtFirst: true }; }
         const world = this.beamWorld();
@@ -655,6 +664,7 @@ export class Fight
             const lens = this.build.lens || 'clear';
             const traces = this.beamShape(dim);
             const tr = traces[0];
+            if (!dim) { this.tally.time += dt; }
             // Herald's Gilt: two short gold rays fan out from every bend.
             if (this.has('heraldsGilt') && !dim)
             {
@@ -701,7 +711,8 @@ export class Fight
                     let dmg = LIGHT.beam.dps * dt * mul * (t.ray ? LIGHT.gildRay.dpsMul : 1);
                     if (this.has('prismPride') && h.bendsBefore >= 2) { dmg *= 2; }
                     if (this.has('heraldsGilt') && e.mat === 'glass') { this.glare(e, STATUS.glare.time); }
-                    this.damage(e, dmg, 'beam', h.dx, h.dy, 0.6);
+                    const dealt = this.damage(e, dmg, 'beam', h.dx, h.dy, 0.6);
+                    if (!dim) { this.count(h, dealt, dt); }
                     e.beamContact += dt;
                     if (e.beamContact >= 0.25) { e.beamContact -= 0.25; this.beamHit(e); }
                 }
@@ -755,6 +766,16 @@ export class Fight
                 p.ardor = Math.min(LIGHT.maxArdor, p.ardor + trickle * dt);
             }
         }
+    }
+
+    count (h, dealt, dt)
+    {
+        const c = this.tally;
+        c.hits += dt; c.dealt += dealt;
+        if (h.reflectsBefore) { c.reflected += dealt; }
+        if (h.mirrorsBefore) { c.mirrored += dealt; }
+        if (h.bendsBefore) { c.bent += dealt; }
+        if (h.reflectsBefore && h.bendsBefore) { c.both += dealt; }
     }
 
     // Bronze Peal: a heavy ring rolls from Carre down the beam, hits and shoves what it passes,
@@ -1290,6 +1311,17 @@ export class Fight
         if (sp < 1) { return [ tx, ty ]; }
         const a = Math.atan2(ty, tx);
         const probe = o.r + 26;
+        // A mirror in the way is long and thin: walk to its nearer end, then on past it.
+        for (const m of this.mirrors)
+        {
+            if (m.wall || segmentDistance(o.x + Math.cos(a) * probe, o.y + Math.sin(a) * probe, m) >= o.r + 4) { continue; }
+            const l = Math.hypot(m.bx - m.ax, m.by - m.ay);
+            const ux = (m.bx - m.ax) / l * (o.r + 8); const uy = (m.by - m.ay) / l * (o.r + 8);
+            const ends = [ { x: m.ax - ux, y: m.ay - uy }, { x: m.bx + ux, y: m.by + uy } ].filter(q => !this.solidAt(q.x, q.y, o.r));
+            const d = ends.map(q => Math.hypot(q.x - o.x, q.y - o.y));
+            const i = d[1] < d[0] ? 1 : 0;
+            if (ends.length && d[i] > 4) { return [ (ends[i].x - o.x) / d[i] * sp, (ends[i].y - o.y) / d[i] * sp ]; }
+        }
         if (!this.solidAt(o.x + Math.cos(a) * probe, o.y + Math.sin(a) * probe, o.r)) { o.steerSide = 0; return [ tx, ty ]; }
         // Commit to a way around for a moment, so it doesn't dither against the obstacle.
         if (o.steerT > this.time && !this.solidAt(o.x + Math.cos(o.steerA) * probe, o.y + Math.sin(o.steerA) * probe, o.r))
@@ -1398,11 +1430,7 @@ export class Fight
         if (this.blocked(x, y, r)) { return true; }
         for (const w of this.walls)
         {
-            if (w.mat !== 'lead') { continue; }
-            const vx = w.bx - w.ax;
-            const vy = w.by - w.ay;
-            const t = Math.max(0, Math.min(1, ((x - w.ax) * vx + (y - w.ay) * vy) / (vx * vx + vy * vy)));
-            if (Math.hypot(x - w.ax - vx * t, y - w.ay - vy * t) < r + 4) { return true; }
+            if (w.mat === 'lead' && segmentDistance(x, y, w) < r + 4) { return true; }
         }
         return false;
     }
@@ -1620,9 +1648,10 @@ export class Fight
         }
     }
 
+    // Returns the health actually taken.
     damage (e, amount, source, dx, dy, knock)
     {
-        if (e.dead) { return; }
+        if (e.dead) { return 0; }
         let a = amount;
         if (e.glareT > 0)
         {
@@ -1648,6 +1677,7 @@ export class Fight
             e.killDx = dx; e.killDy = dy; e.killSource = source;
             e.inShaftAtDeath = !!this.inShaft(e.x, e.y);
         }
+        return dealt;
     }
 
     processDeaths ()
@@ -1763,6 +1793,14 @@ function weighted (rng, pool)
 function ring (x, y, r, t, tone, power = 1)
 {
     return { x, y, r, t, total: t, tone, power };
+}
+
+function segmentDistance (x, y, w)
+{
+    const vx = w.bx - w.ax;
+    const vy = w.by - w.ay;
+    const t = Math.max(0, Math.min(1, ((x - w.ax) * vx + (y - w.ay) * vy) / (vx * vx + vy * vy)));
+    return Math.hypot(x - w.ax - vx * t, y - w.ay - vy * t);
 }
 
 function clamp (v, a, b) { return v < a ? a : v > b ? b : v; }
