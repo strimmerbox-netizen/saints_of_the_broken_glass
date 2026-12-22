@@ -24,5 +24,7 @@ const game = new Phaser.Game({
 // off again (a laptop with a touch screen can use both).
 window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') { game.registry.set('touch', true); } }, { passive: true });
 window.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) { game.registry.set('touch', false); } }, { passive: true });
+// The music starts once the effects have an unlocked audio context, whichever input did it.
+game.events.on('step', () => { const m = game.registry.get('music'); if (m) { m.tick(); } });
 window.__game = game;
 document.getElementById('boot')?.remove();

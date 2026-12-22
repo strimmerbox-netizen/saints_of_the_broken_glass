@@ -4,14 +4,14 @@
 import Phaser from 'phaser';
 import { W, H, TOOLS, LENSES } from '../sim/data.js';
 import * as R from '../sim/run.js';
-import { Menu, glassPane, sfxOf, fmtTime, FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
+import { Menu, glassPane, sfxOf, musicOf, fmtTime, FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
 import { fitScene, loadBar } from './res.js';
 import { preloadHud } from './hud.js';
 import { makeGlow, preloadLit } from './lit.js';
 import { PAINTED, preloadRoom } from './room.js';
 import { ARENAS } from '../sim/data.js';
 import { ROUTES } from '../sim/routes.js';
-import { loadSettings, saveSettings, fxVolume } from './settings.js';
+import { loadSettings, saveSettings, fxVolume, musicVolume } from './settings.js';
 
 // The rose window painting (Gemini, Upscayl 4x, stored 2560 x 1440) and a grey cut of each
 // saint's petal. A saint's petal stays grey until that saint is met in the current save:
@@ -200,8 +200,9 @@ export class SplashScene extends Phaser.Scene
         this.card = -1;
         this.t = 0;
         this.skip = false;
-        this.input.on('pointerup', () => { this.skip = true; });
-        this.input.keyboard.on('keydown', () => { this.skip = true; });
+        // The first tap or key also unlocks sound, so the title can open with its music.
+        this.input.on('pointerup', () => { this.skip = true; sfxOf(this).unlock(); });
+        this.input.keyboard.on('keydown', () => { this.skip = true; sfxOf(this).unlock(); });
         this.next();
     }
 
@@ -275,6 +276,7 @@ export class TitleScene extends MenuScreen
             return;
         }
         this.registry.set('savesChosen', true);
+        musicOf(this).want('menu');
         makeGlow(this);
         const meta = R.meta();
         const saved = R.load();
@@ -449,6 +451,7 @@ export class SavesScene extends MenuScreen
     create ()
     {
         fitScene(this);
+        musicOf(this).want('menu');
         R.initSaves();
         roseBackdrop(this);
         heading(this, 'Choose a save');
@@ -639,12 +642,12 @@ export class OptionsScene extends MenuScreen
         const head = (t) => { this.add.text(px + 22, y, t, { fontFamily: TITLE_FONT, fontSize: '30px', color: '#e8c27a' }).setDepth(31); y += 42; };
         const step = (key, lo, hi, d, wrap) => { let v = s[key] + d; if (wrap) { v = v > hi ? lo : v < lo ? hi : v; } s[key] = Math.max(lo, Math.min(hi, v)); saveSettings(); };
         const row = (title, desc, extra) => { items.push({ style: 'row', x: px + 6, y, w: pw - 12, h: 38, size: 20, title, desc, ...extra }); y += 40; };
-        const vol = (key) => ({ slider: () => s[key], onAdjust: (it, d, wrap) => { step(key, 0, 10, d, wrap); sfx.setVolume(fxVolume(s)); } });
+        const vol = (key) => ({ slider: () => s[key], onAdjust: (it, d, wrap) => { step(key, 0, 10, d, wrap); sfx.setVolume(fxVolume(s)); musicOf(this).setVolume(musicVolume(s)); } });
         const flag = (key, on, off) => ({ value: () => s[key] ? on : off, onAdjust: () => { s[key] = !s[key]; saveSettings(); } });
 
         head('Sound');
         row('All sound', 'How loud the whole game is.', vol('volAll'));
-        row('Music', 'How loud the music plays. There is no music yet, so this is ready for when it comes.', vol('volMusic'));
+        row('Music', 'How loud the music plays.', vol('volMusic'));
         row('Effects', 'How loud hits, the beam and the menus are.', vol('volFx'));
         y += 6;
         head('Screen');

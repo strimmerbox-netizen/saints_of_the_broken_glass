@@ -6,7 +6,7 @@ import * as R from '../sim/run.js';
 import { LIT, Lit, preloadLit } from './lit.js';
 import { PAINTED, Room, ZOOM, roomFor, preloadRoom } from './room.js';
 import { fitScene, px, py, loadBar } from './res.js';
-import { Menu, glassPane, sfxOf, bar, fmtTime, drawShape, FONT, UI_FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
+import { Menu, glassPane, sfxOf, musicOf, bar, fmtTime, drawShape, FONT, UI_FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
 import { Hud, preloadHud } from './hud.js';
 import { Foes, preloadFoes } from './foes.js';
 import { ToolArt, preloadTools, TOOL_ART } from './tools.js';
@@ -50,6 +50,8 @@ export class FightScene extends Phaser.Scene
         // must be let go once before the beam fires.
         this.f.player.beamLocked = true;
         this.arena = ARENAS[this.f.arenaId];
+        this.music = musicOf(this);
+        this.music.fightStart(this.f.kind);
 
         this.gStatic = this.add.graphics();
         this.gDyn = this.add.graphics().setDepth(2);
@@ -102,6 +104,7 @@ export class FightScene extends Phaser.Scene
         this.events.once('shutdown', () =>
         {
             this.sfx.setHum(false);
+            this.music.release();
             document.removeEventListener('visibilitychange', this.onHide);
             this.closePause();
             this.optionsOpen = false;
@@ -278,6 +281,7 @@ export class FightScene extends Phaser.Scene
     {
         if (this.f.over || this.optionsOpen) { return; }
         this.paused = !this.paused;
+        this.music.setPaused(this.paused);
         if (this.paused)
         {
             this.pauseG = this.add.graphics().setDepth(39);
@@ -388,6 +392,7 @@ export class FightScene extends Phaser.Scene
         const run = this.run;
         const jBefore = run.jewels;
         this.reward = R.finishFight(run, f);
+        this.music.fightEnd(f.over);
         this.endT = 1.6;
         this.sfx.setHum(false);
         if (f.over === 'cleared')

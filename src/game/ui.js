@@ -2,8 +2,9 @@
 // plus small drawing helpers. Every screen outside a fight is built from this.
 import Phaser from 'phaser';
 import { Sfx } from '../audio.js';
+import { MusicPlayer } from './musicPlayer.js';
 import { px, py } from './res.js';
-import { fxVolume } from './settings.js';
+import { fxVolume, musicVolume } from './settings.js';
 
 // Fonts (SIL Open Font License, bundled through @fontsource, see fonts.js):
 // Grenze Gotisch for names and titles, Alegreya for reading, Alegreya SC for small labels.
@@ -19,6 +20,14 @@ export function sfxOf (scene)
     let s = scene.game.registry.get('sfx');
     if (!s) { s = new Sfx(); s.setVolume(fxVolume()); scene.game.registry.set('sfx', s); }
     return s;
+}
+
+// The music lives in the game registry too, so it carries on across scene changes.
+export function musicOf (scene)
+{
+    let m = scene.game.registry.get('music');
+    if (!m) { m = new MusicPlayer(sfxOf(scene)); m.setVolume(musicVolume()); scene.game.registry.set('music', m); }
+    return m;
 }
 
 export function isTouch (scene)
