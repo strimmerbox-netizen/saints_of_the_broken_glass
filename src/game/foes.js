@@ -18,7 +18,7 @@ const ART = {
     fallen: { keys: [ 'fallen' ], h: 280 },
     carillon: { keys: [ 'carillon' ], h: 330, float: true }
 };
-const WEEPER_H = 92;
+const WEEPER_H = 124;      // shorter than Carre, tall enough for his beam to strike the hood
 // These fly or hang on a wall, so their art sits at the height of the beam, above their floor spot.
 const RAISED = [ 'shardling', 'leadspout' ];
 
