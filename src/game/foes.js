@@ -172,7 +172,7 @@ export class Foes
             {
                 // Rears back with the model while dust falls, then drops it on the floor.
                 im.setFlipX(!toward);
-                if (o.prev === 'dust' && e.state !== 'dust') { o.slamT = 0.3; this.scene.cameras.main.shake(160, 0.006); }
+                if (o.prev === 'dust' && e.state !== 'dust') { o.slamT = 0.3; this.scene.shake(160, 0.006); }
                 o.slamT = Math.max(0, o.slamT - dt);
                 if (e.state === 'dust')
                 {
