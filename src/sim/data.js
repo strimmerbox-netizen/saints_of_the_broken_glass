@@ -45,7 +45,9 @@ export const LENSES = {
 export const STATUS = {
     glare: { time: 4, windupMul: 1.5, beamBonus: 0.25 },                 // doc
     toll: { radius: 90, knock: 460, impact: 14, impactWindow: 0.4 },     // impact is a guess
-    resist: { reset: 10 }                                                // doc: bosses and elites
+    // Elites and the boss: each new Glare lasts half as long as the last (4, 2, 1, 0.5 s). One that
+    // would be shorter than min doesn't land. Resistance clears `reset` seconds after the last that did.
+    resist: { reset: 10, min: 0.5 }                                      // doc
 };
 
 export const SAINTS = {

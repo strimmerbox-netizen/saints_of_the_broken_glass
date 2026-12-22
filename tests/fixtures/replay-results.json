@@ -660,8 +660,8 @@
   "8919 embers greedy": {
    "won": true,
    "depth": 9,
-   "time": 510.75,
-   "kills": 530,
+   "time": 509.6,
+   "kills": 527,
    "taken": 73.2,
    "held": "giltEdge greatBell",
    "roundels": {
@@ -674,9 +674,9 @@
   "16838 shardcast aurel": {
    "won": true,
    "depth": 9,
-   "time": 484.2,
-   "kills": 477,
-   "taken": 41.233,
+   "time": 479.967,
+   "kills": 478,
+   "taken": 56.9,
    "held": "giltEdge sunburst bronzePeal proclamation t:splinter",
    "roundels": {
     "lantern": 1
