@@ -9,6 +9,8 @@ import { fitScene, px, py, loadBar } from './res.js';
 import { Menu, glassPane, sfxOf, musicOf, bar, fmtTime, drawShape, FONT, UI_FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
 import { Hud, preloadHud } from './hud.js';
 import { Foes, preloadFoes } from './foes.js';
+import { aimPoint, raise, bandOf, splitByBand } from '../aim.js';
+import { depthAt } from './depth.js';
 import { ToolArt, preloadTools, TOOL_ART } from './tools.js';
 import { loadSettings, fxVolume, flashLevel } from './settings.js';
 
@@ -42,6 +44,7 @@ export class FightScene extends Phaser.Scene
         this.reward = null;
         this.pauseMenu = null;
         this.padAim = undefined;
+        this.aimAt = null;     // the floor point the mouse aims at, and whose body it is on
         this.exitMode = false;
         const opts = R.fightOptions(this.run, (name, d) => this.onFx(name, d));
         if (opts.kind !== 'boss') { opts.arena = roomFor(this.run, opts.arena); }
@@ -55,6 +58,10 @@ export class FightScene extends Phaser.Scene
 
         this.gStatic = this.add.graphics();
         this.gDyn = this.add.graphics().setDepth(2);
+        // The beam gets one layer for each strip of floor between the painted cut-outs, so a pillar
+        // or a heap hides it only where it really runs behind.
+        this.beamCuts = (this.arena.layers || []).map(l => l.sortY).filter(y => y < this.f.H).sort((a, b) => a - b);
+        this.gBeam = [ 2.01, ...this.beamCuts.map(y => depthAt(y, this.f.H) + 0.0006) ].map(d => this.add.graphics().setDepth(d));
         this.gHud = this.add.graphics().setDepth(10);
         this.room = this.arena.art ? new Room(this, this.arena) : null;
         if (!this.room) { this.drawStatic(); }
@@ -220,7 +227,9 @@ export class FightScene extends Phaser.Scene
         else
         {
             const wp = this.pointerWorld(ptr);
-            aim = Math.atan2(wp.y - p.y, wp.x - p.x);
+            // What the cursor is on (aim.js) decides the aim; what the beam then hits is the sim's business.
+            this.aimAt = aimPoint(this.foes.bodies(this.f), wp.x, wp.y, this.beamLift(), this.aimAt && this.aimAt.id);
+            aim = Math.atan2(this.aimAt.y - p.y, this.aimAt.x - p.x);
             beam = ptr.leftButtonDown();
         }
         const JD = Phaser.Input.Keyboard.JustDown;
@@ -480,12 +489,13 @@ export class FightScene extends Phaser.Scene
     onKill (e)
     {
         const big = e.r > 14;
+        const y = e.y - this.foes.rise(e);
         const col = e.mat === 'glass' ? (e.type === 'hollow' ? C.hollowEdge : C.shardling) : e.mat === 'lead' ? C.lead : C.stoneEdge;
-        this.burst(e.x, e.y, col, big ? 12 : 6, e.killDx, e.killDy, big ? 7 : 4);
-        if (this.lit) { this.lit.flash(e.x, e.y, big ? 200 : 110, 0xfff1d0, big ? 0.35 : 0.22); this.burst(e.x, e.y, 0xfff1c1, big ? 10 : 5, e.killDx, e.killDy, 3); }
+        this.burst(e.x, y, col, big ? 12 : 6, e.killDx, e.killDy, big ? 7 : 4);
+        if (this.lit) { this.lit.flash(e.x, y, big ? 200 : 110, 0xfff1d0, big ? 0.35 : 0.22); this.burst(e.x, y, 0xfff1c1, big ? 10 : 5, e.killDx, e.killDy, 3); }
         if (big) { this.sfx.crack(); this.hitStop = Math.max(this.hitStop, 0.025); }
         else { this.sfx.shatter(); }
-        if (e.boss) { this.shake(500, 0.006); this.burst(e.x, e.y, 0xffd27a, 40); }
+        if (e.boss) { this.shake(500, 0.006); this.burst(e.x, y, 0xffd27a, 40); }
     }
 
     burst (x, y, color, n, dx = 0, dy = 0, len = 4)
@@ -553,8 +563,9 @@ export class FightScene extends Phaser.Scene
         }
     }
 
-    // The beam leaves from Carre's chest pane (the sliver of the Ardent), not his feet.
-    fromChest (p, tr) { return this.lit ? this.lit.fromChest(p, tr) : tr.points; }
+    // The beam leaves from Carre's chest pane (the sliver of the Ardent), so it is drawn this far
+    // above the floor it is traced on, all the way along.
+    beamLift () { return this.lit ? this.lit.lift(this.f.player) : 0; }
 
     render ()
     {
@@ -664,7 +675,8 @@ export class FightScene extends Phaser.Scene
             {
                 const k = h.t / h.total;
                 g.lineStyle(2, C.throat, 0.3 + 0.5 * k); g.strokeCircle(h.tx, h.ty, h.r);
-                const arc = Math.sin(k * Math.PI) * 60;
+                // Leaves the Leadspout's mouth, up on the wall, and lands on the floor.
+                const arc = Math.sin(k * Math.PI) * 60 + (1 - k) * (this.foes.has('leadspout') ? this.beamLift() : 0);
                 g.fillStyle(C.lead, 1); g.fillCircle(h.x, h.y - arc, 6);
                 g.fillStyle(C.throat, 0.9); g.fillCircle(h.x, h.y - arc, 3);
             }
@@ -688,25 +700,41 @@ export class FightScene extends Phaser.Scene
 
         const beamPane = this.run.slots.beam;
         const beamCol = beamPane ? SAINTS[PANES[beamPane].saint].color : C.beamGlow;
+        const lift = this.beamLift();
+        for (const q of this.gBeam) { q.clear(); }
+        // Everything about the beam is worked out on the floor, then drawn at chest height.
+        const beamG = (y) => this.gBeam[bandOf(y, this.beamCuts)];
+        const beamLine = (a, b, w, c, alpha) =>
+        {
+            for (const q of splitByBand(a, b, this.beamCuts))
+            {
+                const [ u, v ] = raise([ q.a, q.b ], lift);
+                this.gBeam[q.band].lineStyle(w, c, alpha).lineBetween(u.x, u.y, v.x, v.y);
+            }
+        };
         if (!f.beamFiring && !f.over)
         {
             // Aim preview up to the first bend, in the shape the beam will take (lens, dim or full).
             for (const tr of f.beamShape(p.ardor <= 0))
             {
-                const pts = this.fromChest(p, tr).slice(0, 3);
-                g.lineStyle(1, beamCol, 0.3);
-                for (let i = 0; i < pts.length - 1; i++) { g.lineBetween(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y); }
+                const pts = tr.points.slice(0, 3);
+                for (let i = 0; i < pts.length - 1; i++) { beamLine(pts[i], pts[i + 1], 1, beamCol, 0.3); }
             }
         }
         for (const tr of (f.beamTraces || []))
         {
-            const pts = this.fromChest(p, tr);
+            const pts = tr.points;
             const pulse = beamPane === 'bronzePeal' ? 1 + 0.6 * Math.max(0, 1 - p.pulseT * 4) : 1;
             // Dim beam: thin and pale. Brimming: wide. Burning Glass: narrow, whiter as it heats.
             const lens = this.run.lens || 'clear';
             const wide = (f.beamDim ? 0.4 : f.beamBrim ? 2 : lens === 'burning' ? 0.6 : lens === 'prism' ? 0.7 : 1) * pulse * (tr.ray ? 0.45 : 1);
             const alpha = f.beamDim ? 0.45 : 1;
-            const line = (w, c, a) => { g.lineStyle(w, c, a); for (let i = 0; i < pts.length - 1; i++) { g.lineBetween(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y); } };
+            // Mirrors stand on the floor: a glint runs up from each one to the beam it turns.
+            if (lift && !tr.ray)
+            {
+                for (const q of tr.reflectPts) { beamG(q.y).lineStyle(3, C.litter, 0.55 * alpha).lineBetween(q.x, q.y, q.x, q.y - lift); }
+            }
+            const line = (w, c, a) => { for (let i = 0; i < pts.length - 1; i++) { beamLine(pts[i], pts[i + 1], w, c, a); } };
             line(12 * wide, beamCol, 0.13 * alpha * (0.85 + 0.15 * Math.sin(t * 50)));
             line(5 * wide, beamCol, 0.45 * alpha);
             line(Math.max(1, 2 * wide), C.beamCore, alpha);
@@ -721,17 +749,17 @@ export class FightScene extends Phaser.Scene
                     const fan = [ [ -0.2, 0xff4a3a ], [ -0.11, 0xffc23a ], [ 0.11, 0x4adf8a ], [ 0.2, 0x7a5aff ] ];
                     for (const [ da, c ] of fan)
                     {
-                        const ex = b.x + Math.cos(b.a + da) * L, ey = b.y + Math.sin(b.a + da) * L;
-                        const mx = b.x + Math.cos(b.a + da) * L * 0.5, my = b.y + Math.sin(b.a + da) * L * 0.5;
-                        g.lineStyle(Math.max(1.5, 3 * wide), c, 0.75); g.lineBetween(b.x, b.y, mx, my);
-                        g.lineStyle(Math.max(1, 2 * wide), c, 0.25); g.lineBetween(mx, my, ex, ey);
+                        const end = { x: b.x + Math.cos(b.a + da) * L, y: b.y + Math.sin(b.a + da) * L };
+                        const mid = { x: b.x + Math.cos(b.a + da) * L * 0.5, y: b.y + Math.sin(b.a + da) * L * 0.5 };
+                        beamLine(b, mid, Math.max(1.5, 3 * wide), c, 0.75);
+                        beamLine(mid, end, Math.max(1, 2 * wide), c, 0.25);
                     }
                 }
             }
             if (lens === 'burning' && f.beamHeat > 0 && tr.hits.length)
             {
                 const h = tr.hits[0];
-                g.fillStyle(0xfff4d0, 0.3 + 0.6 * f.beamHeat); g.fillCircle(h.x, h.y, 6 + 12 * f.beamHeat);
+                beamG(h.y).fillStyle(0xfff4d0, 0.3 + 0.6 * f.beamHeat).fillCircle(h.x, h.y - lift, 6 + 12 * f.beamHeat);
             }
             // The saint's shape rides along the beam, so the tint reads without color too.
             if (beamPane && !f.beamDim)
@@ -743,7 +771,8 @@ export class FightScene extends Phaser.Scene
                     for (let d = (t * 120) % 70; d < len; d += 70)
                     {
                         const k = d / len;
-                        drawShape(g, shape, pts[i].x + (pts[i + 1].x - pts[i].x) * k, pts[i].y + (pts[i + 1].y - pts[i].y) * k, 5, C.beamCore, 0.8);
+                        const y = pts[i].y + (pts[i + 1].y - pts[i].y) * k;
+                        drawShape(beamG(y), shape, pts[i].x + (pts[i + 1].x - pts[i].x) * k, y - lift, 5, C.beamCore, 0.8);
                     }
                 }
             }
@@ -753,8 +782,8 @@ export class FightScene extends Phaser.Scene
         for (const pl of (f.peals || []))
         {
             if (pl.x === undefined) { continue; }
-            g.lineStyle(5, 0xff9a3c, 0.85); g.strokeCircle(pl.x, pl.y, 22);
-            g.lineStyle(2, 0xffe0a0, 0.9); g.strokeCircle(pl.x, pl.y, 14);
+            beamG(pl.y).lineStyle(5, 0xff9a3c, 0.85).strokeCircle(pl.x, pl.y - lift, 22);
+            beamG(pl.y).lineStyle(2, 0xffe0a0, 0.9).strokeCircle(pl.x, pl.y - lift, 14);
         }
 
         for (const r of f.rings)
@@ -774,7 +803,7 @@ export class FightScene extends Phaser.Scene
 
         if (this.lit)
         {
-            this.lit.draw(f, { shaft: C.shaft, maxArdor: LIGHT.maxArdor, beamCol, spark: (x, y, c) => this.burst(x, y, c, 1, 0, 0, 3) }, this.paused ? 0 : this.litDt);
+            this.lit.draw(f, { shaft: C.shaft, maxArdor: LIGHT.maxArdor, beamCol, rise: (e) => this.foes.rise(e), spark: (x, y, c) => this.burst(x, y, c, 1, 0, 0, 3) }, this.paused ? 0 : this.litDt);
         }
         this.drawPlayer(g, p, t);
         this.drawHud();
@@ -933,19 +962,20 @@ export class FightScene extends Phaser.Scene
                 break;
             }
         }
+        const y = e.y - this.foes.rise(e);
         // Glare: a gold glint over the eyes, plus the spot the enemy is walking to.
         if (e.glareT > 0)
         {
-            drawShape(g, 'sun', e.x, e.y - e.r - 10, 5, SAINTS.aurel.color, 0.9);
+            drawShape(g, 'sun', e.x, y - e.r - 10, 5, SAINTS.aurel.color, 0.9);
         }
-        if (e.tollT > 0) { g.lineStyle(2, SAINTS.cendre.color, 0.7); g.strokeCircle(e.x, e.y, e.r + 4); }
+        if (e.tollT > 0) { g.lineStyle(2, SAINTS.cendre.color, 0.7); g.strokeCircle(e.x, y, e.r + 4); }
         if (e.hp < e.maxHp && (e.maxHp >= 40))
         {
             const w = e.elite ? 80 : 28;
             if (!e.boss)
             {
-                g.fillStyle(0x000000, 0.5); g.fillRect(e.x - w / 2, e.y + e.r + 6, w, 3);
-                g.fillStyle(0xc9ced8, 0.9); g.fillRect(e.x - w / 2, e.y + e.r + 6, w * Math.max(0, e.hp / e.maxHp), 3);
+                g.fillStyle(0x000000, 0.5); g.fillRect(e.x - w / 2, y + e.r + 6, w, 3);
+                g.fillStyle(0xc9ced8, 0.9); g.fillRect(e.x - w / 2, y + e.r + 6, w * Math.max(0, e.hp / e.maxHp), 3);
             }
         }
     }
