@@ -48,6 +48,7 @@ export class FightScene extends Phaser.Scene
         this.exitMode = false;
         const opts = R.fightOptions(this.run, (name, d) => this.onFx(name, d));
         if (opts.kind !== 'boss') { opts.arena = roomFor(this.run, opts.arena); }
+        opts.zoom = ZOOM;
         this.f = new Fight(opts);
         // A button still held from the screen before (a reward click, the end of the last fight)
         // must be let go once before the beam fires.
@@ -435,6 +436,41 @@ export class FightScene extends Phaser.Scene
         if (this.room) { this.room.showOpen(); }
     }
 
+    // Where the line from the middle of the screen to (sx, sy) meets the screen edge, m units in.
+    edgePoint (sx, sy, m)
+    {
+        const ang = Math.atan2(sy - H / 2, sx - W / 2);
+        const c = Math.cos(ang); const sn = Math.sin(ang);
+        const k = Math.min((W / 2 - m) / Math.abs(c || 1e-6), (H / 2 - m) / Math.abs(sn || 1e-6));
+        return { x: W / 2 + c * k, y: H / 2 + sn * k, c, sn };
+    }
+
+    // When only the last few enemies are left, a small cold chevron at the screen edge points to
+    // each one that is off screen.
+    drawStrays (g)
+    {
+        this.strayMarks = [];
+        if (!this.room) { return; }
+        const cam = this.cameras.main;
+        const a = 0.6 + 0.25 * Math.sin(this.time.now / 1000 * 4);
+        for (const e of this.f.strays())
+        {
+            const sx = (e.x - cam.worldView.x) * ZOOM;
+            const sy = (e.y - this.foes.rise(e) - cam.worldView.y) * ZOOM;
+            if (sx > 0 && sx < W && sy > 0 && sy < H) { continue; }
+            const { x, y: ey, c, sn } = this.edgePoint(sx, sy, 28);
+            const y = x < 440 ? Math.max(ey, 116) : ey;          // below the health and Ardor bars
+            this.strayMarks.push({ id: e.id, x, y });
+            for (const [ w, color, alpha ] of [ [ 9, 0x0b0d12, 0.7 * a ], [ 4, 0xdfe8f5, a ] ])
+            {
+                g.lineStyle(w, color, alpha);
+                g.beginPath();
+                g.moveTo(x - c * 8 - sn * 13, y - sn * 8 + c * 13); g.lineTo(x + c * 7, y + sn * 7); g.lineTo(x - c * 8 + sn * 13, y - sn * 8 - c * 13);
+                g.strokePath();
+            }
+        }
+    }
+
     // While the door is off screen, an arrow at the screen edge points to it.
     drawExitArrow (g)
     {
@@ -455,11 +491,7 @@ export class FightScene extends Phaser.Scene
             g.fillTriangle(sx - 12, sy - 96, sx + 12, sy - 96, sx, sy - 78);
             return;
         }
-        const cx = W / 2; const cy = H / 2;
-        const ang = Math.atan2(sy - cy, sx - cx);
-        const k = Math.min((W / 2 - m) / Math.abs(Math.cos(ang) || 1e-6), (H / 2 - m) / Math.abs(Math.sin(ang) || 1e-6));
-        const ax = cx + Math.cos(ang) * k; const ay = cy + Math.sin(ang) * k;
-        const c = Math.cos(ang); const sn = Math.sin(ang);
+        const { x: ax, y: ay, c, sn } = this.edgePoint(sx, sy, m);
         g.fillStyle(0xffd98a, a);
         g.fillTriangle(ax + c * 16, ay + sn * 16, ax - c * 10 - sn * 13, ay - sn * 10 + c * 13, ax - c * 10 + sn * 13, ay - sn * 10 - c * 13);
     }
@@ -1086,6 +1118,7 @@ export class FightScene extends Phaser.Scene
         if (this.paused || banner) { g.fillStyle(0x000000, 0.6); g.fillRect(0, 0, W, H); }
         this.txtBig.setVisible(banner);
         if (this.exitMode && !this.paused) { this.drawExitArrow(g); }
+        if (!f.over && !this.paused) { this.drawStrays(g); }
     }
 
     drawTouch (g)

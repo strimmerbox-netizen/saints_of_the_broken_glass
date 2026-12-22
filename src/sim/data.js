@@ -6,6 +6,11 @@ export const W = 1280;
 export const H = 720;
 export const WALL = 24;
 
+// The part of a painted room the player sees: the 1280 x 720 screen at this zoom, centered on
+// Carre and a little above his feet, kept inside the room. The real camera trails him by up to
+// 35 units at a walk, so an enemy must be `margin` inside the edge before it starts an attack.
+export const VIEW = { zoom: 1.1, up: 30, margin: 40 };
+
 export const PLAYER = {
     radius: 13, speed: 230, accel: 3200, decel: 3800,
     integrity: 100, hurtInvuln: 0.6,
@@ -121,7 +126,7 @@ export function clockLevel (seconds)
 export const ENEMIES = {
     shardling: { name: 'Shardling', mat: 'glass', weight: 3, radius: 7, hp: 5, speed: 150, contact: 5, knock: 1.4, cost: 0.5 },
     hollow: { name: 'The Lapsed', mat: 'glass', weight: 3, radius: 16, hp: 40, speed: 48, grab: 12, grabRange: 34, grabReach: 42, windup: 0.55, cd: 1.4, slow: 0.45, slowTime: 0.6, knock: 0.6, lungeRange: 170, lungeMul: 3.4, lungeTime: 0.3, lungeCd: 2.6, cost: 2 },
-    leadspout: { name: 'Leadspout', mat: 'lead', weight: 1.2, radius: 15, hp: 45, speed: 0, spitEvery: 2.8, windup: 0.8, flight: 0.9, splash: 34, damage: 12, knock: 0, cost: 4 },
+    leadspout: { name: 'Leadspout', mat: 'lead', weight: 1.2, radius: 15, hang: 72, hp: 45, speed: 0, spitEvery: 2.8, windup: 0.8, flight: 0.9, splash: 34, damage: 12, knock: 0, cost: 4 },
     censer: { name: 'Censer Bearer', mat: 'glass', weight: 1.2, radius: 14, hp: 55, speed: 70, range: 300, windup: 0.9, chargeSpeed: 560, chargeTime: 0.5, contact: 14, cd: 2.2, knock: 0.7, cost: 4 },
     effigy: { name: 'Tomb Effigy', mat: 'stone', weight: 0.8, radius: 18, hp: 110, speed: 38, contact: 10, shieldArc: 1.2, knock: 0.35, stagger: 1.5, cost: 6 },
     wraith: { name: 'Choir Wraith', mat: 'glass', weight: 0.6, radius: 13, hp: 50, speed: 70, keep: 330, aura: 190, buff: 1.35, pulse: 2, knock: 0.8, cost: 5 },
