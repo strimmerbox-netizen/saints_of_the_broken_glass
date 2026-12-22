@@ -96,7 +96,7 @@ export class Foes
         const sc = o.h / im.height;
         im.setScale(sc).setAlpha(a0).setRotation(0).setFlipX(false).setOrigin(0.5, 0.96);
         // Draw order by floor y, shared with Carre and the room's cut-outs (depth.js).
-        im.setDepth(depthAt(e.y, f.H));
+        im.setDepth(depthAt(e.y, f.H, e.x, f.arena.layers));
         let x = e.x; let y = e.y + e.r * 0.6;
         const moving = Math.hypot(e.vx || 0, e.vy || 0) > 5;
         const toward = p.x < e.x;
