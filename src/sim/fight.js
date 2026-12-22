@@ -3,13 +3,13 @@
 import { makeRng } from '../rng.js';
 import { traceBeam } from '../beam.js';
 import { pushCircleFromCircle, pushCircleFromSegment, pointInPolygon, nearestOnPolygon, containCircleInPolygon } from '../geom.js';
-import { W, H, WALL, PLAYER, LIGHT, STATUS, TOOLS, LENSES, ENEMIES, ARENAS, DEPTH_POOL, FIGHT, PANES, LINES, clockLevel } from './data.js';
+import { W, H, WALL, VIEW, PLAYER, LIGHT, STATUS, TOOLS, LENSES, ENEMIES, ARENAS, DEPTH_POOL, FIGHT, PANES, LINES, clockLevel } from './data.js';
 
 export const STEP = 1 / 60;
 
 export class Fight
 {
-    // opts: { arena, depth, kind: 'fight'|'elite'|'boss', build, carry: { integrity, maxIntegrity, ardor }, clock, seed, fx }
+    // opts: { arena, depth, kind: 'fight'|'elite'|'boss', build, carry: { integrity, maxIntegrity, ardor }, clock, seed, zoom, fx }
     constructor (opts)
     {
         this.opts = opts;
@@ -20,6 +20,9 @@ export class Fight
         // Each room can have its own size (painted rooms); the grey-box arenas are one screen.
         this.W = this.arena.w || W;
         this.H = this.arena.h || H;
+        // How much of the room the screen shows. The old one-screen rooms and the tower show it all.
+        const zoom = opts.zoom || VIEW.zoom;
+        this.view = this.arena.art ? { w: Math.min(this.W, W / zoom), h: Math.min(this.H, H / zoom) } : null;
         this.build = opts.build;
         this.fx = opts.fx || (() => {});
         this.rng = makeRng(opts.seed >>> 0);
@@ -1169,7 +1172,7 @@ export class Fight
                             this.fx('spit');
                         }
                     }
-                    else if (e.cd <= 0 && e.staggerT <= 0 && token())
+                    else if (e.cd <= 0 && e.staggerT <= 0 && this.inView(e) && token())
                     {
                         e.state = 'windup'; e.stateT = d.windup * windMul; e.aimX = p.x; e.aimY = p.y;
                     }
@@ -1192,7 +1195,7 @@ export class Fight
                         if (pdist < e.r + p.r + 4) { this.hurt(d.contact, 'Censer Bearer charge', e); }
                         if (e.stateT <= 0) { e.state = 'walk'; e.cd = d.cd; }
                     }
-                    else if (pdist < d.range && e.cd <= 0 && e.staggerT <= 0 && token())
+                    else if (pdist < d.range && e.cd <= 0 && e.staggerT <= 0 && this.inView(e) && token())
                     {
                         // Smoke trails toward where it will charge: the aim locks now.
                         e.state = 'windup'; e.stateT = d.windup * windMul;
@@ -1336,6 +1339,26 @@ export class Fight
         return best;
     }
 
+    // Can the player see this enemy? Worked out from Carre's position and a fixed screen size,
+    // never from the real camera, so a replay plays the same on every device.
+    inView (e, margin = VIEW.margin)
+    {
+        const v = this.view;
+        if (!v) { return true; }
+        const cx = clamp(this.player.x, v.w / 2, this.W - v.w / 2);
+        const cy = clamp(this.player.y - VIEW.up, v.h / 2, this.H - v.h / 2);
+        const y = e.y - (ENEMIES[e.type].hang || 0);         // a Leadspout hangs above its floor spot
+        return Math.abs(e.x - cx) < v.w / 2 - margin && Math.abs(y - cy) < v.h / 2 - margin;
+    }
+
+    // The last few enemies once nothing more is coming, for the arrows at the screen edge.
+    strays (most = 3)
+    {
+        if (this.over || this.waveIdx < this.schedule.length || this.pending.length || this.warnings.length) { return []; }
+        const left = this.enemies.filter(e => !e.dead);
+        return left.length <= most ? left : [];
+    }
+
     acolyte (e, d, dt, pdist, windMul)
     {
         const p = this.player;
@@ -1343,7 +1366,7 @@ export class Fight
         if (pdist < d.ring && p.dashT <= 0) { p.ardor = Math.max(0, p.ardor - d.drain * dt); }
         e.cd -= dt;
         e.orbT = (e.orbT ?? 1.5) - dt;
-        if (e.orbT <= 0 && e.state !== 'flicker')
+        if (e.orbT <= 0 && e.state !== 'flicker' && this.inView(e))
         {
             e.orbT = d.orbEvery;
             const a = Math.atan2(p.y - e.y, p.x - e.x);
@@ -1389,7 +1412,7 @@ export class Fight
                 this.fx('slam');
             }
         }
-        else if (e.cd <= 0 && pdist < 380) { e.state = 'dust'; e.stateT = d.dust * windMul; }
+        else if (e.cd <= 0 && pdist < 380 && this.inView(e)) { e.state = 'dust'; e.stateT = d.dust * windMul; }
     }
 
     // The Carillon: three phases (Act 1 tab).

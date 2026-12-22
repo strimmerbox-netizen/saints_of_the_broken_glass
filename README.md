@@ -39,7 +39,7 @@ Plays 20 runs for each tool and strategy (random, greedy, Aurel only, Cendre onl
 npm run fights -- 100
 ```
 
-Plays the nearest bot through 100 single fights in each painted room, on the same seeds every time, and prints how long the last enemies take, damage taken and Leadspout placement. Run it before and after a change to compare.
+Plays the nearest bot through 100 single fights in each painted room, on the same seeds every time, and prints how long the last enemies take, damage taken, Leadspout placement and how many attacks started off screen. Add `painted,paintedNave 200 elite` for elite fights. Run it before and after a change to compare.
 
 ## Aim check
 

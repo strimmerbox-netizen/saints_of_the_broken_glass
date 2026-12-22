@@ -6,10 +6,11 @@ import Phaser from 'phaser';
 import { RES } from './res.js';
 import * as R from '../sim/run.js';
 import { depthAt, FLOOR_HI } from './depth.js';
+import { VIEW } from '../sim/data.js';
 
 const Q = new URLSearchParams(location.search);
 export const PAINTED = Q.get('room') !== 'old';
-export const ZOOM = Math.max(1, Math.min(2.5, Number(Q.get('zoom')) || 1.1));
+export const ZOOM = Math.max(1, Math.min(2.5, Number(Q.get('zoom')) || VIEW.zoom));
 const DEBUG = Q.get('debug') === 'room';
 const UI_DEPTH = 9;        // objects at or above this depth are screen space (HUD, menus)
 
@@ -199,7 +200,7 @@ export class Room
     {
         const p = f.player;
         this.follow.x = p.x;
-        this.follow.y = p.y - 30;
+        this.follow.y = p.y - VIEW.up;
         this.updateGhost(f);
         for (const d of this.dust)
         {
