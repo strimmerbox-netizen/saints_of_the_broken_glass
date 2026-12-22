@@ -16,6 +16,10 @@ const game = new Phaser.Game({
     height: Math.round(H * RES),
     backgroundColor: '#0d0e11',
     input: { gamepad: true, activePointers: 4 },
+    // The game makes its own sound (audio.js and the music player), so Phaser's sound manager
+    // stays off. Left on, it opens a second AudioContext that runs alongside ours, and two
+    // live audio streams at once can crackle on Android.
+    audio: { noAudio: true },
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, fullscreenTarget: 'wrap' },
     scene: [ SplashScene, TitleScene, NewRunScene, SavesScene, OptionsScene, CreditsScene, FarewellScene, MapScene, ChoiceScene, FightScene ]
 });

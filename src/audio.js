@@ -15,7 +15,10 @@ export class Sfx
         if (this.ctx) { if (this.ctx.state === 'suspended') { this.ctx.resume(); } return; }
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) { return; }
-        this.ctx = new AC();
+        // 'balanced' asks for a slightly bigger audio buffer than the default. On phones the
+        // smallest buffer can run dry when the game is busy drawing, which is heard as crackle.
+        try { this.ctx = new AC({ latencyHint: 'balanced' }); }
+        catch (e) { this.ctx = new AC(); }
         this.master = this.ctx.createGain();
         this.master.gain.value = this.muted ? 0 : 0.35 * (this.volume ?? 1);
         this.master.connect(this.ctx.destination);
