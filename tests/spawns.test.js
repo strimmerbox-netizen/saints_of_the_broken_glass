@@ -3,6 +3,7 @@ import { Fight } from '../src/sim/fight.js';
 import { LIGHT, PLAYER } from '../src/sim/data.js';
 import { botInput } from '../src/sim/bot.js';
 import { traceBeam } from '../src/beam.js';
+import { spoutWall } from '../src/game/spoutWall.js';
 import { nearestOnPolygon } from '../src/geom.js';
 
 const ROOMS = [ 'painted', 'paintedNave' ];
@@ -125,4 +126,40 @@ describe('the Nave pews', () =>
         while (!f.over && f.time < 200) { f.step(1 / 60, botInput(f, mem)); }
         expect(f.over).toBe('cleared');
     }, 30000);
+});
+
+describe('Leadspouts on painted walls', () =>
+{
+    // John's screenshots (2026-12-22): two or three hung side by side read as one lump of stone.
+    it.each([ 'painted', 'paintedNave' ])('never hangs two side by side (%s)', (arena) =>
+    {
+        for (let s = 0; s < 8; s++)
+        {
+            const f = new Fight({
+                arena, depth: 3 + s % 6, kind: 'fight', clock: (3 + s % 6) * 75, seed: 9000 + (s * 3 + 1) * 7919,
+                build: { panes: [], roundels: {}, tempers: [], tool: 'shardcast', lens: 'clear', counters: {} }, carry: { integrity: 100000, maxIntegrity: 100000, ardor: 30 }
+            });
+            const mem = {};
+            let worst = Infinity;
+            while (!f.over && f.time < 200)
+            {
+                f.step(1 / 60, botInput(f, mem));
+                const sp = f.enemies.filter(e => e.type === 'leadspout' && !e.dead);
+                for (let i = 0; i < sp.length; i++) { for (let j = i + 1; j < sp.length; j++) { worst = Math.min(worst, Math.hypot(sp[i].x - sp[j].x, sp[i].y - sp[j].y)); } }
+            }
+            expect(worst).toBeGreaterThanOrEqual(150);
+            expect(f.over).toBe('cleared');
+        }
+    }, 120000);
+
+    // The back walls face the camera, so every spot on them shows the front view, plaque flat on the wall.
+    it.each([ 'painted', 'paintedNave' ])('shows the front view on the back wall (%s)', (arena) =>
+    {
+        const f = make(arena, 1);
+        for (const s of f.spoutSpots)
+        {
+            const w = spoutWall(f, s);
+            if (s.y < f.H * 0.6) { expect(w.front).toBe(true); }
+        }
+    });
 });

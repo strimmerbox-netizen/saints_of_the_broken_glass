@@ -163,6 +163,22 @@ export function botInput (f, mem, style = 'nearest')
         }
         else if (d > 160) { const k = mem.unseen > 1.5 ? 2 : 0.8; mx += (e.x - p.x) / d * k; my += (e.y - p.y) / d * k; }
     }
+    // Stuck: it has wanted to move for a while and hardly has (wedged between a pillar and a heap,
+    // say). Walk sideways for a moment, the other way each time, then try again.
+    if (!mem.track || f.time - mem.track.t > 1.5)
+    {
+        const moved = mem.track ? Math.hypot(p.x - mem.track.x, p.y - mem.track.y) : Infinity;
+        if (moved < 25 && mem.track.want > 0.6)
+        {
+            mem.unstickSide = -(mem.unstickSide || -1);
+            const a = Math.atan2(my, mx) + 1.9 * mem.unstickSide;
+            mem.unstick = { x: Math.cos(a), y: Math.sin(a), t: f.time + 1 };
+        }
+        mem.track = { x: p.x, y: p.y, t: f.time, want: 0, n: 0 };
+    }
+    mem.track.n++;
+    mem.track.want += (Math.min(1, Math.hypot(mx, my)) - mem.track.want) / mem.track.n;
+    if (mem.unstick && f.time < mem.unstick.t) { mx = mem.unstick.x; my = mem.unstick.y; }
     [ mx, my ] = f.steer(p, mx, my);
     const ml = Math.hypot(mx, my);
     if (ml > 1) { mx /= ml; my /= ml; }

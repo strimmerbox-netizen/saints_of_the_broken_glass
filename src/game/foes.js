@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { depthAt } from './depth.js';
+import { spoutWall } from './spoutWall.js';
 
 // Painted enemies: Gemini art cut into sprites (art/enemies/cut/cut_enemies.py in project
 // files), moved in code. Stone, glass and metal move stiffly, so tilts, bobs and swings
@@ -127,12 +128,16 @@ export class Foes
             }
             case 'leadspout':
             {
-                // Faces away from its wall: top walls get the front view, side walls the side view.
-                const dx = (e.x - f.W / 2) / f.W; const dy = (e.y - f.H / 2) / f.H;
-                const front = dy < -Math.abs(dx);
+                // Faces away from the wall it hangs on: a back wall gets the front view, with the
+                // plaque flat on the wall; a side wall gets the side view, plaque on the wall and
+                // the spout reaching into the room.
+                if (!o.wall) { o.wall = spoutWall(f, e); }
+                const front = o.wall.front;
                 const key = front ? 'foe_leadspout_front' : 'foe_leadspout_side';
                 if (im.texture.key !== key) { im.setTexture(key); }
-                im.setScale(o.h / im.height).setOrigin(0.5, 0.5).setFlipX(!front && dx > 0);
+                im.setScale(o.h / im.height).setOrigin(0.5, 0.5).setFlipX(!front && o.wall.nx < 0);
+                // The side art's plaque is its back third: put that on the wall line.
+                if (!front) { x = o.wall.x + Math.sign(o.wall.nx || 1) * 0.33 * im.displayWidth; }
                 y = e.y - this.rise(e);
                 const glow = e.state === 'windup' ? 1 - e.stateT / 0.8 : 0;
                 // Swells as the lead reaches its throat, then kicks back when it spits.
@@ -144,7 +149,7 @@ export class Foes
                 {
                     // The warning: its throat glows orange as the lead reaches the mouth.
                     const w = im.displayWidth; const hh = im.displayHeight;
-                    const mx = front ? x : x + (dx > 0 ? -1 : 1) * w * 0.42;
+                    const mx = front ? x : x + (o.wall.nx < 0 ? -1 : 1) * w * 0.42;
                     const my = front ? y + hh * 0.3 : y + hh * 0.18;
                     const g = Math.min(1, glow);
                     o.glow.setPosition(mx, my).setScale(0.15 + 0.25 * g).setAlpha((0.15 + 0.85 * g) * a0).setTint(0xff8a3a).setDepth(im.depth + 0.01);
@@ -227,3 +232,4 @@ export class Foes
         }
     }
 }
+
