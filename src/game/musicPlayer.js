@@ -48,7 +48,12 @@ export class MusicPlayer
         lim.release.value = 0.25;
         this.master = c.createGain();
         this.master.gain.value = this.level();
-        this.filter.connect(hp).connect(lim).connect(this.master).connect(c.destination);
+        // ?music=raw skips the high-pass and limiter, and ?music=off plays no music, so a
+        // phone test can tell which part of the chain (if any) is making noise.
+        const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('music') : null;
+        this.off = q === 'off';
+        if (q === 'raw') { this.filter.connect(this.master).connect(c.destination); }
+        else { this.filter.connect(hp).connect(lim).connect(this.master).connect(c.destination); }
         this.apply();
     }
 
@@ -159,6 +164,7 @@ export class MusicPlayer
 
     startTrack (r)
     {
+        if (this.off) { return; }
         const c = this.ctx;
         const track = TRACKS[r.track];
         const bufs = this.buffersFor(r.track);
