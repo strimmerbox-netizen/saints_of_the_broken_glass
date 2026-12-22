@@ -17,7 +17,10 @@ export class Sfx
         if (!AC) { return; }
         // 'balanced' asks for a slightly bigger audio buffer than the default. On phones the
         // smallest buffer can run dry when the game is busy drawing, which is heard as crackle.
-        try { this.ctx = new AC({ latencyHint: 'balanced' }); }
+        // ?latency=interactive|balanced|playback lets a phone test compare buffer sizes.
+        const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('latency') : null;
+        const hint = [ 'interactive', 'balanced', 'playback' ].includes(q) ? q : 'balanced';
+        try { this.ctx = new AC({ latencyHint: hint }); }
         catch (e) { this.ctx = new AC(); }
         this.master = this.ctx.createGain();
         this.master.gain.value = this.muted ? 0 : 0.35 * (this.volume ?? 1);
