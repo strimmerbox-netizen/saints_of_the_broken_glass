@@ -32,8 +32,9 @@ export const MODES = {
     map: { track: 'act1', gains: { bed: 1, pulse: 0, edge: 0 }, tone: 2200, level: 0.85 },
     fight: { track: 'act1', gains: { bed: 1, pulse: 1, edge: 0 }, tone: 20000, level: 1 },
     elite: { track: 'act1', gains: { bed: 1, pulse: 1, edge: 1 }, tone: 20000, level: 1 },
-    // No boss track yet: the Carillon gets the elite layers until it has its own.
-    boss: { track: 'act1', gains: { bed: 1, pulse: 1, edge: 1 }, tone: 20000, level: 1 }
+    // No boss track yet: the Carillon gets the elite layers until it has its own. Quieter, because
+    // organ, bells and drums cover the same range as the boss's bell, his steps and the beam.
+    boss: { track: 'act1', gains: { bed: 1, pulse: 1, edge: 1 }, tone: 20000, level: 0.7 }
 };
 
 // Higher wins while a fight is still on: a boss can't be talked down to a plain fight.

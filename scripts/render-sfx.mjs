@@ -278,7 +278,7 @@ const MAKE = {
     // Carré is hit: a blow to the body, and his glass cracks.
     hurt () { const o = make(1.1); lay(o, 'skin', 0, 1, { rate: 0.95 }); lay(o, 'drumSoft', 0, 0.7, { rate: 1.7, len: 0.6, fadeOut: 0.25 }); lay(o, 'glassB', 0, 0.75, { from: 0.54, len: 0.3, rate: 0.6, low: 4500, fadeOut: 0.25 }); lay(o, 'bottle', 0, 0.5, { from: 0.51, len: 0.12, rate: 0.7, low: 2500 }); return finish(room(o, 0.14, 1)); },
     dash () { const o = make(0.6); lay(o, 'air', 0, 0.9, { from: 0.17, hit: false, len: 0.44, rate: 1.05, fadeIn: 0.03, fadeOut: 0.2 }); lay(o, 'wind', 0, 0.25, { from: 2, hit: false, len: 0.35, low: 3000, fadeIn: 0.05, fadeOut: 0.25 }); return finish(room(o, 0.1, 0.8)); },
-    step (i) { const o = make(0.35); lay(o, 'steps', 0, 0.8, { from: [ 0.39, 0.93, 1.48, 2.01 ][i], len: 0.16, rate: 1.1, low: 2600 }); return finish(room(o, 0.1, 0.8), { high: 130 }); },
+    step (i) { const o = make(0.35); lay(o, 'steps', 0, 0.8, { from: [ 0.39, 0.93, 1.48, 2.01 ][i], len: 0.16, rate: 1.1, low: 7000 }); return finish(room(o, 0.1, 0.8), { high: 130 }); },
     // All the light at once: a deep blow, air torn outward, and loose glass shivering after it.
     flare ()
     {
@@ -324,7 +324,9 @@ const MAKE = {
     charge () { const o = make(1.1); lay(o, 'rub', 0, 0.9, { from: 0.1, hit: false, len: 1.4, rate: 1.5, fadeIn: 0.1, fadeOut: 0.3 }); lay(o, 'creak', 0, 0.4, { from: 1.2, len: 0.5, rate: 0.55, low: 1800, fadeIn: 0.08, fadeOut: 0.3 }); rubble(o, 0, 10, 0.8, 0.35); return finish(room(o, 0.15, 1.2)); },
     warp () { const o = make(1.8); lay(o, 'swell', 0, 0.6, { from: 0.6, hit: false, len: 1.1, rate: 0.9, low: 4000, fadeIn: 0.4, fadeOut: 0.25 }); lay(o, 'wine', 0, 0.35, { from: 6, hit: false, len: 0.8, rate: 0.5 * HALF, fadeIn: 0.5, fadeOut: 0.4 }); lay(o, 'air', 0.9, 0.5, { from: 0.16, hit: false, len: 0.45, rate: 0.8, fadeOut: 0.3 }); return finish(room(o, 0.4, 2.2)); },
     slam () { const o = make(2.6); lay(o, 'drum', 0, 1, { rate: 1.3, fadeOut: 0.6 }); lay(o, 'skin', 0, 0.8, { rate: 0.6 }); lay(o, 'plateC', 0, 0.9, { rate: 0.5, low: 3500, fadeOut: 0.3 }); rubble(o, 0.05, 45, 1.3, 0.7, 0.7, 5500); return finish(room(o, 0.28, 2.2, 2200)); },
-    bell () { const o = make(4.5); lay(o, 'chime', 0, 0.9, { rate: 0.375, len: 1.6, low: 1700, fadeOut: 3 }); lay(o, 'gong', 0, 0.4, { rate: 0.8, len: 3, low: 1200, fadeOut: 2.5 }); lay(o, 'skin', 0, 0.3, { rate: 0.7 }); return finish(room(o, 0.3, 2.8), { fade: 0.6 }); },
+    // The low bell alone is lost in the organ and on a phone, so the clapper's clang and the air
+    // the wave pushes out are heard on top.
+    bell () { const o = make(4.5); lay(o, 'chime', 0, 0.55, { rate: 0.75, len: 1.2, high: 500, fadeOut: 1.2 }); lay(o, 'plateB', 0, 0.5, { from: 0.22, len: 0.3, rate: 0.8, high: 700, fadeOut: 0.2 }); lay(o, 'air', 0.04, 0.4, { from: 0.17, hit: false, len: 0.45, rate: 0.5, fadeIn: 0.03, fadeOut: 0.7 }); lay(o, 'chime', 0, 0.9, { rate: 0.375, len: 1.6, low: 1700, fadeOut: 3 }); lay(o, 'gong', 0, 0.4, { rate: 0.8, len: 3, low: 1200, fadeOut: 2.5 }); lay(o, 'skin', 0, 0.3, { rate: 0.7 }); return finish(room(o, 0.3, 2.8), { fade: 0.6 }); },
     heal () { const o = make(2.6); lay(o, 'wine', 0, 0.7, { from: 4, hit: false, len: 1.2, rate: 0.5, fadeIn: 0.5, fadeOut: 1.2 }); lay(o, 'wine', 0.35, 0.4, { from: 8, hit: false, len: 1.5, rate: 0.75, fadeIn: 0.6, fadeOut: 1.1 }); return finish(room(o, 0.4, 2.4), { fade: 0.4 }); },
     bossfall ()
     {
@@ -345,7 +347,7 @@ const MAKE = {
         const len = 12; const over = 2; const o = make(len + over);
         lay(o, 'wine', 0, 0.8, { from: 1.2, hit: false, len: 7, rate: 0.5, fadeOut: 0.01 });
         lay(o, 'wineLow', 0, 0.5, { from: 4, hit: false, len: 8, rate: 0.5 / HALF, fadeOut: 0.01 });
-        lay(o, 'wine', 0, 0.12, { from: 0.1, hit: false, len: 13.9, rate: 0.98, fadeOut: 0.01 });
+        lay(o, 'wine', 0, 0.3, { from: 0.1, hit: false, len: 13.9, rate: 0.98, fadeOut: 0.01 });
         lay(o, 'wind', 0, 0.05, { from: 0.2, hit: false, len: 4.7, rate: 0.33, low: 1800, fadeOut: 0.01 });
         level(o, 0.8);
         const a = make(len);

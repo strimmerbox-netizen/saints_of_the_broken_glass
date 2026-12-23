@@ -10,7 +10,7 @@ export const LEVELS = {
     cloth: 0.1089,
     hurt: 0.5539,
     dash: 0.0728,
-    step: 0.1796,
+    step: 0.2429,
     flare: 0.5227,
     flareWeak: 0.2636,
     mote: 0.0496,
@@ -28,8 +28,8 @@ export const LEVELS = {
     charge: 0.2736,
     warp: 0.1923,
     slam: 0.4335,
-    bell: 0.2287,
+    bell: 0.3116,
     heal: 0.0950,
     bossfall: 0.4203,
-    hum: 0.0427
+    hum: 0.0720
 };
