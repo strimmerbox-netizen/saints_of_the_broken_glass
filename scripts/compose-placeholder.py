@@ -77,6 +77,20 @@ for b, c in enumerate(CH):
         place(pulse, onset(shifted(harp, n)), b * BAR + k * BEAT / 2, 0.55 * acc, dur=1.2, rel=0.4)
 for b, n in BELLNOTE.items():
     place(pulse, onset(shifted(bells, n)), b * BAR, 0.35)
+# The fight's drive: a frame drum in a running pattern (open hits on the strong beats,
+# muted hits between), and a low timpani on each bar's downbeat. Fights need a pulse you
+# can feel in your chest, not only harmony.
+fopen = onset(load(f'{V}/Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v3_rr1_Sum.wav'))
+fmute = [onset(load(f'{V}/Membranophones/Struck Membranophones/Frame Drum/HDrumL_HitMuted_v2_rr{r}_Sum.wav')) for r in (1, 2)]
+fsmall = onset(load(f'{V}/Membranophones/Struck Membranophones/Frame Drum/HDrumS_HitMuted_v2_rr1_Sum.wav'))
+# sixteenths per bar: 1 = open, 2 = muted, 3 = small high muted, 0 = rest
+GROOVE = [1,0,3,2, 0,3,2,0, 1,0,3,2, 0,3,1,3]
+for b in range(BARS):
+    for k, h in enumerate(GROOVE):
+        t = b * BAR + k * BEAT / 4
+        if h == 1: place(pulse, fopen, t, 0.75)
+        elif h == 2: place(pulse, fmute[k % 2], t, 0.45)
+        elif h == 3: place(pulse, fsmall, t, 0.25)
 
 # Edge: timpani on 1 and the and-of-3, a roll into the last bar, a muted frame drum on 2 and 4,
 # a gong at the top of the loop.
@@ -92,11 +106,11 @@ def tuned(files, note):
     return np.interp(np.arange(0, len(a) - 1, r), np.arange(len(a)), a)
 TROOT = {'Dm': 'D2', 'Bb': 'F2', 'C': 'C2', 'G': 'G2'}
 for b, c in enumerate(CH):
+    place(pulse, tuned(timp, TROOT[c]), b * BAR, 0.45)
     t = tuned(timp, TROOT[c])
-    place(edge, t, b * BAR, 0.8)
+    place(edge, t, b * BAR + 1.5 * BEAT, 0.6)
     place(edge, t, b * BAR + 2.5 * BEAT, 0.5)
-    fr = onset(load(frame))
-    place(edge, fr, b * BAR + BEAT, 0.35); place(edge, fr, b * BAR + 3 * BEAT, 0.35)
+    place(edge, t, b * BAR + 3.5 * BEAT, 0.4)
 place(edge, tuned(roll, 'A2')[: int(BAR * SR)] * np.linspace(0.2, 1, int(BAR * SR))[: len(tuned(roll, 'A2')[: int(BAR * SR)])], 7 * BAR, 0.5)
 place(edge, onset(load(gong)), 0, 0.35)
 
@@ -112,7 +126,7 @@ def verb(a, wet):
     n = 1 << int(np.ceil(np.log2(len(a) + ir_n)))
     w = np.fft.irfft(np.fft.rfft(a, n) * np.fft.rfft(ir, n), n)[: len(a)]
     return (1 - wet) * a + wet * w
-stems = {'bed': verb(bed, 0.35), 'pulse': verb(pulse, 0.3), 'edge': verb(edge, 0.25)}
+stems = {'bed': verb(bed, 0.35), 'pulse': verb(pulse, 0.2), 'edge': verb(edge, 0.25)}
 L = int(round(LOOP * SR))
 out = {}
 for k, a in stems.items():
