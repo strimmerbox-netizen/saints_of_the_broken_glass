@@ -28,7 +28,7 @@ export const LEVELS = {
     charge: 0.2736,
     warp: 0.1923,
     slam: 0.4335,
-    bell: 0.2879,
+    bell: 0.2287,
     heal: 0.0950,
     bossfall: 0.4203,
     hum: 0.0427

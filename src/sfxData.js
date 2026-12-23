@@ -10,7 +10,6 @@
 //   gap    seconds that must pass before it can play again, so a swarm doesn't stack copies
 //   duck   for this many seconds, quieter sounds step back to leave it room
 //   kill   an enemy breaking, and how much it counts toward a crowd of them (see Kills in sfx.js)
-//   rare   heard now and then; fetched up front, but given a player only when first needed
 export const SFX = {
     hitGlass: { n: 3, loud: -34, gap: 0.3 },
     hitStone: { n: 2, loud: -34, gap: 0.3 },
@@ -29,20 +28,20 @@ export const SFX = {
     shot: { n: 1, loud: -33, gap: 0.06 },
     impact: { n: 1, loud: -26, gap: 0.05 },
     toll: { n: 1, loud: -22, gap: 0.08 },
-    grasp: { n: 1, loud: -26, gap: 0.15, rare: true },
+    grasp: { n: 1, loud: -26, gap: 0.15 },
     chime: { n: 1, loud: -30, gap: 0.25 },
     spit: { n: 1, loud: -25, gap: 0.1 },
     move: { n: 1, loud: -36, gap: 0.03 },
     pick: { n: 1, loud: -30, gap: 0.03 },
-    clear: { n: 1, loud: -22, gap: 0.5, rare: true },
+    clear: { n: 1, loud: -22, gap: 0.5 },
     death: { n: 1, loud: -17, gap: 1, duck: 1.6 },
-    hiss: { n: 1, loud: -25, gap: 0.2, rare: true },
-    charge: { n: 1, loud: -22, gap: 0.2, rare: true },
-    warp: { n: 1, loud: -23, gap: 0.2, rare: true },
-    slam: { n: 1, loud: -19, gap: 0.2, rare: true, duck: 0.6 },
-    bell: { n: 1, loud: -20, gap: 0.3, rare: true },
-    heal: { n: 1, loud: -25, gap: 0.2, rare: true },
-    bossfall: { n: 1, loud: -18, gap: 1, rare: true, duck: 1.6 },
+    hiss: { n: 1, loud: -25, gap: 0.2 },
+    charge: { n: 1, loud: -22, gap: 0.2 },
+    warp: { n: 1, loud: -23, gap: 0.2 },
+    slam: { n: 1, loud: -19, gap: 0.2, duck: 0.6 },
+    bell: { n: 1, loud: -22, gap: 0.3 },
+    heal: { n: 1, loud: -25, gap: 0.2 },
+    bossfall: { n: 1, loud: -18, gap: 1, duck: 1.6 },
     // The beam itself: one long loop whose volume follows the beam.
     hum: { n: 1, loud: -34, gap: 0, loop: true }
 };

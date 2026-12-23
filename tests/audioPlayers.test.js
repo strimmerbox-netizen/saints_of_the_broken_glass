@@ -1,14 +1,14 @@
 // What the plain audio players do when the browser says no, or a file isn't here yet.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { PlayerOut } from '../src/game/sfx.js';
+import { PlayerOut, pickVoice, strip } from '../src/game/sfx.js';
 import { ElementMusic } from '../src/game/musicElement.js';
 import { SFX, filesOf } from '../src/sfxData.js';
 
-let blocked, made, fetched, listeners;
+let blocked, listeners;
 
 class FakeAudio
 {
-    constructor (src = '') { this.src = src; this.paused = true; this.ended = false; this.currentTime = 0; this.volume = 1; this.tries = 0; made.push(this); }
+    constructor (src = '') { this.src = src; this.paused = true; this.ended = false; this.currentTime = 0; this.volume = 1; this.tries = 0; }
     canPlayType () { return 'probably'; }
     play () { this.tries++; if (blocked) { return Promise.reject(new Error('NotAllowedError')); } this.paused = false; return Promise.resolve(); }
     pause () { this.paused = true; }
@@ -16,31 +16,70 @@ class FakeAudio
     removeAttribute () { this.src = ''; }
 }
 
-const settle = () => new Promise(r => setTimeout(r, 0));
-
 beforeEach(() =>
 {
-    blocked = false; made = []; fetched = []; listeners = {};
+    blocked = false; listeners = {};
     vi.stubGlobal('Audio', FakeAudio);
-    vi.stubGlobal('document', { hidden: false, createElement: () => new FakeAudio(), addEventListener () {} });
-    vi.stubGlobal('window', { addEventListener: (n, f) => { listeners[n] = f; } });
-    vi.stubGlobal('fetch', (url) => { fetched.push(url); return Promise.resolve({ ok: true, blob: () => Promise.resolve(new Blob([ 'x' ])) }); });
+    vi.stubGlobal('document', { hidden: false, createElement: () => new FakeAudio(), addEventListener: (n, f) => { listeners[n] = f; } });
+    vi.stubGlobal('window', { addEventListener: (n, f) => { listeners[n] = f; }, OfflineAudioContext: class { decodeAudioData (b, yes) { yes({ getChannelData: () => new Float32Array(441) }); } } });
+    vi.stubGlobal('fetch', () => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }));
 });
 afterEach(() => vi.unstubAllGlobals());
 
 describe('audio players', () =>
 {
-    it('fetches every sound up front and plays a rare one the first time it is asked for', async () =>
+    it('decodes every sound up front into one recording that few players share', async () =>
     {
         const out = new PlayerOut();
-        const all = Object.keys(SFX).flatMap(filesOf);
-        for (const f of all) { expect(fetched.some(u => u.endsWith(`/${f}.ogg`)), f).toBe(true); }
-        await settle();
-        const [ rare ] = filesOf(Object.keys(SFX).find(n => SFX[n].rare));
-        expect(out.els.has(rare)).toBe(false);
-        out.play(rare, 0.5);
-        await settle();
-        expect(out.els.get(rare).paused).toBe(false);
+        out.play('bell1', 0.5);
+        expect(out.voices.every(v => v.a.paused)).toBe(true);
+        await out.ready;
+        for (const f of Object.keys(SFX).filter(n => !SFX[n].loop).flatMap(filesOf)) { expect(out.at[f], f).toBeTruthy(); }
+        // Chrome shuts idle players down past 8. The beam's loop and two spare music mixes count too.
+        expect(out.voices.length + 1 + 2).toBeLessThanOrEqual(8);
+        const [ f ] = filesOf('bell');
+        out.play(f, 0.5);
+        const v = out.voices.find(q => q.busy);
+        expect(v.a.paused).toBe(false);
+        expect(v.a.currentTime).toBe(out.at[f].from);
+        v.a.currentTime = out.at[f].to;
+        out.tick();
+        expect(v.a.paused).toBe(true);
+        expect(out.busy(f)).toBe(false);
+        // Switching to another app stops everything, since nothing else would.
+        out.play(f, 0.5);
+        document.hidden = true;
+        listeners.visibilitychange();
+        expect(out.voices.every(q => q.a.paused)).toBe(true);
+    });
+
+    it('opens the files one by one if they can not be decoded', async () =>
+    {
+        window.OfflineAudioContext = undefined;
+        const out = new PlayerOut();
+        await out.ready;
+        const [ f ] = filesOf('bell');
+        out.play(f, 0.5);
+        expect(out.voices.find(q => q.busy).a.src).toMatch(new RegExp(`${f}\\.ogg$`));
+    });
+
+    it('gives a full house to a louder sound and not to a quieter one', () =>
+    {
+        const v = (busy, since, vol, left) => ({ busy, since, vol, left });
+        const old = v(false, 1, 0, 1);
+        expect(pickVoice([ v(true, 0, 0.1, 1), v(false, 5, 0, 1), old ], 0.1)).toBe(old);
+        const nearlyDone = v(true, 0, 0.4, 0.1);
+        expect(pickVoice([ v(true, 0, 0.2, 1), nearlyDone ], 0.1)).toBe(nearlyDone);
+        expect(pickVoice([ v(true, 0, 0.2, 1), v(true, 0, 0.4, 1) ], 0.1)).toBe(null);
+    });
+
+    it('lays sounds end to end with silence between', () =>
+    {
+        const { buf, at } = strip([ { name: 'a', data: new Float32Array(100).fill(1) }, { name: 'b', data: new Float32Array(50).fill(-1) } ], 1000, 0.1);
+        expect(at).toEqual({ a: { from: 0.1, to: 0.2 }, b: { from: 0.3, to: 0.35 } });
+        const pcm = new Int16Array(buf, 44);
+        expect([ pcm[99], pcm[100], pcm[199], pcm[200], pcm[300], pcm[349], pcm[350] ]).toEqual([ 0, 32767, 32767, 0, -32767, -32767, 0 ]);
+        expect(pcm.length).toBe(450);
     });
 
     it('starts the music on the first full tap if the browser refused it when the finger went down', () =>
