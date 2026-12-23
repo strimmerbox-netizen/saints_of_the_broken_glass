@@ -10,23 +10,23 @@
 //   gap    seconds that must pass before it can play again, so a swarm doesn't stack copies
 //   duck   for this many seconds, quieter sounds step back to leave it room
 //   kill   an enemy breaking, and how much it counts toward a crowd of them (see Kills in sfx.js)
-//   rare   heard now and then; loaded when first needed instead of up front
+//   rare   heard now and then; fetched up front, but given a player only when first needed
 export const SFX = {
-    hitGlass: { n: 3, loud: -36, gap: 0.3 },
-    hitStone: { n: 2, loud: -36, gap: 0.3 },
-    beamOn: { n: 1, loud: -35, gap: 0.12 },
+    hitGlass: { n: 3, loud: -34, gap: 0.3 },
+    hitStone: { n: 2, loud: -34, gap: 0.3 },
+    beamOn: { n: 1, loud: -33, gap: 0.12 },
     shatter: { n: 3, loud: -33, gap: 0.045, kill: 0.6 },
     break: { n: 2, loud: -28, gap: 0.06, kill: 1 },
     stone: { n: 2, loud: -28, gap: 0.08, kill: 1 },
     lead: { n: 1, loud: -29, gap: 0.08, kill: 1 },
     cloth: { n: 1, loud: -30, gap: 0.1, kill: 1 },
     hurt: { n: 1, loud: -19.5, gap: 0.1, duck: 0.35 },
-    dash: { n: 1, loud: -34, gap: 0.05 },
-    step: { n: 4, loud: -38, gap: 0.12 },
+    dash: { n: 1, loud: -33, gap: 0.05 },
+    step: { n: 4, loud: -37, gap: 0.12 },
     flare: { n: 1, loud: -18, gap: 0.1, duck: 0.6 },
     flareWeak: { n: 1, loud: -23, gap: 0.1 },
-    mote: { n: 2, loud: -39, gap: 0.12 },
-    shot: { n: 1, loud: -35, gap: 0.06 },
+    mote: { n: 2, loud: -37, gap: 0.12 },
+    shot: { n: 1, loud: -33, gap: 0.06 },
     impact: { n: 1, loud: -26, gap: 0.05 },
     toll: { n: 1, loud: -22, gap: 0.08 },
     grasp: { n: 1, loud: -26, gap: 0.15, rare: true },
@@ -44,7 +44,7 @@ export const SFX = {
     heal: { n: 1, loud: -25, gap: 0.2, rare: true },
     bossfall: { n: 1, loud: -18, gap: 1, rare: true, duck: 1.6 },
     // The beam itself: one long loop whose volume follows the beam.
-    hum: { n: 1, loud: -36, gap: 0, loop: true }
+    hum: { n: 1, loud: -34, gap: 0, loop: true }
 };
 
 export const SFX_FILES = 'audio/sfx/';
