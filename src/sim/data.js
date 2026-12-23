@@ -26,7 +26,7 @@ export const LIGHT = {
     // The steadier aim experiment (?steady=on): glass bends the beam more the further from its center it is
     // struck. Straight within `from` of the center, the full bend from `to` out, as shares of the enemy's radius.
     softBend: { from: 0.1, to: 0.5 },
-    bendBonus: 1,            // the bent light experiment: extra damage after a bend (?bend=on; 0 in normal play)
+    bendBonus: 1,            // extra damage after a bend: 1 = double (?bend=off takes it away)
     lensFill: 80, lensCrack: 4,                      // doc: twice as fast; crack rate is a guess
     shardlingChaseMin: 0.85, shardlingChaseMax: 1.3,
     // At 0 Ardor the beam stays on, dim: weaker, shorter, no bends, stops at the first enemy.

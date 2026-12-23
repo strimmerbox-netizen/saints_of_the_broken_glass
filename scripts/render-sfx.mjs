@@ -43,7 +43,7 @@ const SOURCES = {
     anvil: VCSL(ST + 'Anvil/Anvil_Hit3_v3_rr1_Mid.wav'), brake: VCSL(ST + 'Brake Drum/BrakeDrum1_YarnM_v3_rr1_Mid.wav'),
     chime: VCSL(ST + 'Tubular Bells 1/chimes_D3_ff_rr1.wav'), chimeSoft: VCSL(ST + 'Tubular Bells 2/TB_hit_D4_v2_1.wav'),
     gong: VCSL(ST + 'Gong 1/gong_f.wav'), gongLoud: VCSL(ST + 'Gong 1/gong_fff.wav'),
-    bowed: VCSL(ST + 'Suspended Cymbal 1/susCymb1_bow_17.wav'), swell: VCSL(ST + 'Suspended Cymbal 1/susCymb1_cresc_2s.wav'),
+    swell: VCSL(ST + 'Suspended Cymbal 1/susCymb1_cresc_2s.wav'),
     wine: VCSL(WG + 'Sustains/Fast/glass4_D5_Fast_1_Main.wav'), wineLow: VCSL(WG + 'Sustains/Fast/glass1_D#4_Fast_1_main.wav')
 };
 

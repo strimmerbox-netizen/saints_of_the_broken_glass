@@ -776,8 +776,8 @@ export class Fight
         }
     }
 
-    // The bent light experiment: glass focuses the beam, so what it hits after a bend takes more.
-    // opts.bendBonus is how much more, for each bend up to opts.bendMax. Off unless a fight asks for it.
+    // Bent light: glass focuses the beam, so what it hits after a bend takes more.
+    // opts.bendBonus is how much more, for each bend up to opts.bendMax. The game asks for LIGHT.bendBonus; a fight that asks for nothing has none.
     bendMul (h)
     {
         return 1 + (this.opts.bendBonus || 0) * Math.min(h.bendsBefore, this.opts.bendMax || 1);
