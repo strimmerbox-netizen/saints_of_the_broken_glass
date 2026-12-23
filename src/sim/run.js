@@ -290,10 +290,15 @@ export function shopStock (run)
     return items;
 }
 
-export function buy (run, item)
+export function canBuy (run, item)
 {
     if (run.jewels < item.price || item.sold) { return false; }
-    if (item.kind === 'repair' && run.integrity >= run.maxIntegrity) { return false; }
+    return !(item.kind === 'repair' && run.integrity >= run.maxIntegrity);
+}
+
+export function buy (run, item)
+{
+    if (!canBuy(run, item)) { return false; }
     run.jewels -= item.price;
     if (item.kind === 'roundel') { takeRoundel(run, item.id); item.sold = true; }
     if (item.kind === 'repair') { run.integrity = Math.min(run.maxIntegrity, run.integrity + ECONOMY.repairAmount); }

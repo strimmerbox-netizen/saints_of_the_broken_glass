@@ -11,6 +11,8 @@ import { makeGlow, preloadLit } from './lit.js';
 import { preloadRooms } from './room.js';
 import { ROUTES } from '../sim/routes.js';
 import { loadSettings, saveSettings, fxVolume, musicVolume } from './settings.js';
+import { forget, isTester, noticeDue, noticeShown, track } from '../track/track.js';
+import { runState } from '../track/summaries.js';
 
 // The rose window painting (Gemini, Upscayl 4x, stored 2560 x 1440) and a grey cut of each
 // saint's petal. A saint's petal stays grey until that saint is met in the current save:
@@ -156,6 +158,10 @@ const CARDS = [
     { head: 'Before you begin', body: AI_NOTE + '\n\n' + AI_CHOICE, hold: 9, pane: true, wait: true }
 ];
 
+// Shown once to someone who came in through a tester link, before anything of theirs is sent.
+const TESTER_CARD = { head: 'This is a playtest', body: 'The game records how your runs go: fights, deaths, what you pick, how smoothly it plays, and your browser and screen size. '
+    + 'It is saved under the code in your link, with no name, email or location.\n\nYou can turn it off in Options, under "Share play data".', hold: 9, pane: true, wait: true };
+
 export class SplashScene extends Phaser.Scene
 {
     constructor () { super('Splash'); }
@@ -196,6 +202,7 @@ export class SplashScene extends Phaser.Scene
         glassPane(this.paneG, W / 2 - 430, H / 2 - 150, 860, 290);
         this.cont = this.add.text(W / 2, H / 2 + 160, '', { fontFamily: CAPS_FONT, fontSize: '17px', color: '#e8c27a' }).setOrigin(0.5, 0).setAlpha(0);
         this.bar = this.add.graphics();
+        this.cards = noticeDue() ? [ ...CARDS, TESTER_CARD ] : CARDS;
         this.card = -1;
         this.t = 0;
         this.skip = false;
@@ -211,8 +218,9 @@ export class SplashScene extends Phaser.Scene
         this.t = 0;
         this.skip = false;
         this.going = false;
-        const c = CARDS[this.card];
+        const c = this.cards[this.card];
         if (!c) { return; }
+        if (c === TESTER_CARD) { noticeShown(); }
         this.head.setText(c.head);
         this.body.setText(c.body);
         this.cont.setText(c.wait ? (this.registry.get('touch') ? 'Tap to continue' : 'Press any key to continue') : '');
@@ -227,7 +235,7 @@ export class SplashScene extends Phaser.Scene
     {
         const dt = delta / 1000;
         this.t += dt;
-        const c = CARDS[this.card];
+        const c = this.cards[this.card];
         if (c)
         {
             const fade = 0.45;
@@ -424,9 +432,12 @@ export class NewRunScene extends MenuScreen
         this.add.text(W / 2, 104, `${TOOLS[this.tool].name} in hand. The lens shapes the beam for the whole run.`, { fontFamily: FONT, fontSize: '18px', color: '#c9ced8' }).setOrigin(0.5, 0);
         const go = (lens) =>
         {
+            const old = R.load();
+            if (old) { track('run_dropped', runState(old)); }
             this.run = R.newRun((Date.now() ^ (Math.random() * 1e9)) >>> 0, this.tool, lens);
             R.updateMeta(m => { m.runs += 1; });
             R.save(this.run);
+            track('run_started', runState(this.run));
             this.scene.start('Map');
         };
         const cols = { clear: 0xe8ebf0, burning: 0xffb060, prism: 0xb8a0ff };
@@ -640,7 +651,8 @@ export class OptionsScene extends MenuScreen
         let y = py + 14;
         const head = (t) => { this.add.text(px + 22, y, t, { fontFamily: TITLE_FONT, fontSize: '30px', color: '#e8c27a' }).setDepth(31); y += 42; };
         const step = (key, lo, hi, d, wrap) => { let v = s[key] + d; if (wrap) { v = v > hi ? lo : v < lo ? hi : v; } s[key] = Math.max(lo, Math.min(hi, v)); saveSettings(); };
-        const row = (title, desc, extra) => { items.push({ style: 'row', x: px + 6, y, w: pw - 12, h: 38, size: 20, title, desc, ...extra }); y += 40; };
+        const rh = isTester() ? 36 : 40;       // testers have one row more
+        const row = (title, desc, extra) => { items.push({ style: 'row', x: px + 6, y, w: pw - 12, h: rh - 2, size: 20, title, desc, ...extra }); y += rh; };
         const vol = (key) => ({ slider: () => s[key], onAdjust: (it, d, wrap) => { step(key, 0, 10, d, wrap); sfx.setVolume(fxVolume(s)); musicOf(this).setVolume(musicVolume(s)); } });
         const flag = (key, on, off) => ({ value: () => s[key] ? on : off, onAdjust: () => { s[key] = !s[key]; saveSettings(); } });
 
@@ -658,6 +670,7 @@ export class OptionsScene extends MenuScreen
         row('Aim help (touch and gamepad)', 'Nudges your aim toward a nearby enemy when you aim with a thumb or a stick.', flag('assist', 'On', 'Off'));
         row('Beam on touch', 'Hold: the beam fires while your thumb drags. Stays on: it keeps firing after you lift your thumb, so the same thumb can dash. Tap to stop it.', { value: () => s.beamToggle ? 'Stays on' : 'Hold', onAdjust: () => { s.beamToggle = !s.beamToggle; saveSettings(); } });
         row('Touch buttons', 'Which thumb gets Dash, Flare and Tool on a phone. Left side swaps the screen halves too.', { value: () => s.touchSide === 'left' ? 'Left side' : 'Right side', onAdjust: () => { s.touchSide = s.touchSide === 'left' ? 'right' : 'left'; saveSettings(); } });
+        if (isTester()) { row('Share play data', 'Sends how your runs go to the people making the game, under your tester code.', { value: () => s.playData ? 'On' : 'Off', onAdjust: () => { s.playData = !s.playData; saveSettings(); if (!s.playData) { forget(); } } }); }
         items.push({ style: 'list', x: W / 2 - 70, y: py + ph + 6, w: 140, h: 44, size: 24, title: 'Back', desc: '', onPick: () => this.back() });
         this.descT = this.add.text(W / 2, H - 14, '', { fontFamily: FONT, fontStyle: 'italic', fontSize: '17px', color: '#c9ced8', align: 'center', wordWrap: { width: 1000 } }).setOrigin(0.5, 1);
         this.menu(items, { onFocus: (it) => this.descT.setText(it && it.desc ? `${it.title}: ${it.desc}` : '') });

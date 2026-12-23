@@ -17,6 +17,8 @@ import { fullscreen } from './menus.js';
 import { ToolArt, preloadTools, TOOL_ART } from './tools.js';
 import { loadSettings, fxVolume, flashLevel } from './settings.js';
 import { DEATH_BEATS, BOSS_BEATS } from '../sfxData.js';
+import { flush, track } from '../track/track.js';
+import { FrameLog, fightRecord, runRecord } from '../track/summaries.js';
 
 const C = {
     bg: 0x16171b, floor: 0x1f2127, stone: 0x3d4048, stoneEdge: 0x5a5e68, lead: 0x6f7a90, pew: 0x3a3430,
@@ -61,6 +63,9 @@ export class FightScene extends Phaser.Scene
         if (this.f.mirrors.length) { this.f.arena = { ...this.f.arena, layers: [ ...this.f.arena.layers, ...mirrorLayers(this.f.mirrors) ] }; }
         this.savedHealth = this.f.player.integrity;
         this.savedAt = 0;
+        this.reported = false;
+        this.frames = new FrameLog();
+        this.inputs = { touch: 0, gamepad: 0, keyboard: 0 };   // frames played with each
         // A button still held from the screen before (a reward click, the end of the last fight)
         // must be let go once before the beam fires.
         this.f.player.beamLocked = true;
@@ -133,7 +138,7 @@ export class FightScene extends Phaser.Scene
         const onPad = () => this.updateHelp();
         if (this.input.gamepad) { this.input.gamepad.on('connected', onPad); this.events.once('shutdown', () => this.input.gamepad.off('connected', onPad)); }
         // A phone call or a switched tab pauses the fight instead of letting it run on.
-        this.onHide = () => { if (document.hidden) { this.checkpoint(); } if (document.hidden && !this.paused && (!this.f.over || this.exitMode)) { this.togglePause(); } };
+        this.onHide = () => { if (document.hidden) { this.checkpoint(); this.reportAway(); } if (document.hidden && !this.paused && (!this.f.over || this.exitMode)) { this.togglePause(); } };
         document.addEventListener('visibilitychange', this.onHide);
         const onLeave = () => this.checkpoint();
         window.addEventListener('pagehide', onLeave);
@@ -142,6 +147,7 @@ export class FightScene extends Phaser.Scene
         {
             this.sfx.setHum(false);
             this.music.release();
+            this.report('quit');
             document.removeEventListener('visibilitychange', this.onHide);
             this.closePause();
             this.optionsOpen = false;
@@ -263,6 +269,7 @@ export class FightScene extends Phaser.Scene
             beam = ptr.leftButtonDown();
         }
         const JD = Phaser.Input.Keyboard.JustDown;
+        if (mx || my) { this.padUsed = false; }        // the pad is read below, so this is the keyboard
         if (JD(k.SPACE) || JD(k.SHIFT)) { this.dashPress = true; }
         if (JD(k.E) || JD(k.F)) { this.flarePress = true; }
         if (JD(k.Q)) { this.toolPress = true; }
@@ -272,6 +279,7 @@ export class FightScene extends Phaser.Scene
         if (pad)
         {
             const ls = pad.leftStick;
+            if (Math.hypot(ls.x, ls.y) > 0.2 || pad.buttons.some(q => q.pressed)) { this.padUsed = true; }
             if (Math.hypot(ls.x, ls.y) > 0.2) { mx = ls.x; my = ls.y; }
             const rs = pad.rightStick;
             if (Math.hypot(rs.x, rs.y) > 0.3) { aim = Math.atan2(rs.y, rs.x); this.padAim = aim; assist = 0.14; }
@@ -316,7 +324,7 @@ export class FightScene extends Phaser.Scene
                 it(438, 'Tester page', () => this.toTesterPage())
             ] : [
                 it(372, 'Save and quit', () => this.saveAndQuit()),
-                it(438, 'Give up this run', () => { this.run.result = 'shattered'; this.run.lastHitBy = 'giving up'; R.settle(this.run); this.scene.start('Choice', { mode: 'summary' }); })
+                it(438, 'Give up this run', () => { this.run.result = 'shattered'; this.run.lastHitBy = 'giving up'; this.report('gave up'); track('run_ended', runRecord(this.run)); R.settle(this.run); this.scene.start('Choice', { mode: 'summary' }); })
             ];
             this.pauseMenu = new Menu(this, [ it(240, 'Resume', () => this.togglePause()), it(306, 'Options', () => this.openOptions()), ...ways ], { depth: 40 });
             if (!practice) { Object.assign(this.pauseMenu.items[3], { ink: '#a8685a', inkOn: '#ffb4a0' }); }
@@ -377,6 +385,7 @@ export class FightScene extends Phaser.Scene
         const JD = Phaser.Input.Keyboard.JustDown;
         if ((JD(k.P) || JD(k.ESC)) && !this.optionsOpen) { this.togglePause(); }
         if (JD(k.F1)) { this.settings.debug = !this.settings.debug; }
+        this.frames.tick(this.paused || this.f.over || document.hidden ? null : performance.now());
         if (this.paused)
         {
             if (this.pauseMenu && !this.optionsOpen) { this.pauseMenu.update(delta / 1000); }
@@ -388,6 +397,7 @@ export class FightScene extends Phaser.Scene
         if (!f.over)
         {
             const inp = this.readInput();
+            this.inputs[this.isTouch() ? 'touch' : this.padUsed ? 'gamepad' : 'keyboard']++;
             this.acc += Math.min(delta / 1000, 0.1);
             let stepped = false;
             while (this.acc >= STEP)
@@ -440,7 +450,9 @@ export class FightScene extends Phaser.Scene
         const f = this.f;
         const run = this.run;
         const jBefore = run.jewels;
+        this.report(f.over);
         this.reward = R.finishFight(run, f);
+        if (run.result && !run.practice) { track('run_ended', runRecord(run)); }
         // Saved now, not after the animation or the walk to the door: a finished run is over, and
         // a won room comes back at its reward.
         if (run.result) { R.settle(run); }
@@ -458,6 +470,28 @@ export class FightScene extends Phaser.Scene
         }
         else { if (run.practice) { this.showTally(); } this.txtBig.setText('Carré Shattered'); }
         if (f.over === 'cleared' && f.kind !== 'boss' && !run.result && !run.practice && this.arena.exit) { this.openExit(); }
+    }
+
+    // For playtests: how this fight went, once, however it ended.
+    report (result)
+    {
+        if (this.reported) { return; }
+        this.reported = true;
+        track('fight_ended', fightRecord(this.run, this.f, result, this.playedHow()));
+    }
+
+    // The tab was closed or hidden mid-fight. It may be the last we hear, so it says how far it got.
+    reportAway ()
+    {
+        if (this.reported || this.paused) { return; }
+        track('fight_left', fightRecord(this.run, this.f, 'page hidden', this.playedHow()));
+        flush();
+    }
+
+    playedHow ()
+    {
+        const [ [ input ] ] = Object.entries(this.inputs).sort((a, b) => b[1] - a[1]);
+        return { input, ...this.frames.summary() };
     }
 
     skipEnding () { if (this.ending && this.ending.t > this.ending.skip) { this.endT = Math.min(this.endT, 0); } }
@@ -565,7 +599,7 @@ export class FightScene extends Phaser.Scene
     }
 
     // With the same switches still set.
-    toTesterPage () { window.location.assign(`playtest.html${window.location.search}`); }
+    toTesterPage () { this.report('quit'); window.location.assign(`playtest.html${window.location.search}`); }
 
     onFx (name, d)
     {
