@@ -4,7 +4,7 @@
 // ?room=old goes back to the grey-box arenas, ?room=chapel, nave or chapter picks a room. ?zoom=1 shows the whole room at once.
 // ?mirrors=on puts the test mirrors in the Side Chapel; on or off also shows what they did after each fight there.
 // ?steady=on makes the bend grow with how far off center the beam strikes, and aim help keep the side you aim at.
-// ?start=chapel, nave, chapter or boss opens straight in that fight, unsaved (src/sim/practice.js). playtest.html links to them all.
+// ?start=chapel, nave, chapter, ringers or boss opens straight in that fight, unsaved (src/sim/practice.js). playtest.html links to them all.
 // ?bend=off takes away the double damage after a bend; on or off also shows the share of damage that came after one.
 import Phaser from 'phaser';
 import { RES } from './res.js';
@@ -15,7 +15,9 @@ import { PRACTICE } from '../sim/practice.js';
 
 const Q = new URLSearchParams(location.search);
 export const PAINTED = Q.get('room') !== 'old';
-export const ZOOM = Math.max(1, Math.min(2.5, Number(Q.get('zoom')) || VIEW.zoom));
+const ASKED = Number(Q.get('zoom'));
+// How close the camera stands. A room can set its own.
+export const zoomOf = (arena) => Math.max(1, Math.min(2.5, ASKED || arena.zoom || VIEW.zoom));
 export const MIRRORS = Q.get('mirrors');   // 'on', 'off' or null
 export const BEND = Q.get('bend');         // 'on', 'off' or null
 export const STEADY = Q.get('steady') === 'on';
@@ -48,6 +50,7 @@ export function preloadRooms (scene)
     if (!PAINTED) { return; }
     for (const id of PAINTED_ROOMS) { preloadRoom(scene, ARENAS[id]); }
     if (Q.get('room') === 'chapter' || START === 'chapter') { preloadRoom(scene, ARENAS.chapterHouse); }
+    if (START === 'ringers') { preloadRoom(scene, ARENAS.bellGrey); }
 }
 
 function preloadRoom (scene, arena)
@@ -235,7 +238,7 @@ export class Room
     {
         const s = this.scene;
         const cam = s.cameras.main;
-        cam.setOrigin(0.5).setBounds(0, 0, this.arena.w, this.arena.h).setZoom(ZOOM * RES);
+        cam.setOrigin(0.5).setBounds(0, 0, this.arena.w, this.arena.h).setZoom(zoomOf(this.arena) * RES);
         this.follow = { x: this.arena.w / 2, y: this.arena.h / 2 };
         cam.startFollow(this.follow, true, 0.1, 0.1);
         this.ui = s.cameras.add(0, 0, s.scale.width, s.scale.height).setOrigin(0, 0).setZoom(RES);

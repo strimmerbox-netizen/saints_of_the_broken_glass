@@ -5,6 +5,8 @@
 // leaves Carre's chest. These functions carry a cursor from the picture down to the floor, and
 // the traced beam from the floor back up to the picture.
 
+import { rayCircle } from './geom.js';
+
 export const EDGE = 6;      // a cursor this close outside a body still counts as on it
 export const KEEP = 12;     // the current target is kept until the cursor is this far outside
 export const FRONT = 6;     // of two bodies under the cursor, a new one must stand this much closer
@@ -80,6 +82,17 @@ export function aimHelp (enemies, from, aim, maxOff, steady = false)
     if (!steady || e.mat !== 'glass') { return aim + off * HELP_PULL; }
     const side = Math.asin(Math.min(1, SIDE * e.r / d));
     return Math.abs(off) <= side ? aim : aim + off - Math.sign(off) * side;
+}
+
+// Aim help that leaves the bend to the player: an aim that already strikes something is never
+// moved, and a near miss is only brought just inside the edge it was nearest to.
+export function nearMissHelp (enemies, from, aim, maxOff)
+{
+    const dx = Math.cos(aim);
+    const dy = Math.sin(aim);
+    const live = enemies.filter(e => !e.dead && !(e.spawnT > 0));
+    if (live.some(e => rayCircle(from.x, from.y, dx, dy, e.x, e.y, e.r) < HELP_RANGE)) { return aim; }
+    return aimHelp(live, from, aim, maxOff, true);
 }
 
 // Floor points as drawn. Everything moves up by the same amount, so every angle stays true.

@@ -2,7 +2,7 @@
 // The scene feeds input and draws the state; fx() calls tell it about sounds and effects.
 import { makeRng } from '../rng.js';
 import { traceBeam } from '../beam.js';
-import { pushCircleFromCircle, pushCircleFromSegment, pointInPolygon, nearestOnPolygon, containCircleInPolygon } from '../geom.js';
+import { pushCircleFromCircle, pushCircleFromSegment, pointInPolygon, nearestOnPolygon, containCircleInPolygon, pushCircleFromPolygon } from '../geom.js';
 import { W, H, WALL, VIEW, PLAYER, LIGHT, STATUS, TOOLS, LENSES, ENEMIES, ARENAS, DEPTH_POOL, FIGHT, PANES, LINES, clockLevel } from './data.js';
 
 export const STEP = 1 / 60;
@@ -125,6 +125,7 @@ export class Fight
             for (let i = 0; i < F.length; i++) { const a = F[i]; const b = F[(i + 1) % F.length]; this.walls.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y, mat: 'stone' }); }
         }
         this.pillars = A.pillars.map(p => ({ ...p }));
+        this.hatch = A.hatch || null;      // a hole in the floor: it stops feet, and the beam passes over it
         this.shafts = A.shafts.map(s => ({ ...s, dousedT: 0 }));
         this.spoutSpots = this.floor ? this.findSpoutSpots() : [];
     }
@@ -371,6 +372,7 @@ export class Fight
     blocked (x, y, r)
     {
         if (this.floor && (!pointInPolygon(x, y, this.floor) || nearestOnPolygon(x, y, this.floor).d < r)) { return true; }
+        if (this.hatch && (pointInPolygon(x, y, this.hatch) || nearestOnPolygon(x, y, this.hatch).d < r)) { return true; }
         for (const c of this.pillars) { if (Math.hypot(x - c.x, y - c.y) < c.r + r) { return true; } }
         for (const p of this.pews) { if (x > p.x - r && x < p.x + p.w + r && y > p.y - r && y < p.y + p.h + r) { return true; } }
         return this.nearMirror(x, y, r + 3);
@@ -409,13 +411,21 @@ export class Fight
 
     spawnBoss ()
     {
-        const b = this.spawn('carillon', this.W / 2, 150);
+        const at = this.arena.boss;        // rooms built around the bell say where it hangs and how big a target it is
+        const b = this.spawn('carillon', at ? at.x : this.W / 2, at ? at.y : 150);
+        if (at) { b.r = at.r; }
         b.phase = 1;
         b.ringT = 2.5;
         b.ropeA = 0;
         b.crowdT = 4;
         b.breakT = 3;
         b.spawnT = 0;
+        for (const [ x, y ] of this.arena.ringers || [])
+        {
+            // The Lapsed at the bell ropes: glass that stands still, does nothing and can't be broken.
+            const e = this.spawn('hollow', x, y);
+            e.ringer = true; e.r = this.arena.ringerR; e.spawnT = 0;
+        }
         this.say('cendre', LINES.carillon[0]);
     }
 
@@ -522,6 +532,7 @@ export class Fight
         p.x += (p.vx + p.pushX) * dt;
         p.y += (p.vy + p.pushY) * dt;
         p.pushX *= pd; p.pushY *= pd;
+        if (this.arena.ringers) { for (const e of this.enemies) { if (e.ringer) { pushCircleFromCircle(p, p.r, e.x, e.y, 20); } } }
         this.collide(p, p.r);
         for (let i = p.trail.length - 1; i >= 0; i--) { p.trail[i].t -= dt; if (p.trail[i].t <= 0) { p.trail.splice(i, 1); } }
 
@@ -584,6 +595,7 @@ export class Fight
         o.y = clamp(o.y, WALL + r, this.H - WALL - r);
         let hit = before !== o.x + o.y * 10000;
         if (this.floor && containCircleInPolygon(o, r, this.floor)) { hit = true; }
+        if (this.hatch && pushCircleFromPolygon(o, r, this.hatch)) { hit = true; }
         for (const c of this.pillars) { if (pushCircleFromCircle(o, r, c.x, c.y, c.r)) { hit = true; } }
         for (const w of this.walls) { if (w.mat === 'lead' && pushCircleFromSegment(o, r, w.ax, w.ay, w.bx, w.by, 3)) { hit = true; } }
         for (const p of this.pews)
@@ -1163,6 +1175,7 @@ export class Fight
             e.staggerT = Math.max(0, e.staggerT - dt);
             e.tollT = Math.max(0, e.tollT - dt);
             if (e.resistT > 0) { e.resistT -= dt; if (e.resistT <= 0) { e.resistN = 0; } }
+            if (e.ringer) { continue; }
 
             const d = ENEMIES[e.type];
             const buff = e.buffT > 0 ? ENEMIES.wraith.buff : 1;
@@ -1562,9 +1575,10 @@ export class Fight
     carillon (e, dt)
     {
         const p = this.player;
-        e.x = this.W / 2 + Math.sin(e.t * 0.6) * 150;
-        e.y = 150 + Math.abs(Math.cos(e.t * 0.6)) * 20;
-        const k = e.hp / e.maxHp;
+        const at = this.arena.boss || { x: this.W / 2, y: 150, swing: 150 };
+        e.x = at.x + Math.sin(e.t * 0.6) * at.swing;
+        e.y = at.y + Math.abs(Math.cos(e.t * 0.6)) * 20;
+        const k = this.arena.onlyPhase1 ? 1 : e.hp / e.maxHp;
         if (e.phase === 1 && k < 0.66) { e.phase = 2; this.say('cendre', LINES.carillon[1]); }
         if (e.phase === 2 && k < 0.33) { e.phase = 3; this.say('cendre', LINES.carillon[2]); }
         const ringEvery = e.phase === 1 ? 2.6 : e.phase === 2 ? 3 : 1.8;
@@ -1666,7 +1680,7 @@ export class Fight
     // Returns the health actually taken.
     damage (e, amount, source, dx, dy, knock)
     {
-        if (e.dead) { return 0; }
+        if (e.dead || e.ringer) { return 0; }
         let a = amount;
         if (e.glareT > 0)
         {

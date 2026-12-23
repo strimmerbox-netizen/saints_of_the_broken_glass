@@ -235,10 +235,15 @@ export class Foes
             {
                 // Hangs from its chains and swings like a pendulum from the top.
                 im.setOrigin(0.5, 0.02);
-                y = e.y - o.h * 0.5;
+                const hung = f.arena.boss;      // a room built around the bell hangs it at the height of the beam
+                y = e.y - o.h * 0.5 - (hung ? hung.rise : 0);
                 const wind = e.state === 'windup' ? 1 - e.stateT / 0.7 : 0;
                 im.setRotation(Math.sin(t * 1.1) * (0.07 + 0.05 * wind));
-                im.setDepth(3.4);
+                if (!hung) { im.setDepth(3.4); break; }
+                // Here Carré can walk behind it, so it turns see-through while it covers him.
+                const covers = p.y < e.y && Math.abs(p.x - e.x) < 130;
+                o.veil = (o.veil ?? 1) + ((covers ? 0.4 : 1) - (o.veil ?? 1)) * Math.min(1, dt * 8);
+                im.setAlpha(a0 * o.veil);
                 break;
             }
         }
