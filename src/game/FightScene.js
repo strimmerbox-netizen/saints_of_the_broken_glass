@@ -4,7 +4,7 @@ import { Fight, STEP, shieldSeg } from '../sim/fight.js';
 import { W, H, WALL, PLAYER, LIGHT, ENEMIES, ARENAS, SAINTS, PANES, ROUNDELS, TOOLS, clockLevel } from '../sim/data.js';
 import * as R from '../sim/run.js';
 import { LIT, Lit, preloadLit } from './lit.js';
-import { PAINTED, MIRRORS, Room, ZOOM, roomFor, preloadRoom } from './room.js';
+import { PAINTED, BEND, MIRRORS, Room, ZOOM, roomFor, preloadRoom } from './room.js';
 import { fitScene, px, py, loadBar } from './res.js';
 import { Menu, glassPane, sfxOf, musicOf, bar, fmtTime, drawShape, FONT, UI_FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
 import { Hud, preloadHud } from './hud.js';
@@ -50,6 +50,7 @@ export class FightScene extends Phaser.Scene
         if (opts.kind !== 'boss') { opts.arena = roomFor(this.run, opts.arena); }
         opts.zoom = ZOOM;
         opts.mirrors = MIRRORS === 'on';
+        opts.bendBonus = BEND === 'on' ? LIGHT.bendBonus : 0;
         this.f = new Fight(opts);
         if (this.f.mirrors.length) { this.f.arena = { ...this.f.arena, layers: [ ...this.f.arena.layers, ...mirrorLayers(this.f.mirrors) ] }; }
         this.savedHealth = this.f.player.integrity;
@@ -440,19 +441,20 @@ export class FightScene extends Phaser.Scene
         this.sfx.setHum(false);
         if (f.over === 'cleared')
         {
-            if (MIRRORS && f.arenaId === 'painted') { this.showTally(); }
+            if (BEND || (MIRRORS && f.arenaId === 'painted')) { this.showTally(); }
             this.txtBig.setText(f.kind === 'boss' ? 'The Carillon Falls' : `Cleared  ${fmtTime(f.time)}\n+${run.jewels - jBefore} Jewels`);
         }
         else { this.txtBig.setText('Carré Shattered'); }
         if (f.over === 'cleared' && f.kind !== 'boss' && !run.result && this.arena.exit) { this.openExit(); }
     }
 
-    // For the mirror playtest: what the beam did, after each Side Chapel fight.
+    // For the mirror and bent light playtests: what the beam did, after a fight.
     showTally ()
     {
         const c = this.f.tally;
         const n = (v) => `${Math.round(100 * v / (c.dealt || 1))}%`;
-        this.add.text(W / 2, H / 2 + 60, `Mirrors ${MIRRORS}. Beam damage after a mirror ${n(c.mirrored)}, after a bend ${n(c.bent)}`, { fontFamily: UI_FONT, fontSize: '20px', color: '#d8cfbd' })
+        const text = BEND ? `Bent light ${BEND}. Beam damage after a bend ${n(c.bent)}` : `Mirrors ${MIRRORS}. Beam damage after a mirror ${n(c.mirrored)}, after a bend ${n(c.bent)}`;
+        this.add.text(W / 2, H / 2 + 60, text, { fontFamily: UI_FONT, fontSize: '20px', color: '#d8cfbd' })
             .setOrigin(0.5).setShadow(0, 2, '#000000', 4, false, true).setDepth(21);
     }
 
@@ -809,7 +811,10 @@ export class FightScene extends Phaser.Scene
             {
                 for (const q of tr.reflectPts) { beamG(q.y).lineStyle(3, C.litter, 0.55 * alpha).lineBetween(q.x, q.y, q.x, q.y - lift); }
             }
-            const line = (w, c, a) => { for (let i = 0; i < pts.length - 1; i++) { beamLine(pts[i], pts[i + 1], w, c, a); } };
+            // With the bent light bonus on, the beam is wider and whiter from its first bend, where it hits harder.
+            const b0 = f.opts.bendBonus && !f.beamDim && !tr.ray && tr.bendPts.length ? pts.findIndex(q => q.x === tr.bendPts[0].x && q.y === tr.bendPts[0].y) : -1;
+            const hot = (i) => b0 >= 0 && i >= b0 ? 1.8 : 1;
+            const line = (w, c, a) => { for (let i = 0; i < pts.length - 1; i++) { beamLine(pts[i], pts[i + 1], w * hot(i), c, Math.min(1, a * hot(i))); } };
             line(12 * wide, beamCol, 0.13 * alpha * (0.85 + 0.15 * Math.sin(t * 50)));
             line(5 * wide, beamCol, 0.45 * alpha);
             line(Math.max(1, 2 * wide), C.beamCore, alpha);
