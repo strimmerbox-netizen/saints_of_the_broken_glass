@@ -647,37 +647,36 @@
   "1000 shardcast random": {
    "won": false,
    "depth": 9,
-   "time": 500.833,
-   "kills": 424,
-   "taken": 143,
-   "held": "proclamation mirrorOfVanity greatBell gildedPride",
+   "time": 432.65,
+   "kills": 352,
+   "taken": 141,
+   "held": "proclamation sunburst mirrorOfVanity traceryHalo",
    "roundels": {
     "pilgrim": 1,
     "candle": 2
    },
-   "lastHitBy": "Burning bell rope"
+   "lastHitBy": "Carillon shockwave"
   },
   "8919 embers greedy": {
-   "won": false,
-   "depth": 8,
-   "time": 448.467,
-   "kills": 516,
-   "taken": 116.2,
+   "won": true,
+   "depth": 9,
+   "time": 485.65,
+   "kills": 530,
+   "taken": 64,
    "held": "giltEdge greatBell",
    "roundels": {
     "pilgrim": 1,
     "mason": 1,
     "lantern": 1,
-    "candle": 1
-   },
-   "lastHitBy": "Tomb Effigy"
+    "candle": 2
+   }
   },
   "16838 shardcast aurel": {
    "won": true,
    "depth": 9,
-   "time": 471.767,
-   "kills": 481,
-   "taken": 80.867,
+   "time": 489.333,
+   "kills": 485,
+   "taken": 82,
    "held": "giltEdge sunburst bronzePeal proclamation t:splinter",
    "roundels": {
     "lantern": 1
@@ -686,9 +685,9 @@
   "24757 embers cendre": {
    "won": true,
    "depth": 9,
-   "time": 558.25,
-   "kills": 476,
-   "taken": 68.267,
+   "time": 549.183,
+   "kills": 491,
+   "taken": 87.8,
    "held": "greatBell bellClapper carillon proclamation",
    "roundels": {
     "mason": 1,
@@ -698,9 +697,9 @@
   "32676 shardcast defensive": {
    "won": true,
    "depth": 9,
-   "time": 327.583,
+   "time": 334.233,
    "kills": 272,
-   "taken": 20,
+   "taken": 16.267,
    "held": "bronzePeal proclamation sunburst deafEar t:splinter t:keen",
    "roundels": {
     "candle": 1,
@@ -708,14 +707,13 @@
    }
   },
   "40595 embers noUpgrade": {
-   "won": false,
+   "won": true,
    "depth": 9,
-   "time": 507.667,
-   "kills": 491,
-   "taken": 94.467,
+   "time": 534.283,
+   "kills": 509,
+   "taken": 49.467,
    "held": "",
-   "roundels": {},
-   "lastHitBy": "Burning bell rope"
+   "roundels": {}
   }
  }
 }

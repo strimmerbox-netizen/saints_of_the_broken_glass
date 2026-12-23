@@ -1,6 +1,6 @@
 // Simple bots for balance testing (doc: "Prototype plan and balance testing").
 // A fight bot turns the fight state into input; a strategy makes the run choices.
-import { PANES, ROUNDELS } from './data.js';
+import { LIGHT, PANES, ROUNDELS } from './data.js';
 import * as R from './run.js';
 import { Fight } from './fight.js';
 import { traceBeam } from '../beam.js';
@@ -268,7 +268,7 @@ export function playRun (seed, tool, strategyName, lens = 'clear', style = 'near
         log.depth = run.row + 1;
         if (nd.type === 'fight' || nd.type === 'elite' || nd.type === 'boss')
         {
-            const fight = new Fight(R.fightOptions(run));
+            const fight = new Fight({ bendBonus: LIGHT.bendBonus, ...R.fightOptions(run) });
             playFight(fight, 400, style);
             const reward = R.finishFight(run, fight);
             if (reward && !S.skip)
