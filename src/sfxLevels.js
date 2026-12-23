@@ -1,20 +1,20 @@
 // Written by scripts/render-sfx.mjs: the volume that makes each sound as loud as sfxData.js asks.
 export const LEVELS = {
-    hitGlass: 0.0545,
-    hitStone: 0.0977,
-    beamOn: 0.0616,
+    hitGlass: 0.0686,
+    hitStone: 0.1231,
+    beamOn: 0.0776,
     shatter: 0.0703,
     break: 0.1329,
     stone: 0.1650,
     lead: 0.1031,
     cloth: 0.1089,
     hurt: 0.5539,
-    dash: 0.0649,
-    step: 0.1601,
+    dash: 0.0728,
+    step: 0.1796,
     flare: 0.5227,
     flareWeak: 0.2636,
-    mote: 0.0394,
-    shot: 0.0768,
+    mote: 0.0496,
+    shot: 0.0966,
     impact: 0.2694,
     toll: 0.2104,
     grasp: 0.1477,
@@ -31,5 +31,5 @@ export const LEVELS = {
     bell: 0.2879,
     heal: 0.0950,
     bossfall: 0.4203,
-    hum: 0.0339
+    hum: 0.0427
 };

@@ -55,13 +55,29 @@ export function pickOut (q, volumeWorks)
 
 function volumeWorks () { const a = document.createElement('audio'); a.volume = 0.5; return Math.abs(a.volume - 0.5) < 0.01; }
 
-class PlayerOut
+// The files are fetched whole and played from memory. Left to itself, a phone on mobile data only
+// loads the start of an <audio> file, so the first time each sound was wanted it came late or not
+// at all. Falls back to the plain address if the fetch fails.
+const held = new Map();
+function fromMemory (url)
+{
+    if (!held.has(url))
+    {
+        held.set(url, fetch(url).then(r => { if (!r.ok) { throw new Error(url); } return r.blob(); }).then(b => URL.createObjectURL(b)).catch(() => { held.delete(url); return url; }));
+    }
+    return held.get(url);
+}
+
+export class PlayerOut
 {
     constructor ()
     {
         this.ext = ext();
         this.els = new Map();   // file name -> element, least recently used first
         for (const [ name, s ] of Object.entries(SFX)) { if (!s.rare) { filesOf(name).forEach(f => this.el(f, s.loop)); } }
+        // The rare ones get a player when first needed, but their files must be here by then: most of
+        // the Carillon's sounds are rare, and they were lost while the phone was still fetching them.
+        for (const [ name, s ] of Object.entries(SFX)) { if (s.rare) { filesOf(name).forEach(f => fromMemory(SFX_FILES + f + this.ext)); } }
     }
 
     el (file, loop = false)
@@ -71,10 +87,12 @@ class PlayerOut
         if (this.els.size >= MAX_PLAYERS)
         {
             // Let go of the one that has been quiet the longest.
-            for (const [ k, old ] of this.els) { if (!old.loop && (old.paused || old.ended)) { old.removeAttribute('src'); old.load(); this.els.delete(k); break; } }
+            for (const [ k, old ] of this.els) { if (!old.loop && (old.paused || old.ended)) { old.gone = true; old.removeAttribute('src'); old.load(); this.els.delete(k); break; } }
         }
-        a = new Audio(SFX_FILES + file + this.ext);
+        a = new Audio();
         a.preload = 'auto';
+        const el = a;
+        fromMemory(SFX_FILES + file + this.ext).then((src) => { if (!el.gone) { el.src = src; if (el.due > performance.now()) { this.start(el); } } });
         a.loop = loop;
         this.els.set(file, a);
         return a;
@@ -86,9 +104,13 @@ class PlayerOut
     {
         const a = this.el(file);
         a.volume = vol;
+        // Not here yet: play it if it comes within a moment, since a late hit is worse than none.
+        if (!a.src) { a.due = performance.now() + 150; return; }
         if (a.currentTime > 0 && !a.ended) { a.currentTime = 0; }
-        if (a.paused || a.ended) { a.play().catch(() => { /* blocked until the first tap */ }); }
+        if (a.paused || a.ended) { this.start(a); }
     }
+
+    start (a) { a.play().catch(() => { /* blocked until the first tap */ }); }
 
     // A loop at this volume; 0 stops it.
     loop (file, vol)
@@ -96,7 +118,7 @@ class PlayerOut
         const a = this.el(file, true);
         if (vol <= 0) { if (!a.paused) { a.pause(); } return; }
         a.volume = vol;
-        if (a.paused) { a.play().catch(() => { /* blocked until the first tap */ }); }
+        if (a.paused && a.src) { this.start(a); }
     }
 }
 

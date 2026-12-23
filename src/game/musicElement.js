@@ -33,7 +33,13 @@ export class ElementMusic
         this.hidden = typeof document !== 'undefined' && document.hidden;
         this.last = 0;
         this.off = typeof location !== 'undefined' && new URLSearchParams(location.search).get('music') === 'off';
-        if (typeof document !== 'undefined') { document.addEventListener('visibilitychange', () => this.onVisibility()); }
+        this.retryAt = 0;
+        if (typeof document !== 'undefined')
+        {
+            document.addEventListener('visibilitychange', () => this.onVisibility());
+            // A finger going down doesn't count as a tap yet, only lifting it does.
+            for (const n of [ 'pointerup', 'touchend', 'keydown' ]) { window.addEventListener(n, () => { this.retryAt = 0; }, { passive: true }); }
+        }
     }
 
     ext ()
@@ -74,8 +80,13 @@ export class ElementMusic
             this.started = true;
             this.apply();
         }
+        const retry = now >= this.retryAt;
+        if (retry) { this.retryAt = now + 1; }
         for (const e of Object.values(this.els))
         {
+            // Wanted but not playing: the browser refused it (a fight opened by its own link starts
+            // before the first full tap), or the phone stopped it for a call. Ask again until it plays.
+            if (retry && e.target > 0 && e.a.paused && !this.hidden) { this.play(e); }
             if (e.vol === e.target) { continue; }
             const step = dt / Math.max(0.01, e.rate);
             e.vol = e.vol < e.target ? Math.min(e.target, e.vol + step) : Math.max(e.target, e.vol - step);
@@ -103,12 +114,14 @@ export class ElementMusic
             if (e.a.paused)
             {
                 if (playing && playing !== e) { try { e.a.currentTime = playing.a.currentTime; } catch (err) { /* not loaded yet */ } }
-                e.a.play().catch(() => { /* blocked until a tap; tick retries via apply */ });
+                this.play(e);
             }
             e.target = this.level(r.level);
             e.rate = dur;
         }
     }
+
+    play (e) { e.a.play().catch(() => { /* tick asks again */ }); }
 
     setVolume (v) { this.volume = v; this.apply(0.05); }
 
