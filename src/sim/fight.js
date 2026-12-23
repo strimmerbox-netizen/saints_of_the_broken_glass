@@ -716,6 +716,7 @@ export class Fight
                     if (!e || e.dead) { continue; }
                     touched.add(e.id);
                     let dmg = LIGHT.beam.dps * dt * mul * (t.ray ? LIGHT.gildRay.dpsMul : 1);
+                    dmg *= this.bendMul(h);
                     if (this.has('prismPride') && h.bendsBefore >= 2) { dmg *= 2; }
                     if (this.has('heraldsGilt') && e.mat === 'glass') { this.glare(e, STATUS.glare.time); }
                     const dealt = this.damage(e, dmg, 'beam', h.dx, h.dy, 0.6);
@@ -773,6 +774,13 @@ export class Fight
                 p.ardor = Math.min(LIGHT.maxArdor, p.ardor + trickle * dt);
             }
         }
+    }
+
+    // The bent light experiment: glass focuses the beam, so what it hits after a bend takes more.
+    // opts.bendBonus is how much more, for each bend up to opts.bendMax. Off unless a fight asks for it.
+    bendMul (h)
+    {
+        return 1 + (this.opts.bendBonus || 0) * Math.min(h.bendsBefore, this.opts.bendMax || 1);
     }
 
     count (h, dealt, dt)

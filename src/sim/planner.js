@@ -11,13 +11,13 @@ const WORTH = 0.5;       // a step must hit at least this many more enemies
 
 // Enemies a beam would hurt, with a little extra for the ones that matter most and a small
 // loss for each enemy further along, so equal shots go to the one that hits something first.
-function worth (tr, byId)
+function worth (f, tr, byId)
 {
     let w = 0;
     for (let i = 0; i < tr.hits.length; i++)
     {
         const e = byId.get(tr.hits[i].id);
-        w += (e.elite || e.boss || e.type === 'wraith' ? 1.3 : 1) - i * 0.01;
+        w += (e.elite || e.boss || e.type === 'wraith' ? 1.3 : 1) * f.bendMul(tr.hits[i]) - i * 0.01;
     }
     return w;
 }
@@ -25,7 +25,7 @@ function worth (tr, byId)
 function bestFrom (f, world, byId, x, y)
 {
     const trs = [];
-    for (let k = 0; k < ANGLES; k++) { const tr = traceBeam(world, x, y, k * 2 * Math.PI / ANGLES, f.beamRules); trs.push({ tr, w: worth(tr, byId) }); }
+    for (let k = 0; k < ANGLES; k++) { const tr = traceBeam(world, x, y, k * 2 * Math.PI / ANGLES, f.beamRules); trs.push({ tr, w: worth(f, tr, byId) }); }
     let best = null;
     for (let k = 0; k < ANGLES; k++)
     {

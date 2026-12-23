@@ -51,6 +51,16 @@ npm run refraction -- 300
 
 Plays the same seeds with mirrors on and off, and with glass bending the beam or not, for four ways of fighting (`FIGHT_STYLES` in `bot.js`, with the shot planning in `planner.js`). Prints the measures and the experiment's five answers. 300 seeds take about 15 minutes on four cores, and 20 take one.
 
+## Bent light experiment
+
+`?bend=on` makes the beam deal double damage after glass has bent it, and draws it wider from there on. `?bend=off` plays the game as it is. Either one shows, after each fight, how much beam damage came after a bend.
+
+```
+npm run bending -- 200 0.5,1
+```
+
+Plays the same seeds with a straight beam, with bends, and with each bonus listed, in both painted rooms and against a fixed crowd, and prints the experiment's answers. `0.25x4` means 25% for each bend, up to four. A fourth number picks the first seed. 200 seeds with two bonuses take about 20 minutes on four cores, and 10 take one.
+
 ## Aim check
 
 ```
