@@ -50,11 +50,13 @@ roll = sorted(glob.glob(f'{V}/Membranophones/Struck Membranophones/Timpani 1/Rol
 gong = f'{V}/Idiophones/Struck Idiophones/Gong 1/gong_mf.wav'
 frame = f'{V}/Membranophones/Struck Membranophones/Frame Drum/HDrumL_HitMuted_v2_rr1_Sum.wav'
 
-CH = ['Dm','Dm','Dm','Bb','Bb','Bb','C','G']
-VOICE = {'Dm': ['D3','A3','D4','F4'], 'Bb': ['Bb2','F3','D4','F4'], 'C': ['C3','G3','E4','G4'], 'G': ['G2','D3','B3','D4']}
-ROOT = {'Dm': 'D2', 'Bb': 'Bb1', 'C': 'C2', 'G': 'G1'}
+# D minor, like John's theme, but darker than its phrase: no major C or G, a minor iv (Gm)
+# and the dominant A for pull back to Dm.
+CH = ['Dm','Dm','Bb','Bb','Gm','Gm','A','A']
+VOICE = {'Dm': ['D3','A3','D4','F4'], 'Bb': ['Bb2','F3','D4','F4'], 'Gm': ['G2','D3','Bb3','D4'], 'A': ['A2','E3','C#4','E4']}
+ROOT = {'Dm': 'D2', 'Bb': 'Bb1', 'Gm': 'G1', 'A': 'A1'}
 ARP = {'Dm': ['D3','A3','D4','F4','A4','F4','D4','A3'], 'Bb': ['Bb2','F3','Bb3','D4','F4','D4','Bb3','F3'],
-       'C': ['C3','G3','C4','E4','G4','E4','C4','G3'], 'G': ['G2','D3','G3','B3','D4','B3','G3','D3']}
+       'Gm': ['G2','D3','G3','Bb3','D4','Bb3','G3','D3'], 'A': ['A2','E3','A3','C#4','E4','C#4','A3','E3']}
 N = int((LOOP + TAIL) * SR)
 bed, pulse, edge = np.zeros(N), np.zeros(N), np.zeros(N)
 
@@ -69,8 +71,7 @@ while b < BARS:
 
 # Pulse: harp in eighths through the chord, and a tubular bell that walks chord tones,
 # every other bar, so it never repeats one note for long.
-BELL = {0: 'D4', 2: 'A3', 3: 'F#3', 4: 'D4', 6: 'E4', 7: 'D4'}
-BELLNOTE = {0: 'D4', 2: 'A3', 3: 'Bb3', 5: 'D4', 6: 'C4', 7: 'B3'}
+BELLNOTE = {0: 'D3', 2: 'D3', 4: 'D3', 6: 'C#3'}
 for b, c in enumerate(CH):
     for k, n in enumerate(ARP[c]):
         acc = 1.0 if k % 4 == 0 else 0.7
@@ -104,7 +105,7 @@ def tuned(files, note):
         if best is None or abs(d) < abs(best[1]): best = (f, d)
     a = onset(load(best[0])); r = 2 ** (best[1] / 12)
     return np.interp(np.arange(0, len(a) - 1, r), np.arange(len(a)), a)
-TROOT = {'Dm': 'D2', 'Bb': 'F2', 'C': 'C2', 'G': 'G2'}
+TROOT = {'Dm': 'D2', 'Bb': 'F2', 'Gm': 'G2', 'A': 'A2'}
 for b, c in enumerate(CH):
     place(pulse, tuned(timp, TROOT[c]), b * BAR, 0.45)
     t = tuned(timp, TROOT[c])
