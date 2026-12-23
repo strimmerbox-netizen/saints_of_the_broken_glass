@@ -5,7 +5,7 @@
 // ?mirrors=on puts the test mirrors in the Side Chapel; on or off also shows what they did after each fight there.
 // ?steady=on makes the bend grow with how far off center the beam strikes, and aim help keep the side you aim at.
 // ?start=chapel, nave or boss opens straight in that fight, unsaved (src/sim/practice.js). playtest.html links to them all.
-// ?bend=on makes the beam hit harder after glass bends it; on or off also shows the share of damage that came after a bend.
+// ?bend=off takes away the double damage after a bend; on or off also shows the share of damage that came after one.
 import Phaser from 'phaser';
 import { RES } from './res.js';
 import * as R from '../sim/run.js';

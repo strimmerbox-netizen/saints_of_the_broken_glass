@@ -53,7 +53,7 @@ export class FightScene extends Phaser.Scene
         if (opts.kind !== 'boss') { opts.arena = roomFor(this.run, opts.arena); }
         opts.zoom = ZOOM;
         opts.mirrors = MIRRORS === 'on';
-        opts.bendBonus = BEND === 'on' ? LIGHT.bendBonus : 0;
+        opts.bendBonus = BEND === 'off' ? 0 : LIGHT.bendBonus;
         opts.steady = STEADY;
         this.f = new Fight(opts);
         if (this.f.mirrors.length) { this.f.arena = { ...this.f.arena, layers: [ ...this.f.arena.layers, ...mirrorLayers(this.f.mirrors) ] }; }
@@ -446,7 +446,7 @@ export class FightScene extends Phaser.Scene
         const n = (v) => `${Math.round(100 * v / (c.dealt || 1))}%`;
         const on = (v) => v ? 'on' : 'off';
         let text = BEND ? `Bent light ${BEND}. Beam damage after a bend ${n(c.bent)}` : `Mirrors ${MIRRORS}. Beam damage after a mirror ${n(c.mirrored)}, after a bend ${n(c.bent)}`;
-        if (this.run.practice) { text = `Double damage after a bend ${on(BEND === 'on')}, steadier aim ${on(STEADY)}, mirrors ${on(MIRRORS === 'on')}\nBeam damage after a bend ${n(c.bent)}${c.mirrored ? `, after a mirror ${n(c.mirrored)}` : ''}`; }
+        if (this.run.practice) { text = `Double damage after a bend ${on(BEND !== 'off')}, steadier aim ${on(STEADY)}, mirrors ${on(MIRRORS === 'on')}\nBeam damage after a bend ${n(c.bent)}${c.mirrored ? `, after a mirror ${n(c.mirrored)}` : ''}`; }
         this.add.text(W / 2, H / 2 + 60, text, { fontFamily: UI_FONT, fontSize: '20px', color: '#d8cfbd', align: 'center' })
             .setOrigin(0.5).setShadow(0, 2, '#000000', 4, false, true).setDepth(21);
     }
