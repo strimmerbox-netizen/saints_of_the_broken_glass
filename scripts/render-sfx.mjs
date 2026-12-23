@@ -215,6 +215,22 @@ function finish (a, { fade = 0.35, low = 0, high = 70 } = {})
     return a;
 }
 
+// How loud the loudest 150 ms of a sound is to the ear, in decibels. Halfway between good
+// headphones and a phone, whose speaker plays little below 300 Hz.
+function loudness (a)
+{
+    const ear = (x) =>
+    {
+        // Ears are a little keener above 1500 Hz.
+        const top = filter(x.slice(), 'high', 1500);
+        const y = x.map((v, i) => v + 0.58 * top[i]);
+        let sum = 0; let best = 0; const w = Math.floor(0.15 * SR);
+        for (let i = 0; i < y.length; i++) { sum += y[i] * y[i] - (i >= w ? y[i - w] * y[i - w] : 0); best = Math.max(best, sum); }
+        return 10 * Math.log10(best / w + 1e-12);
+    };
+    return (ear(filter(a.slice(), 'high', 40)) + ear(filter(a.slice(), 'high', 300))) / 2;
+}
+
 // ---------------------------------------------------------------- the sounds
 
 const HALF = Math.pow(2, 1 / 12);
@@ -358,16 +374,24 @@ mkdirSync(dir, { recursive: true });
 await pool(Object.keys(SOURCES), 6, fetchSource);
 let seed = 100;
 const jobs = [];
+const levels = {};
 for (const name of Object.keys(SFX))
 {
+    // Every version of a sound is brought down to the quietest one, so no copy jumps out.
+    const made = filesOf(name).map((file, i) => { rng = makeRng(seed++); return MAKE[name](i); });
+    const heard = made.map(loudness);
+    const low = Math.min(...heard);
+    levels[name] = Math.min(1, Math.pow(10, (SFX[name].loud - low) / 20));
+    if (SFX[name].loud > low) { console.warn(`${name} can only reach ${low.toFixed(1)}, not ${SFX[name].loud}`); }
     filesOf(name).forEach((file, i) =>
     {
-        rng = makeRng(seed++);
+        const g = Math.pow(10, (low - heard[i]) / 20);
         const src = `${tmp}/${file}.wav`;
-        writeFileSync(src, wav(MAKE[name](i)));
+        writeFileSync(src, wav(made[i].map(v => v * g)));
         const from = [ '-v', 'error', '-y', '-i', src ];
         jobs.push([ ...from, '-c:a', 'libvorbis', '-q:a', '4', '-bitexact', `${dir}/${file}.ogg` ], [ ...from, '-c:a', 'aac', '-b:a', '96k', '-bitexact', `${dir}/${file}.m4a` ]);
     });
 }
+writeFileSync('src/sfxLevels.js', `// Written by scripts/render-sfx.mjs: the volume that makes each sound as loud as sfxData.js asks.\nexport const LEVELS = {\n${Object.entries(levels).map(([ k, v ]) => `    ${k}: ${v.toFixed(4)}`).join(',\n')}\n};\n`);
 await pool(jobs, 4, (j) => run('ffmpeg', j));
 console.log(`wrote ${jobs.length} files to ${dir}`);

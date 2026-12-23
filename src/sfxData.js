@@ -1,43 +1,48 @@
 // Every sound effect: its files, how loud it is and how often it may repeat. The files are mixed
 // from public domain recordings by scripts/render-sfx.mjs (npm run render-sfx).
 //   n      how many versions there are, so repeats don't sound like one copied sample
-//   level  0 to 1, before the player's volume bars
+//   loud   how loud it is in play, in decibels, before the player's volume bars. Bigger moments
+//          are louder: deaths and Flare on top, then kills, then small touches, then his own feet.
+//          The Act 1 music sits near -28 on the same scale. render-sfx measures each file as a
+//          phone would play it and writes the volume that gives this loudness to sfxLevels.js,
+//          so run it again after changing one of these.
 //   gap    seconds that must pass before it can play again, so a swarm doesn't stack copies
+//   duck   for this many seconds, quieter sounds step back to leave it room
 //   rare   heard now and then; loaded when first needed instead of up front
 export const SFX = {
-    hitGlass: { n: 3, level: 0.2, gap: 0.3 },
-    hitStone: { n: 2, level: 0.22, gap: 0.3 },
-    beamOn: { n: 1, level: 0.2, gap: 0.12 },
-    shatter: { n: 3, level: 0.4, gap: 0.045 },
-    break: { n: 2, level: 0.62, gap: 0.06 },
-    stone: { n: 2, level: 0.72, gap: 0.08 },
-    lead: { n: 1, level: 0.55, gap: 0.08 },
-    cloth: { n: 1, level: 0.5, gap: 0.1 },
-    hurt: { n: 1, level: 0.8, gap: 0.1 },
-    dash: { n: 1, level: 0.3, gap: 0.05 },
-    step: { n: 4, level: 0.13, gap: 0.12 },
-    flare: { n: 1, level: 0.8, gap: 0.1 },
-    flareWeak: { n: 1, level: 0.4, gap: 0.1 },
-    mote: { n: 2, level: 0.05, gap: 0.12 },
-    shot: { n: 1, level: 0.16, gap: 0.06 },
-    impact: { n: 1, level: 0.45, gap: 0.05 },
-    toll: { n: 1, level: 0.45, gap: 0.08 },
-    grasp: { n: 1, level: 0.24, gap: 0.15, rare: true },
-    chime: { n: 1, level: 0.2, gap: 0.25 },
-    spit: { n: 1, level: 0.32, gap: 0.1 },
-    move: { n: 1, level: 0.12, gap: 0.03 },
-    pick: { n: 1, level: 0.3, gap: 0.03 },
-    clear: { n: 1, level: 0.4, gap: 0.5, rare: true },
-    death: { n: 1, level: 0.95, gap: 1 },
-    hiss: { n: 1, level: 0.22, gap: 0.2, rare: true },
-    charge: { n: 1, level: 0.4, gap: 0.2, rare: true },
-    warp: { n: 1, level: 0.35, gap: 0.2, rare: true },
-    slam: { n: 1, level: 0.85, gap: 0.2, rare: true },
-    bell: { n: 1, level: 0.6, gap: 0.3, rare: true },
-    heal: { n: 1, level: 0.35, gap: 0.2, rare: true },
-    bossfall: { n: 1, level: 1, gap: 1, rare: true },
+    hitGlass: { n: 3, loud: -30, gap: 0.3 },
+    hitStone: { n: 2, loud: -30, gap: 0.3 },
+    beamOn: { n: 1, loud: -29, gap: 0.12 },
+    shatter: { n: 3, loud: -24, gap: 0.045 },
+    break: { n: 2, loud: -20, gap: 0.06, duck: 0.25 },
+    stone: { n: 2, loud: -19.5, gap: 0.08, duck: 0.25 },
+    lead: { n: 1, loud: -20.5, gap: 0.08 },
+    cloth: { n: 1, loud: -23, gap: 0.1 },
+    hurt: { n: 1, loud: -18, gap: 0.1, duck: 0.35 },
+    dash: { n: 1, loud: -27, gap: 0.05 },
+    step: { n: 4, loud: -38, gap: 0.12 },
+    flare: { n: 1, loud: -17, gap: 0.1, duck: 0.6 },
+    flareWeak: { n: 1, loud: -23, gap: 0.1 },
+    mote: { n: 2, loud: -39, gap: 0.12 },
+    shot: { n: 1, loud: -32, gap: 0.06 },
+    impact: { n: 1, loud: -22, gap: 0.05 },
+    toll: { n: 1, loud: -22, gap: 0.08 },
+    grasp: { n: 1, loud: -26, gap: 0.15, rare: true },
+    chime: { n: 1, loud: -30, gap: 0.25 },
+    spit: { n: 1, loud: -25, gap: 0.1 },
+    move: { n: 1, loud: -36, gap: 0.03 },
+    pick: { n: 1, loud: -30, gap: 0.03 },
+    clear: { n: 1, loud: -22, gap: 0.5, rare: true },
+    death: { n: 1, loud: -15.5, gap: 1, duck: 1.6 },
+    hiss: { n: 1, loud: -25, gap: 0.2, rare: true },
+    charge: { n: 1, loud: -22, gap: 0.2, rare: true },
+    warp: { n: 1, loud: -23, gap: 0.2, rare: true },
+    slam: { n: 1, loud: -17.5, gap: 0.2, rare: true, duck: 0.6 },
+    bell: { n: 1, loud: -20, gap: 0.3, rare: true },
+    heal: { n: 1, loud: -25, gap: 0.2, rare: true },
+    bossfall: { n: 1, loud: -15, gap: 1, rare: true, duck: 1.6 },
     // The beam itself: one long loop whose volume follows the beam.
-    hum: { n: 1, level: 0.13, gap: 0, loop: true }
+    hum: { n: 1, loud: -32, gap: 0, loop: true }
 };
 
 export const SFX_FILES = 'audio/sfx/';

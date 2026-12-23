@@ -6,11 +6,23 @@
 //   WebOut     Web Audio. Used where the plain player can't change its volume (iPhones and
 //              iPads), or with ?fx=web to compare the two on a phone. ?fx=player forces the other.
 import { SFX, SFX_FILES, filesOf } from '../sfxData.js';
+import { LEVELS } from '../sfxLevels.js';
 
 const Q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
 
 // Android browsers allow about 40 players on a page, and the music uses up to three.
 const MAX_PLAYERS = 34;
+
+// How much of its volume a sound keeps when others are already playing.
+//   recent  the sounds that started in the last moments: { t, loud }
+// Each one within a tenth of a second takes some off, so eight kills at once are a crash and not
+// eight times as loud. While a big moment has the room, anything 3 dB or more below it is halved.
+export function makeRoom (loud, now, recent, duck)
+{
+    const crowd = recent.filter(q => now - q.t < 0.1 && q.loud >= loud - 6).length;
+    const under = now < duck.until && loud <= duck.loud - 3 ? 0.5 : 1;
+    return under / Math.sqrt(1 + crowd);
+}
 
 function ext () { return document.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"') ? '.ogg' : '.m4a'; }
 
@@ -131,6 +143,8 @@ export class Sfx
         this.unlocked = false;
         this.volume = 1;
         this.last = {};
+        this.recent = [];
+        this.duck = { until: -1, loud: 0 };
         this.hum = { vol: 0, want: 0, on: 0 };
         this.log = null;   // tests set this to an array to see what was played
     }
@@ -160,20 +174,24 @@ export class Sfx
         const files = filesOf(name);
         const free = files.filter(f => !this.out.busy(f));
         const list = free.length ? free : files;
-        const level = Math.min(1, s.level * vol * this.volume);
+        this.recent = this.recent.filter(q => now - q.t < 0.1);
+        const level = Math.min(1, LEVELS[name] * vol * makeRoom(s.loud, now, this.recent, this.duck) * this.volume);
+        this.recent.push({ t: now, loud: s.loud });
+        if (s.duck && (now >= this.duck.until || s.loud >= this.duck.loud)) { this.duck = { until: now + s.duck, loud: s.loud }; }
         this.out.play(list[Math.floor(Math.random() * list.length)], level);
         if (this.log) { this.log.push({ t: now, name, vol: level }); }
     }
 
     // The beam's tone. level is 0 to 1: brighter with each bend.
-    setHum (on, level = 1) { this.hum.want = on ? SFX.hum.level * (0.55 + 0.45 * level) : 0; }
+    setHum (on, level = 1) { this.hum.want = on ? LEVELS.hum * (0.55 + 0.45 * level) : 0; }
 
     // Called every game step: eases the beam's tone in and out, so it never clicks.
     tick (dt)
     {
         const h = this.hum;
         if (!this.unlocked || (h.vol === 0 && h.want === 0)) { return; }
-        h.vol += (h.want - h.vol) * Math.min(1, dt * (h.want > h.vol ? 14 : 9));
+        const want = h.want * (performance.now() / 1000 < this.duck.until ? 0.5 : 1);
+        h.vol += (want - h.vol) * Math.min(1, dt * (want > h.vol ? 14 : 9));
         if (h.want === 0 && h.vol < 0.004) { h.vol = 0; }
         const v = Math.min(1, h.vol * this.volume);
         this.out.loop('hum', v);

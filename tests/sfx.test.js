@@ -2,7 +2,8 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { SFX, filesOf, DEATH_BEATS, BOSS_BEATS } from '../src/sfxData.js';
-import { pickOut } from '../src/game/sfx.js';
+import { LEVELS } from '../src/sfxLevels.js';
+import { pickOut, makeRoom } from '../src/game/sfx.js';
 
 const root = new URL('../', import.meta.url);
 
@@ -40,6 +41,29 @@ describe('sound effects', () =>
         expect(pickOut(q('fx=web'), true)).toBe('web');
         expect(pickOut(q('fx=player'), false)).toBe('player');
         expect(pickOut(q('music=webaudio'), true)).toBe('web');
+    });
+
+    it('has a volume for every sound', () =>
+    {
+        expect(Object.keys(LEVELS)).toEqual(Object.keys(SFX));
+        for (const v of Object.values(LEVELS)) { expect(v).toBeGreaterThan(0); expect(v).toBeLessThanOrEqual(1); }
+    });
+
+    it('is louder for bigger moments', () =>
+    {
+        const order = [ 'death', 'flare', 'hurt', 'break', 'shatter', 'dash', 'hitGlass', 'step' ].map(n => SFX[n].loud);
+        expect(order).toEqual([ ...order ].sort((a, b) => b - a));
+    });
+
+    it('makes room in a crowd and under a big moment', () =>
+    {
+        const none = { until: -1, loud: 0 };
+        expect(makeRoom(-20, 5, [], none)).toBe(1);
+        const eight = Array.from({ length: 7 }, () => ({ t: 4.95, loud: -20 }));
+        expect(makeRoom(-20, 5, eight, none)).toBeCloseTo(1 / Math.sqrt(8));
+        expect(makeRoom(-20, 5, eight.map(q => ({ ...q, t: 4 })), none)).toBe(1);
+        expect(makeRoom(-24, 5, [], { until: 6, loud: -17 })).toBe(0.5);
+        expect(makeRoom(-17, 5, [], { until: 6, loud: -17 })).toBe(1);
     });
 
     it('breaks after the last crack', () =>
