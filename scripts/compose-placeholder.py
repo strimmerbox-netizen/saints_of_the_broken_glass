@@ -4,8 +4,8 @@
 #   git clone --filter=blob:none --depth 1 https://github.com/sgossner/VCSL.git /tmp/vcsl
 #   python3 scripts/compose-placeholder.py        (needs numpy and ffmpeg)
 #
-# A stand-in until the real Act 1 stems exist. Same form as the code tones: 128 BPM, D minor,
-# 8 bars (Dm Dm Dm Bb Bb Bb C G), three synced stems one loop long (bed, pulse, edge).
+# A stand-in until the real Act 1 stems exist: 128 BPM (felt at 64), D minor like John's theme,
+# 8 bars, three synced stems one loop long (bed, pulse, edge).
 import numpy as np, subprocess, glob, os, re, sys
 SR = 48000; BPM = 128; BEAT = 60 / BPM; BAR = 4 * BEAT; BARS = 8; LOOP = BAR * BARS; TAIL = 5.0
 V = os.environ.get('VCSL', '/tmp/vcsl')
@@ -55,46 +55,10 @@ frame = f'{V}/Membranophones/Struck Membranophones/Frame Drum/HDrumL_HitMuted_v2
 CH = ['Dm','Dm','Bb','Bb','Gm','Gm','A','A']
 VOICE = {'Dm': ['D3','A3','D4','F4'], 'Bb': ['Bb2','F3','D4','F4'], 'Gm': ['G2','D3','Bb3','D4'], 'A': ['A2','E3','C#4','E4']}
 ROOT = {'Dm': 'D2', 'Bb': 'Bb1', 'Gm': 'G1', 'A': 'A1'}
-ARP = {'Dm': ['D3','A3','D4','F4','A4','F4','D4','A3'], 'Bb': ['Bb2','F3','Bb3','D4','F4','D4','Bb3','F3'],
-       'Gm': ['G2','D3','G3','Bb3','D4','Bb3','G3','D3'], 'A': ['A2','E3','A3','C#4','E4','C#4','A3','E3']}
 N = int((LOOP + TAIL) * SR)
 bed, pulse, edge = np.zeros(N), np.zeros(N), np.zeros(N)
 
-# Bed: held organ chords on a quiet stop, with the pedal root an octave down.
-b = 0
-while b < BARS:
-    c = CH[b]; L = 1
-    while b + L < BARS and CH[b + L] == c: L += 1
-    for n in VOICE[c]: place(bed, shifted(organ, n), b * BAR, 0.5, dur=L * BAR - 0.05, rel=0.6)
-    place(bed, shifted(pedal, ROOT[c]), b * BAR, 0.6, dur=L * BAR - 0.05, rel=0.6)
-    b += L
 
-# Pulse: harp in eighths through the chord, and a tubular bell that walks chord tones,
-# every other bar, so it never repeats one note for long.
-BELLNOTE = {0: 'D3', 2: 'D3', 4: 'D3', 6: 'C#3'}
-for b, c in enumerate(CH):
-    for k, n in enumerate(ARP[c]):
-        acc = 1.0 if k % 4 == 0 else 0.7
-        place(pulse, onset(shifted(harp, n)), b * BAR + k * BEAT / 2, 0.55 * acc, dur=1.2, rel=0.4)
-for b, n in BELLNOTE.items():
-    place(pulse, onset(shifted(bells, n)), b * BAR, 0.35)
-# The fight's drive: a frame drum in a running pattern (open hits on the strong beats,
-# muted hits between), and a low timpani on each bar's downbeat. Fights need a pulse you
-# can feel in your chest, not only harmony.
-fopen = onset(load(f'{V}/Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v3_rr1_Sum.wav'))
-fmute = [onset(load(f'{V}/Membranophones/Struck Membranophones/Frame Drum/HDrumL_HitMuted_v2_rr{r}_Sum.wav')) for r in (1, 2)]
-fsmall = onset(load(f'{V}/Membranophones/Struck Membranophones/Frame Drum/HDrumS_HitMuted_v2_rr1_Sum.wav'))
-# sixteenths per bar: 1 = open, 2 = muted, 3 = small high muted, 0 = rest
-GROOVE = [1,0,3,2, 0,3,2,0, 1,0,3,2, 0,3,1,3]
-for b in range(BARS):
-    for k, h in enumerate(GROOVE):
-        t = b * BAR + k * BEAT / 4
-        if h == 1: place(pulse, fopen, t, 0.75)
-        elif h == 2: place(pulse, fmute[k % 2], t, 0.45)
-        elif h == 3: place(pulse, fsmall, t, 0.25)
-
-# Edge: timpani on 1 and the and-of-3, a roll into the last bar, a muted frame drum on 2 and 4,
-# a gong at the top of the loop.
 def tuned(files, note):
     # Each drum is one pitch: pick the drum closest to the note by its strongest low partial.
     best = None
@@ -106,14 +70,84 @@ def tuned(files, note):
     a = onset(load(best[0])); r = 2 ** (best[1] / 12)
     return np.interp(np.arange(0, len(a) - 1, r), np.arange(len(a)), a)
 TROOT = {'Dm': 'D2', 'Bb': 'F2', 'Gm': 'G2', 'A': 'A2'}
+
+# The style John picked (2026-12-23): choir and organ over hard drums, like Blasphemous or
+# Darkest Dungeon. VCSL has no choir, so the choir is made here: detuned saw voices with
+# vibrato, shaped into a vowel by formant peaks.
+def saw(f, n, t0=0.0, vib=0.0, det=0.0, top=5000):
+    t = np.arange(n) / SR + t0
+    ph = 2 * np.pi * f * 2 ** (det / 1200) * (t + vib * np.sin(2 * np.pi * 5.1 * t + f) / (2 * np.pi * 5.1))
+    out = np.zeros(n)
+    for h in range(1, int(top / f) + 1): out += np.sin(h * ph) / h
+    return out
+def formant(a, peaks):
+    n = 1 << int(np.ceil(np.log2(len(a)))); F = np.fft.rfft(a, n); fr = np.fft.rfftfreq(n, 1 / SR)
+    g = 0.04 + sum(amp * np.exp(-0.5 * ((fr - c) / bw) ** 2) for c, bw, amp in peaks)
+    return np.fft.irfft(F * g, n)[: len(a)]
+AH = [(700, 110, 1.0), (1220, 130, 0.5), (2600, 170, 0.25)]
+OO = [(400, 90, 1.0), (800, 100, 0.35), (2500, 160, 0.1)]
+def choir(buf, note, t, dur, gain, voices=6, att=0.6, rel=0.8):
+    n = int((dur + rel) * SR); f = 440 * 2 ** ((midi(note) - 69) / 12)
+    a = sum(saw(f, n, t0=k * 0.37, vib=0.004, det=(k - voices / 2) * 4) for k in range(voices)) / voices
+    tt = np.arange(n) / SR
+    env = np.minimum(1, tt / att) * np.where(tt > dur, np.exp(-(tt - dur) / (rel / 3)), 1)
+    i = int(t * SR); m = min(n, len(buf) - i); buf[i:i + m] += gain * (a * env)[:m]
+def strings(buf, note, t, dur, gain):
+    # A low string section playing short, hard notes: bright attack, quick decay.
+    n = int((dur + 0.15) * SR); f = 440 * 2 ** ((midi(note) - 69) / 12)
+    a = sum(saw(f, n, t0=k * 0.21, vib=0.002, det=(k - 1) * 6, top=3000) for k in range(3)) / 3
+    tt = np.arange(n) / SR
+    env = np.minimum(1, tt / 0.008) * np.exp(-tt / 0.16) * np.where(tt > dur, np.exp(-(tt - dur) / 0.03), 1)
+    i = int(t * SR); m = min(n, len(buf) - i); buf[i:i + m] += gain * (a * env)[:m]
+
+D = f'{V}/Membranophones/Struck Membranophones'
+kick = onset(load(f'{D}/Bass Drum 2/bassdrum_hit_ff.wav'))
+snare = [onset(load(f'{D}/Snare Drum, Modern 1/Snare2_HitSN_v6_rr{r}_Mid.wav')) for r in (1, 2)]
+tom = [onset(load(f'{D}/Tom 1/Stick/TomH_HitS_v4_rr{r}_Mid.wav')) for r in (1, 2)]
+crash = onset(load(f'{V}/Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_hit_f1.wav'))
+swell = load(f'{V}/Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_cresc_2s.wav')
+def thump(n=int(0.35 * SR)):
+    tt = np.arange(n) / SR
+    return np.sin(2 * np.pi * (45 * tt + 70 * 0.04 * (1 - np.exp(-tt / 0.04)))) * np.exp(-tt / 0.12)
+
+choirbus = np.zeros(N)
+# Bed (map, menus): organ chords and a choir on "ah", held through each chord.
+b = 0
+while b < BARS:
+    c = CH[b]; L = 1
+    while b + L < BARS and CH[b + L] == c: L += 1
+    for n in VOICE[c]: place(bed, shifted(organ, n), b * BAR, 0.35, dur=L * BAR - 0.05, rel=0.6)
+    place(bed, shifted(pedal, ROOT[c]), b * BAR, 0.5, dur=L * BAR - 0.05, rel=0.6)
+    for n in VOICE[c][1:]: choir(choirbus, n, b * BAR, L * BAR - 0.1, 0.22)
+    b += L
+bed += formant(choirbus, AH) * 0.9
+
+# Pulse (fights): hard drums in a half-time feel (kick on 1, the and-of-2 and before 4,
+# snare on 3) and low strings hammering eighths on the root.
 for b, c in enumerate(CH):
-    place(pulse, tuned(timp, TROOT[c]), b * BAR, 0.45)
-    t = tuned(timp, TROOT[c])
-    place(edge, t, b * BAR + 1.5 * BEAT, 0.6)
-    place(edge, t, b * BAR + 2.5 * BEAT, 0.5)
-    place(edge, t, b * BAR + 3.5 * BEAT, 0.4)
-place(edge, tuned(roll, 'A2')[: int(BAR * SR)] * np.linspace(0.2, 1, int(BAR * SR))[: len(tuned(roll, 'A2')[: int(BAR * SR)])], 7 * BAR, 0.5)
-place(edge, onset(load(gong)), 0, 0.35)
+    for k in (0, 1.5, 2.75):
+        place(pulse, kick, b * BAR + k * BEAT, 0.9 if k == 0 else 0.7)
+        place(pulse, thump(), b * BAR + k * BEAT, 0.5 if k == 0 else 0.35)
+    place(pulse, snare[b % 2], b * BAR + 2 * BEAT, 0.8)
+    if b % 2: place(pulse, snare[0], b * BAR + 3.75 * BEAT, 0.3)
+    r = ROOT[c][:-1] + str(int(ROOT[c][-1]) + 1)
+    for k in range(8):
+        strings(pulse, r, b * BAR + k * BEAT / 2, BEAT / 2 - 0.03, 0.5 if k % 2 == 0 else 0.35)
+
+# Edge (elites, boss): timpani, a tom fill into the loop's top, crash and cymbal swells, and the
+# choir up an octave singing a slow line on "oo".
+LINE = ['A4', 'A4', 'Bb4', 'A4', 'G4', 'Bb4', 'A4', 'C#5']
+hi = np.zeros(N)
+for b, c in enumerate(CH):
+    tp = tuned(timp, TROOT[c])
+    place(edge, tp, b * BAR, 0.8); place(edge, tp, b * BAR + 2 * BEAT, 0.5)
+    choir(hi, LINE[b], b * BAR, BAR - 0.05, 0.25, att=0.25, rel=0.5)
+for k in range(8):
+    place(edge, tom[k % 2], 7 * BAR + 2 * BEAT + k * BEAT / 4, 0.35 + 0.06 * k)
+place(edge, crash, 0, 0.45); place(edge, crash, 4 * BAR, 0.35)
+sw = swell[: int(2 * SR)]
+place(edge, sw, 4 * BAR - len(sw) / SR, 0.4); place(edge, sw, 8 * BAR - len(sw) / SR, 0.4)
+edge += formant(hi, OO) * 0.9
 
 # A large stone room: exponential noise tail, about 2.8 s, mixed into every stem.
 rng = np.random.default_rng(7)
@@ -127,7 +161,10 @@ def verb(a, wet):
     n = 1 << int(np.ceil(np.log2(len(a) + ir_n)))
     w = np.fft.irfft(np.fft.rfft(a, n) * np.fft.rfft(ir, n), n)[: len(a)]
     return (1 - wet) * a + wet * w
-stems = {'bed': verb(bed, 0.35), 'pulse': verb(pulse, 0.2), 'edge': verb(edge, 0.25)}
+# Balance: the drums' sharp peaks would set the level of every file, leaving the map quiet,
+# so the drum layers are gently saturated and the bed is lifted.
+def soft(a, k): return np.tanh(a * k) / k
+stems = {'bed': verb(bed, 0.35) * 2.0, 'pulse': soft(verb(pulse, 0.2), 1.6), 'edge': soft(verb(edge, 0.25), 1.4)}
 L = int(round(LOOP * SR))
 out = {}
 for k, a in stems.items():

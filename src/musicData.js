@@ -50,7 +50,8 @@ export const TIMING = {
 };
 
 // The audio-player path plays one premixed file per layer mix, made from CC0 samples by
-// scripts/compose-placeholder.py (organ bed; harp and tubular bells; timpani, frame drum, gong).
+// scripts/compose-placeholder.py (organ and choir bed; drums and low strings for fights; timpani,
+// toms, cymbals and a high choir line for elites).
 // A mode picks the richest mix whose layers it asks for.
 export const MIXES = {
     bed: { bed: 1, pulse: 0, edge: 0 },
@@ -59,7 +60,7 @@ export const MIXES = {
 };
 export const MUSIC_FILES = 'audio/act1_';
 // How much louder the files are than the code tones, so both paths sit at the same level.
-export const MUSIC_FILE_SCALE = 0.9;
+export const MUSIC_FILE_SCALE = 1.25;
 
 // Music bus level at full volume, matched by ear against the effects bus (0.35).
 export const MUSIC_HEADROOM = 0.3;
