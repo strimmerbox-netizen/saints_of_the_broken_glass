@@ -73,6 +73,23 @@ Plays the same seeds with a straight beam, with bends, and with each bonus liste
 
 `playtest.html` has a switch for bent light, steadier aim and mirrors, and starts one fight in the Side Chapel, the Nave, the Chapter House or against the Carillon (`?start=chapel`, `nave`, `chapter` or `boss`). Each is the same fight every time (`src/sim/practice.js`) and is never saved.
 
+## Play data from testers
+
+`invite.html` makes a link for each tester (`index.html?tester=amber-wren-42`). Only someone who opened such a link is recorded, and only after the game has shown them a notice. They can turn it off in Options. Visitors, the bots, scripted browsers and the device that opened `invite.html` are never recorded.
+
+The records go to PostHog (EU). `src/track/config.js` holds its public project key, which can add events but not read them; while it is empty nothing is recorded. `track.js` keeps the queue and sends it, and `summaries.js` decides what each record says:
+
+| Event | When | Says |
+|---|---|---|
+| `session_started` | the game opens | browser, screen, options, version |
+| `run_started`, `run_dropped`, `run_ended` | a run begins, is replaced by a new one, or ends | what was carried, how far, what killed it |
+| `path_picked`, `choice_made` | the map, rewards, shop, rest, events | what was on offer and what was taken |
+| `fight_ended` | won, died, quit or gave up | time, damage by source, share of beam damage after a bend or mirror, input used, frame rate |
+| `fight_left` | the page is hidden mid-fight | the same, so far |
+| `error` | something broke | the message |
+
+Every event carries the tester code, a session id, the version and the tester page's switches. `npm run track-check` plays the start of a run in a headless browser and checks what would be sent, without sending it.
+
 ## Sound effects
 
 `npm run render-sfx` mixes every effect out of public domain (CC0) recordings (`scripts/render-sfx.mjs`, needs ffmpeg, and the internet the first time) and writes `public/audio/sfx/`. `CREDITS.md` there lists the recordings. `src/sfxData.js` lists them with their loudness and how often each may repeat. They play through plain audio elements, because Web Audio crackles on some Android phones; iPhones and iPads get Web Audio, where the plain player's volume can't be changed. `?fx=web` and `?fx=player` force one or the other.

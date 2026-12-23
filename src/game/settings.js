@@ -9,7 +9,8 @@ export const DEFAULTS = {
     flashes: 10, // 0 to 10
     assist: true,
     touchSide: 'right',
-    beamToggle: false
+    beamToggle: false,
+    playData: true // testers only (src/track): send how their runs go
 };
 
 let cache = null;

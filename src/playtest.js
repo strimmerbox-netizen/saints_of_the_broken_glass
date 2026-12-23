@@ -1,5 +1,10 @@
 // The tester page: writes the switches into the links, and into this page's own address so that
 // they are still set on the way back from a fight.
+import { claimTester, noticeShown } from './track/track.js';
+
+// Read before write() below takes the code out of the address.
+if (claimTester()) { document.getElementById('told').hidden = false; noticeShown(); }
+
 const boxes = [ ...document.querySelectorAll('input[type=checkbox]') ];
 const asked = new URLSearchParams(location.search);
 const usual = (b) => b.dataset.default || 'off';     // how the game is without the switch

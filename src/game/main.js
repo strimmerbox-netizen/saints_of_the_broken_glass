@@ -4,9 +4,19 @@ import { MapScene, ChoiceScene } from './screens.js';
 import { SplashScene, TitleScene, NewRunScene, SavesScene, OptionsScene, CreditsScene, FarewellScene } from './menus.js';
 import { FightScene } from './FightScene.js';
 import { RES } from './res.js';
-import { START } from './room.js';
+import { START, BEND, MIRRORS, STEADY } from './room.js';
 import { practiceRun } from '../sim/practice.js';
 import { loadFonts } from './fonts.js';
+import { claimTester, startTracking, track } from '../track/track.js';
+import { loadSettings } from './settings.js';
+
+// Only for someone who came in through a tester link. The switches go on every record.
+if (claimTester())
+{
+    startTracking({ version: __VERSION__, build: __BUILD__, switch_bend: BEND || 'default', switch_mirrors: MIRRORS || 'default', switch_steady: STEADY ? 'on' : 'default' });
+    const s = loadSettings();
+    track('session_started', { start: START || 'title', browser: navigator.userAgent, screen: `${screen.width}x${screen.height}`, pixel_ratio: devicePixelRatio, touch_screen: navigator.maxTouchPoints > 0, aim_help: s.assist, beam_stays_on: s.beamToggle, touch_side: s.touchSide, sound: s.volAll });
+}
 
 // Phaser draws text onto a canvas, so the web fonts must be loaded before the first scene.
 await loadFonts();

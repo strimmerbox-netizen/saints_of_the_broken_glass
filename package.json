@@ -1,6 +1,6 @@
 {
   "name": "saints-of-broken-glass",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "description": "Grisaille prototypes (Phaser 4)",
   "scripts": {
     "dev": "vite",
@@ -12,6 +12,7 @@
     "refraction": "node scripts/refraction.mjs",
     "bending": "node scripts/bending.mjs",
     "aim-check": "node scripts/aim-check.mjs",
+    "track-check": "VITE_TRACK_KEY=phc_test vite build --outDir node_modules/.track-check --emptyOutDir && node scripts/track-check.mjs",
     "save-check": "node scripts/save-check.mjs",
     "replay:record": "node scripts/record-replays.mjs",
     "render-sfx": "node scripts/render-sfx.mjs"

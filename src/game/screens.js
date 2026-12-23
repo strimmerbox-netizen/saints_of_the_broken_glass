@@ -6,6 +6,8 @@ import { ROUTES, routeFor } from '../sim/routes.js';
 import { Menu, drawShape, bar, fmtTime, sfxOf, musicOf, FONT, UI_FONT, TITLE_FONT, INK, DIM } from './ui.js';
 import { fitScene } from './res.js';
 import { preloadRose, roseBackdrop } from './menus.js';
+import { track } from '../track/track.js';
+import { runState } from '../track/summaries.js';
 
 const SLOT_NAMES = { beam: 'Beam', flare: 'Flare', dash: 'Dash', tool: 'Tool', passive: 'Passive' };
 
@@ -472,7 +474,9 @@ export class MapScene extends Screen
     go (i)
     {
         const run = this.run;
+        const paths = R.reachable(run).map(j => run.map[run.row + 1][j]).map(n => n.reward ? `${n.type}:${n.reward}` : n.type);
         const nd = R.enter(run, i);
+        track('path_picked', { ...runState(run), options: paths, picked: nd.reward ? `${nd.type}:${nd.reward}` : nd.type, room: nd.arena || null });
         // Saved on the way in, so quitting part way through a room brings you back to its start.
         const fight = nd.type === 'fight' || nd.type === 'elite' || nd.type === 'boss';
         run.pending = fight ? { scene: 'Fight' } : { scene: 'Choice', data: { mode: nd.type === 'shop' || nd.type === 'rest' ? nd.type : 'event' } };
@@ -547,6 +551,9 @@ export class ChoiceScene extends Screen
 
     back () { this.scene.start('Map'); }
 
+    // For playtests: what was on offer and what was taken, with the build as it was before.
+    chose (options, picked) { track('choice_made', { ...runState(this.run), place: this.data_.mode, options, picked }); }
+
     cards (list, y = 160, h = 330)
     {
         const n = list.length;
@@ -568,11 +575,11 @@ export class ChoiceScene extends Screen
             const old = p.slot !== 'passive' ? run.slots[p.slot] : null;
             let body = `${SLOT_NAMES[p.slot]}${p.saint === 'tracery' ? ' · Tracery' : ''}\n\n${p.text}`;
             if (old) { body += `\n\nReplaces ${PANES[old].name}: ${PANES[old].text}`; }
-            return { title: p.name, body, color: colorOf(p.saint === 'tracery' ? 'aurel' : p.saint), shape: shapeOf(p.saint === 'tracery' ? 'aurel' : p.saint), onPick: () => { R.takePane(run, id); this.back(); } };
+            return { title: p.name, body, color: colorOf(p.saint === 'tracery' ? 'aurel' : p.saint), shape: shapeOf(p.saint === 'tracery' ? 'aurel' : p.saint), onPick: () => { this.chose(options, id); R.takePane(run, id); this.back(); } };
         }));
         items.push({ x: 380, y: 520, w: 250, h: 64, small: true, title: `Reroll (${ECONOMY.rerollPrice} Jewels)`, body: '', disabled: run.jewels < ECONOMY.rerollPrice, color: 0x9aa1ad,
-            onPick: () => { const o = R.reroll(run, saint); if (o) { const data = { mode: 'pane', reward: { type: 'pane', saint, options: o } }; R.saveAt(run, { scene: 'Choice', data }); this.scene.restart(data); } } });
-        items.push({ x: 650, y: 520, w: 250, h: 64, small: true, title: 'Skip (+10 Jewels)', body: '', color: 0x9aa1ad, onPick: () => { run.jewels += 10; this.back(); } });
+            onPick: () => { this.chose(options, 'reroll'); const o = R.reroll(run, saint); if (o) { const data = { mode: 'pane', reward: { type: 'pane', saint, options: o } }; R.saveAt(run, { scene: 'Choice', data }); this.scene.restart(data); } } });
+        items.push({ x: 650, y: 520, w: 250, h: 64, small: true, title: 'Skip (+10 Jewels)', body: '', color: 0x9aa1ad, onPick: () => { this.chose(options, 'skip'); run.jewels += 10; this.back(); } });
         this.menu(items);
     }
 
@@ -582,7 +589,7 @@ export class ChoiceScene extends Screen
         this.title('Roundels in the rubble', 'Roundels stack.');
         const items = this.cards(options.map(id => ({
             title: ROUNDELS[id].name, body: `${ROUNDELS[id].text}\n\nYou hold ${run.roundels[id] || 0}.`, color: 0xc9b6e8, shape: 'roundel',
-            onPick: () => { R.takeRoundel(run, id); this.back(); }
+            onPick: () => { this.chose(options, id); R.takeRoundel(run, id); this.back(); }
         })));
         this.menu(items);
     }
@@ -591,15 +598,16 @@ export class ChoiceScene extends Screen
     {
         const run = this.run;
         this.stock = this.stock || stock;
+        const names = this.stock.map(it => it.id || it.kind);
         this.title('A glazier\'s cart', `Spend Jewels. You have ${run.jewels}.`);
         const items = this.cards(this.stock.map(it => ({
             title: it.kind === 'repair' ? `Repair (${it.price})` : `${ROUNDELS[it.id].name} (${it.price})`,
             body: it.sold ? 'Sold.' : it.kind === 'repair' ? `Repair ${ECONOMY.repairAmount} Integrity.` : `${ROUNDELS[it.id].text}\n\nYou hold ${run.roundels[it.id] || 0}.`,
             color: it.kind === 'repair' ? 0xd5d9e0 : 0xc9b6e8, shape: it.kind === 'repair' ? 'rest' : 'roundel',
             disabled: it.sold || run.jewels < it.price || (it.kind === 'repair' && run.integrity >= run.maxIntegrity),
-            onPick: () => { if (R.buy(run, it)) { sfxOf(this).play('heal'); this.scene.restart({ mode: 'shop', keep: true }); } }
+            onPick: () => { const could = R.canBuy(run, it); if (could) { this.chose(names, it.id || it.kind); } if (R.buy(run, it)) { sfxOf(this).play('heal'); this.scene.restart({ mode: 'shop', keep: true }); } }
         })), 160, 280);
-        items.push({ x: W / 2 - 150, y: 470, w: 300, h: 64, small: true, title: 'Leave', body: '', color: 0x9aa1ad, onPick: () => this.back() });
+        items.push({ x: W / 2 - 150, y: 470, w: 300, h: 64, small: true, title: 'Leave', body: '', color: 0x9aa1ad, onPick: () => { this.chose(names, 'leave'); this.back(); } });
         this.menu(items, { focus: items.findIndex(i => !i.disabled) });
     }
 
@@ -607,11 +615,12 @@ export class ChoiceScene extends Screen
     {
         const run = this.run;
         this.title('A quiet chapel', 'Re-lead your cracks or temper your tool. Each temper can be taken once per run.');
-        const items = this.cards(R.restOptions(run).map(o => ({
+        const rests = R.restOptions(run);
+        const items = this.cards(rests.map(o => ({
             title: o.kind === 'heal' ? `Re-lead (+${o.amount} Integrity)` : `Temper: ${o.name}`,
             body: o.kind === 'heal' ? 'Grisaille\'s lead holds the cracks together.' : o.text,
             color: o.kind === 'heal' ? 0xd5d9e0 : 0xff9a3c, shape: o.kind === 'heal' ? 'rest' : 'shop',
-            onPick: () => { R.rest(run, o); this.back(); }
+            onPick: () => { this.chose(rests.map(q => q.id || q.kind), o.id || o.kind); R.rest(run, o); this.back(); }
         })), 160, 260);
         this.menu(items);
     }
@@ -623,7 +632,7 @@ export class ChoiceScene extends Screen
         this.title(ev.title, ev.text);
         const items = ev.options.map((o, i) => ({
             x: 240, y: 200 + i * 110, w: 800, h: 90, small: true, title: o.label, body: '', color: 0x9aa1ad,
-            onPick: () => { const msg = R.resolveEvent(run, ev, i); R.saveAt(run, null); this.m.destroy(); this.m = null; this.result(msg); }
+            onPick: () => { this.chose(ev.options.map(q => q.label), o.label); const msg = R.resolveEvent(run, ev, i); R.saveAt(run, null); this.m.destroy(); this.m = null; this.result(msg); }
         }));
         this.menu(items);
     }
