@@ -653,8 +653,8 @@ export class FightScene extends Phaser.Scene
         for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; this.deaths.puff(e.x + Math.cos(a) * 45, e.y + 18 + Math.sin(a) * 26, 80, 0.32, 0.7, Math.cos(a) * 130, Math.sin(a) * 80); }
     }
 
-    // While the beam burns something it keeps ticking: a small knock and a spray of sparks back
-    // off the surface, on first touch and then four times a second.
+    // While the beam burns something, sparks spray back off the surface four times a second. The
+    // surface is only heard when the beam first finds it, and now and then after that.
     beamContact (dt)
     {
         const f = this.f;
@@ -673,11 +673,13 @@ export class FightScene extends Phaser.Scene
                 const e = f.enemies.find(q => q.id === h.id);
                 if (!e || now.has(h.id)) { continue; }
                 now.add(h.id);
-                const t = (this.contact.get(h.id) ?? 0.25) + dt;
-                if (t < 0.25) { this.contact.set(h.id, t); continue; }
-                this.contact.set(h.id, t % 0.25);
+                const c = this.contact.get(h.id) || { t: 0.25, n: 0 };
+                this.contact.set(h.id, c);
+                c.t += dt;
+                if (c.t < 0.25) { continue; }
+                c.t %= 0.25;
                 const y = h.y - this.beamLift();
-                this.sfx.play(e.mat === 'glass' ? 'hitGlass' : 'hitStone', f.beamDim ? 0.5 : 1);
+                if (c.n++ % 5 === 0) { this.sfx.play(e.mat === 'glass' ? 'hitGlass' : 'hitStone', (f.beamDim ? 0.5 : 1) * (c.n > 1 ? 0.6 : 1)); }
                 this.burst(h.x, y, e.mat === 'glass' ? 0xfff1c1 : 0xffb060, f.beamDim ? 1 : 4, -h.dx * 1.6, -h.dy * 1.6, 5);
                 if (this.lit && !f.beamDim) { this.lit.flash(h.x, y, 60, 0xfff1d0, 0.12, 0.8, 0); }
             }

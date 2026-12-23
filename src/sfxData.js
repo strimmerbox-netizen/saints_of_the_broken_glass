@@ -1,33 +1,33 @@
-// Every sound effect: its files, how loud it is and how often it may repeat. The files are made
-// in code by scripts/render-sfx.mjs (npm run render-sfx), so nothing here has a license to track.
+// Every sound effect: its files, how loud it is and how often it may repeat. The files are mixed
+// from public domain recordings by scripts/render-sfx.mjs (npm run render-sfx).
 //   n      how many versions there are, so repeats don't sound like one copied sample
 //   level  0 to 1, before the player's volume bars
 //   gap    seconds that must pass before it can play again, so a swarm doesn't stack copies
 //   rare   heard now and then; loaded when first needed instead of up front
 export const SFX = {
-    hitGlass: { n: 2, level: 0.2, gap: 0.09 },
-    hitStone: { n: 2, level: 0.24, gap: 0.09 },
-    beamOn: { n: 1, level: 0.24, gap: 0.12 },
-    shatter: { n: 3, level: 0.36, gap: 0.045 },
+    hitGlass: { n: 3, level: 0.2, gap: 0.3 },
+    hitStone: { n: 2, level: 0.22, gap: 0.3 },
+    beamOn: { n: 1, level: 0.2, gap: 0.12 },
+    shatter: { n: 3, level: 0.4, gap: 0.045 },
     break: { n: 2, level: 0.62, gap: 0.06 },
     stone: { n: 2, level: 0.72, gap: 0.08 },
     lead: { n: 1, level: 0.55, gap: 0.08 },
     cloth: { n: 1, level: 0.5, gap: 0.1 },
     hurt: { n: 1, level: 0.8, gap: 0.1 },
-    dash: { n: 1, level: 0.34, gap: 0.05 },
-    step: { n: 2, level: 0.09, gap: 0.12 },
-    flare: { n: 1, level: 0.75, gap: 0.1 },
+    dash: { n: 1, level: 0.3, gap: 0.05 },
+    step: { n: 4, level: 0.13, gap: 0.12 },
+    flare: { n: 1, level: 0.8, gap: 0.1 },
     flareWeak: { n: 1, level: 0.4, gap: 0.1 },
-    mote: { n: 2, level: 0.13, gap: 0.05 },
+    mote: { n: 2, level: 0.05, gap: 0.12 },
     shot: { n: 1, level: 0.16, gap: 0.06 },
     impact: { n: 1, level: 0.45, gap: 0.05 },
     toll: { n: 1, level: 0.45, gap: 0.08 },
-    grasp: { n: 1, level: 0.22, gap: 0.15 },
+    grasp: { n: 1, level: 0.24, gap: 0.15, rare: true },
     chime: { n: 1, level: 0.2, gap: 0.25 },
     spit: { n: 1, level: 0.32, gap: 0.1 },
     move: { n: 1, level: 0.12, gap: 0.03 },
-    pick: { n: 1, level: 0.24, gap: 0.03 },
-    clear: { n: 1, level: 0.45, gap: 0.5 },
+    pick: { n: 1, level: 0.3, gap: 0.03 },
+    clear: { n: 1, level: 0.4, gap: 0.5, rare: true },
     death: { n: 1, level: 0.95, gap: 1 },
     hiss: { n: 1, level: 0.22, gap: 0.2, rare: true },
     charge: { n: 1, level: 0.4, gap: 0.2, rare: true },
@@ -37,7 +37,7 @@ export const SFX = {
     heal: { n: 1, level: 0.35, gap: 0.2, rare: true },
     bossfall: { n: 1, level: 1, gap: 1, rare: true },
     // The beam itself: one long loop whose volume follows the beam.
-    hum: { n: 1, level: 0.2, gap: 0, loop: true }
+    hum: { n: 1, level: 0.13, gap: 0, loop: true }
 };
 
 export const SFX_FILES = 'audio/sfx/';
