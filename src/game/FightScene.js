@@ -5,14 +5,15 @@ import { W, H, WALL, PLAYER, LIGHT, ENEMIES, ARENAS, SAINTS, PANES, ROUNDELS, TO
 import * as R from '../sim/run.js';
 import { practiceRun } from '../sim/practice.js';
 import { LIT, Lit, preloadLit } from './lit.js';
-import { BEND, MIRRORS, STEADY, START, Room, ZOOM, roomFor, preloadRooms } from './room.js';
+import { BEND, MIRRORS, STEADY, START, Room, zoomOf, roomFor, preloadRooms } from './room.js';
 import { fitScene, px, py, loadBar } from './res.js';
 import { Menu, glassPane, sfxOf, musicOf, bar, fmtTime, drawShape, FONT, UI_FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
 import { Hud, preloadHud } from './hud.js';
 import { Foes, preloadFoes, artKeys } from './foes.js';
 import { Deaths } from './shatter.js';
-import { aimHelp, aimPoint, raise, bandOf, splitByBand } from '../aim.js';
+import { aimHelp, nearMissHelp, aimPoint, raise, bandOf, splitByBand } from '../aim.js';
 import { depthAt, mirrorLayers } from './depth.js';
+import { RingerTest } from './ringerTest.js';
 import { fullscreen } from './menus.js';
 import { ToolArt, preloadTools, TOOL_ART } from './tools.js';
 import { loadSettings, fxVolume, flashLevel } from './settings.js';
@@ -55,7 +56,7 @@ export class FightScene extends Phaser.Scene
         this.exitMode = false;
         const opts = R.fightOptions(this.run, (name, d) => this.onFx(name, d));
         if (opts.kind !== 'boss') { opts.arena = roomFor(this.run, opts.arena); }
-        opts.zoom = ZOOM;
+        this.zoom = opts.zoom = zoomOf(ARENAS[opts.arena]);
         opts.mirrors = MIRRORS ? MIRRORS === 'on' : undefined;
         opts.bendBonus = BEND === 'off' ? 0 : LIGHT.bendBonus;
         opts.steady = STEADY;
@@ -94,6 +95,7 @@ export class FightScene extends Phaser.Scene
         this.bossPhase = 1;
         this.txtTally = null;
         this.toolArt = new ToolArt(this);
+        this.ringers = this.f.arena.ringers ? new RingerTest(this) : null;   // the phase 1 playtest only
         this.litDt = 0;
 
         const font = { fontFamily: UI_FONT, fontSize: '15px', color: '#d8cfbd' };
@@ -111,7 +113,7 @@ export class FightScene extends Phaser.Scene
         this.edge = this.lit ? this.add.image(0, 0, this.edgeTexture()).setOrigin(0).setDisplaySize(W, H).setDepth(9.1).setAlpha(0) : null;
         this.lastHp = null;
 
-        this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,SHIFT,E,F,Q,P,ESC,K,M,F1');
+        this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,SHIFT,E,F,Q,P,ESC,K,M,R,F1');
         this.input.keyboard.addCapture('SPACE,UP,DOWN,LEFT,RIGHT,F1');
         this.input.mouse.disableContextMenu();
         this.input.addPointer(3);
@@ -168,7 +170,8 @@ export class FightScene extends Phaser.Scene
             { id: 'dash', x: mx(W - 105), y: H - 175, r: 64, label: 'DASH' },
             { id: 'flare', x: mx(W - 245), y: H - 88, r: 56, label: 'FLARE' },
             { id: 'tool', x: mx(W - 250), y: H - 230, r: 50, label: 'TOOL' },
-            { id: 'pause', x: W - 46, y: 46, r: 32, label: 'II' }
+            { id: 'pause', x: W - 46, y: 46, r: 32, label: 'II' },
+            ...(this.ringers ? [ RingerTest.BUTTON ] : [])
         ];
     }
 
@@ -177,6 +180,7 @@ export class FightScene extends Phaser.Scene
         const p = { id: ptr.id, x: px(ptr), y: py(ptr) };
         const T = this.touch;
         this.updateHelp();
+        if (this.ringers && !this.paused && this.ringers.tapped(p)) { return; }
         if (this.paused || (this.f.over && !this.exitMode)) { return; }
         for (const b of this.buttons())
         {
@@ -298,7 +302,7 @@ export class FightScene extends Phaser.Scene
         }
 
         // Aim assist for thumbs and sticks: nudge toward an enemy close to the aim line.
-        if (assist && this.settings.assist) { aim = aimHelp(this.f.enemies, p, aim, assist, STEADY); }
+        if (assist && this.settings.assist) { aim = this.ringers ? nearMissHelp(this.f.enemies, p, aim, assist) : aimHelp(this.f.enemies, p, aim, assist, STEADY); }
 
         const len = Math.hypot(mx, my);
         if (len > 1) { mx /= len; my /= len; }
@@ -385,6 +389,7 @@ export class FightScene extends Phaser.Scene
         const k = this.keys;
         const JD = Phaser.Input.Keyboard.JustDown;
         if ((JD(k.P) || JD(k.ESC)) && !this.optionsOpen) { this.togglePause(); }
+        if (this.ringers && JD(k.R) && !this.optionsOpen) { this.practiceAgain(); return; }
         if (JD(k.F1)) { this.settings.debug = !this.settings.debug; }
         this.frames.tick(this.paused || this.f.over || document.hidden ? null : performance.now());
         if (this.paused)
@@ -413,6 +418,7 @@ export class FightScene extends Phaser.Scene
                 if (f.over) { break; }
             }
             if (stepped) { this.dashPress = false; this.flarePress = false; this.toolPress = false; }
+            if (this.ringers) { this.ringers.step(delta / 1000); }
             if (f.over) { this.onEnd(); }
             // A crash or a dead battery gives no warning, so damage is also saved as it happens.
             else if (Math.abs(f.player.integrity - this.savedHealth) >= 1 && this.time.now - this.savedAt > 250) { this.checkpoint(); }
@@ -505,6 +511,7 @@ export class FightScene extends Phaser.Scene
         const on = (v) => v ? 'on' : 'off';
         let text = BEND ? `Bent light ${BEND}. Beam damage after a bend ${n(c.bent)}` : `Mirrors ${MIRRORS}. Beam damage after a mirror ${n(c.mirrored)}, after a bend ${n(c.bent)}`;
         if (this.run.practice) { text = `Double damage after a bend ${on(BEND !== 'off')}, steadier aim ${on(STEADY)}, mirrors ${on(this.f.mirrors.length)}\nBeam damage after a bend ${n(c.bent)}${c.mirrored ? `, after a mirror ${n(c.mirrored)}` : ''}`; }
+        if (this.ringers) { text = this.ringers.summary(); }
         this.txtTally = this.add.text(W / 2, H / 2 + 60, text, { fontFamily: UI_FONT, fontSize: '20px', color: '#d8cfbd', align: 'center' })
             .setOrigin(0.5).setShadow(0, 2, '#000000', 4, false, true).setDepth(21);
     }
@@ -535,8 +542,8 @@ export class FightScene extends Phaser.Scene
         const a = 0.6 + 0.25 * Math.sin(this.time.now / 1000 * 4);
         for (const e of this.f.strays())
         {
-            const sx = (e.x - cam.worldView.x) * ZOOM;
-            const sy = (e.y - this.foes.rise(e) - cam.worldView.y) * ZOOM;
+            const sx = (e.x - cam.worldView.x) * this.zoom;
+            const sy = (e.y - this.foes.rise(e) - cam.worldView.y) * this.zoom;
             if (sx > 0 && sx < W && sy > 0 && sy < H) { continue; }
             const { x, y: ey, c, sn } = this.edgePoint(sx, sy, 28);
             const y = x < 440 ? Math.max(ey, 116) : ey;          // below the health and Ardor bars
@@ -559,8 +566,8 @@ export class FightScene extends Phaser.Scene
         // Point at the top of the painted doorway, or above the exit spot.
         const tx = d ? d.reduce((a, p) => a + p.x, 0) / d.length : this.arena.exit.x;
         const ty = d ? Math.min(...d.map(p => p.y)) + 70 : this.arena.exit.y - 60;
-        const sx = (tx - cam.worldView.x) * ZOOM;
-        const sy = (ty - cam.worldView.y) * ZOOM;
+        const sx = (tx - cam.worldView.x) * this.zoom;
+        const sy = (ty - cam.worldView.y) * this.zoom;
         const m = 40;
         const inView = sx > m && sx < W - m && sy > m && sy < H - m;
         const t = this.time.now / 1000;
@@ -986,9 +993,11 @@ export class FightScene extends Phaser.Scene
         }
         for (const w of f.waves)
         {
+            if (this.ringers) { this.ringers.drawWave(g, w); continue; }
             g.lineStyle(w.band, C.bronze, 0.35); g.strokeCircle(w.x, w.y, w.r);
             g.lineStyle(2, 0xd0b080, 0.8); g.strokeCircle(w.x, w.y, w.r);
         }
+        if (this.ringers) { this.ringers.draw(g, t); }
 
         if (!TOOL_ART) { for (const b of f.shots) { g.lineStyle(2, C.bolt, 1); g.lineBetween(b.x - b.dx * 10, b.y - b.dy * 10, b.x, b.y); } }
         if (f.embers) { for (const em of f.embers) { const a = Math.min(1, em.life); g.fillStyle(0xff7a20, 0.16 * a); g.fillCircle(em.x, em.y, em.r); g.lineStyle(2, 0xffa050, 0.5 * a); g.strokeCircle(em.x, em.y, em.r); if (!TOOL_ART) { for (let i = 0; i < 5; i++) { const q = t * 3 + i * 1.26; g.fillStyle(0xffc070, a); g.fillCircle(em.x + Math.cos(q) * em.r * 0.35, em.y + Math.sin(q * 1.3) * em.r * 0.25, 4); } } } }
@@ -1020,7 +1029,7 @@ export class FightScene extends Phaser.Scene
             for (const tr of f.beamShape(p.ardor <= 0))
             {
                 const pts = tr.points.slice(0, 3);
-                for (let i = 0; i < pts.length - 1; i++) { beamLine(pts[i], pts[i + 1], 1, beamCol, 0.3); }
+                for (let i = 0; i < pts.length - 1; i++) { beamLine(pts[i], pts[i + 1], this.ringers ? 2 : 1, beamCol, this.ringers ? 0.5 : 0.3); }
             }
         }
         for (const tr of (f.beamTraces || []))
@@ -1373,6 +1382,7 @@ export class FightScene extends Phaser.Scene
         const line = f.lines[f.lines.length - 1];
         this.txtLine.setText(line ? `${SAINTS[line.saint].name}: "${line.text}"` : '').setColor(line ? SAINTS[line.saint].css : INK).setAlpha(line ? Math.min(1, line.t) : 0);
 
+        if (this.ringers) { this.ringers.drawButton(g); }
         if (this.isTouch()) { this.drawTouch(g); }
         const banner = !!f.over && !(this.exitMode && this.endT <= 0);
         // The banner waits for the last enemy, the boss or Carré to finish breaking.

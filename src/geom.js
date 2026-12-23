@@ -131,6 +131,22 @@ export function nearestOnPolygon (x, y, poly)
     return { d: best, x: qx, y: qy };
 }
 
+// Push a circle out of a polygon (a hole in the floor). Returns true if it moved.
+export function pushCircleFromPolygon (obj, r, poly)
+{
+    const inside = pointInPolygon(obj.x, obj.y, poly);
+    const q = nearestOnPolygon(obj.x, obj.y, poly);
+    if (!inside && q.d >= r) { return false; }
+    let nx = obj.x - q.x;
+    let ny = obj.y - q.y;
+    const l = Math.hypot(nx, ny);
+    if (l < EPS) { return false; }
+    const k = (inside ? -r : r) / l;
+    obj.x = q.x + nx * k;
+    obj.y = q.y + ny * k;
+    return true;
+}
+
 // Keep a circle inside a polygon (a painted room's floor). Returns true if it moved.
 // Works even if the circle crossed the outline in one step, so a dash can't tunnel out.
 export function containCircleInPolygon (obj, r, poly)

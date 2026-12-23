@@ -1,0 +1,183 @@
+// The phase 1 playtest (?start=ringers): everything it adds to the picture, kept in one place.
+// The rules are the ordinary fight's (src/sim). This file only shows what the beam is doing:
+// ropes, a glint on the side of a ringer the beam strikes, a clear sign for each kind of hit on
+// the bell, a restart button, and a summary at the end. It never moves the aim.
+import { W } from '../sim/data.js';
+import { pointInPolygon } from '../geom.js';
+import { CAPS_FONT } from './ui.js';
+import { depthAt, FLOOR_HI } from './depth.js';
+import { beamResult } from './ringerResult.js';
+
+const SAY = {
+    bent: [ 'Bent hit: double damage', '#ffe08a' ],
+    direct: [ 'Direct hit', '#e0a878' ],
+    past: [ 'Through the glass, missed the bell', '#a9bdd6' ],
+    miss: [ 'Missed the bell', '#8f8a82' ],
+    dim: [ 'Too dim to bend. Gather light', '#c08a7a' ]
+};
+const HOLD = 0.12;       // a result must last this long before the words change, so they don't flicker
+
+export class RingerTest
+{
+    static BUTTON = { id: 'again', x: W - 126, y: 46, r: 32, label: 'Again' };
+
+    constructor (scene)
+    {
+        this.scene = scene;
+        const f = scene.f;
+        this.bell = f.enemies.find(e => e.boss);
+        this.men = f.enemies.filter(e => e.ringer);
+        this.ids = new Set(this.men.map(e => e.id));
+        this.now = null;         // this frame's result
+        this.shown = null; this.waitT = 0;
+        this.heat = 0;           // how strongly the bell glows with bent light
+        this.pulseT = 0;
+        this.ripples = [];
+        this.time = { bent: 0, direct: 0, past: 0, miss: 0, dim: 0 };
+        this.firstBent = null;
+        this.g = scene.add.graphics().setDepth(FLOOR_HI + 0.03);
+        this.glow = null;
+        const text = (x, y, size) => scene.add.text(x, y, '', { fontFamily: CAPS_FONT, fontSize: size, color: '#f1dfb6', stroke: '#15120e', strokeThickness: 5 }).setOrigin(0.5).setShadow(0, 2, '#000000', 5, false, true).setDepth(11);
+        this.words = text(W / 2, 124, '26px');
+        const B = RingerTest.BUTTON;
+        this.again = text(B.x, B.y, '17px');
+    }
+
+    // A tap on the restart button. It works during the fight and after it.
+    tapped (p)
+    {
+        const B = RingerTest.BUTTON;
+        if (Math.hypot(p.x - B.x, p.y - B.y) > B.r + 8) { return false; }
+        this.scene.practiceAgain();
+        return true;
+    }
+
+    step (dt)
+    {
+        const s = this.scene; const f = s.f;
+        const tr = f.beamFiring ? f.beamTraces[0] : null;
+        this.now = beamResult(tr, this.bell.id, this.ids, f.beamDim);
+        if (this.now) { this.time[this.now] += dt; }
+        if (this.now === 'bent')
+        {
+            if (this.firstBent === null) { this.firstBent = f.time; }
+            this.pulseT -= dt;
+            if (this.pulseT <= 0)
+            {
+                this.pulseT = 0.25;
+                const h = tr.hits.find(q => q.id === this.bell.id);
+                this.ripples.push({ x: h.x, y: h.y - s.beamLift(), t: 0 });
+                s.burst(h.x, h.y - s.beamLift(), 0xffe08a, 6, -h.dx * 2, -h.dy * 2, 8);
+            }
+        }
+        else { this.pulseT = 0; }
+        this.heat += ((this.now === 'bent' ? 1 : 0) - this.heat) * Math.min(1, dt * 9);
+        for (const r of this.ripples) { r.t += dt; }
+        this.ripples = this.ripples.filter(r => r.t < 0.45);
+        if (this.now === this.shown) { this.waitT = 0; } else { this.waitT += dt; if (this.waitT >= HOLD) { this.shown = this.now; this.waitT = 0; } }
+    }
+
+    // A shockwave, drawn only where there is floor for it to cross.
+    drawWave (g, w)
+    {
+        const f = this.scene.f;
+        const n = 120;
+        const at = (i) => ({ x: w.x + Math.cos(i * 2 * Math.PI / n) * w.r, y: w.y + Math.sin(i * 2 * Math.PI / n) * w.r });
+        for (let i = 0; i < n; i++)
+        {
+            const a = at(i); const b = at(i + 1);
+            const x = (a.x + b.x) / 2; const y = (a.y + b.y) / 2;
+            if (!pointInPolygon(x, y, f.floor) || pointInPolygon(x, y, f.hatch)) { continue; }
+            g.lineStyle(w.band, 0x8a6a40, 0.45); g.lineBetween(a.x, a.y, b.x, b.y);
+            g.lineStyle(3, 0xd0b080, 0.9); g.lineBetween(a.x, a.y, b.x, b.y);
+        }
+    }
+
+    // under: the scene's own layer, below everyone. The rest goes on this.g, above them.
+    draw (under, t)
+    {
+        const s = this.scene; const f = s.f; const g = this.g;
+        g.clear();
+        const e = this.bell;
+        const o = s.foes.list.get(e.id);
+        const top = o ? o.im.y + 8 : e.y - 220;
+        if (!e.dead)
+        {
+            for (const [ dx, up ] of [ [ -52, -86 ], [ -22, -34 ], [ 52, 86 ] ]) { under.lineStyle(5, 0x24201f, 1); under.lineBetween(e.x + dx, top, f.arena.boss.x + up, 0); }
+        }
+        const lift = s.beamLift();
+        // Where the beam, or the aim line when it isn't firing, strikes each ringer.
+        const traces = f.over ? [] : f.beamFiring ? f.beamTraces : f.beamShape(f.player.ardor <= 0);
+        const p = f.player;
+        for (const m of this.men)
+        {
+            if (!e.dead)
+            {
+                const sag = 14 + 5 * Math.sin(t * 2 + m.x);
+                const a = { x: m.x + Math.sign(e.x - m.x) * 14, y: m.y - 78 }; const b = { x: e.x + (m.x - e.x) * 0.16, y: e.y + 40 };
+                const c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + sag };
+                under.lineStyle(4, 0x9a7a50, 1);
+                let q = a;
+                for (let i = 1; i <= 8; i++) { const u = i / 8; const n = { x: (1 - u) * (1 - u) * a.x + 2 * u * (1 - u) * c.x + u * u * b.x, y: (1 - u) * (1 - u) * a.y + 2 * u * (1 - u) * c.y + u * u * b.y }; under.lineBetween(q.x, q.y, n.x, n.y); q = n; }
+            }
+            // Both edges of the glass catch the light. The struck one shines, so it is plain which
+            // side the beam is on, and that the two sides differ.
+            const h = traces.map(tr => tr.hits.find(q => q.id === m.id)).find(Boolean);
+            let side = 0;
+            if (h) { side = Math.sign((m.x - p.x) * h.dy - (m.y - p.y) * h.dx) || 1; if (h.bendsBefore) { side = Math.sign((m.x - h.x) * h.dy - (m.y - h.y) * h.dx) || 1; } }
+            // The unit vector across the beam; with no beam, across the line from Carré.
+            const d = Math.hypot(m.x - p.x, m.y - p.y) || 1;
+            const ux = h ? h.dy : (m.y - p.y) / d; const uy = h ? -h.dx : -(m.x - p.x) / d;
+            for (const k of [ -1, 1 ])
+            {
+                const on = h && k === -side;
+                const x = m.x + ux * k * m.r * 0.75; const y = m.y + uy * k * m.r * 0.75 - lift;
+                g.lineStyle(on ? 5 : 2, on ? 0xffe9a8 : 0xcfe0ff, on ? 0.95 : 0.3 + 0.2 * Math.sin(t * 3 + m.x + k));
+                g.lineBetween(x, y - (on ? 26 : 16), x, y + (on ? 26 : 16));
+            }
+        }
+        // Bent light on the bell: the whole bell takes on gold, and rings spread from the spot.
+        if (o && this.heat > 0.02 && !e.dead)
+        {
+            if (!this.glow) { this.glow = s.add.image(0, 0, o.im.texture.key).setBlendMode('ADD').setTint(0xffc850); }
+            this.glow.setVisible(true).setOrigin(o.im.originX, o.im.originY).setPosition(o.im.x, o.im.y).setScale(o.im.scaleX, o.im.scaleY).setRotation(o.im.rotation)
+                .setDepth(depthAt(e.y, f.H, e.x, f.arena.layers) + 0.0004).setAlpha(this.heat * (0.6 + 0.2 * Math.sin(t * 20)));
+        }
+        else if (this.glow) { this.glow.setVisible(false); }
+        for (const r of this.ripples)
+        {
+            const k = r.t / 0.45;
+            g.lineStyle(5 * (1 - k) + 1, 0xffe08a, 1 - k); g.strokeCircle(r.x, r.y, 14 + 60 * k);
+        }
+        this.drawScreen();
+    }
+
+    drawScreen ()
+    {
+        const s = this.scene;
+        const say = SAY[this.shown];
+        this.words.setText(say ? say[0] : '').setVisible(!!say && !s.f.over && !s.paused);
+        if (say) { this.words.setColor(say[1]).setScale(this.shown === 'bent' ? 1.2 : 1); }
+        const touch = s.isTouch();
+        const B = RingerTest.BUTTON;
+        this.again.setText(touch ? 'Again' : 'R: start again').setPosition(touch ? B.x : W - 90, B.y).setVisible(!s.paused);
+    }
+
+    // The restart button's ring, on the HUD's layer.
+    drawButton (g)
+    {
+        if (this.scene.paused || !this.scene.isTouch()) { return; }
+        const B = RingerTest.BUTTON;
+        g.fillStyle(0x15161b, 0.75); g.fillCircle(B.x, B.y, B.r);
+        g.lineStyle(2, 0xb99a5c, 0.9); g.strokeCircle(B.x, B.y, B.r);
+    }
+
+    // For the tester, at the end of a fight.
+    summary ()
+    {
+        const c = this.scene.f.tally; const T = this.time;
+        const n = (v) => `${v.toFixed(1)} s`;
+        const share = Math.round(100 * c.bent / (c.dealt || 1));
+        return `Bent hits did ${share}% of the beam's damage to the bell\nBeam time: ${n(T.bent)} bent, ${n(T.direct)} direct, ${n(T.past + T.miss + T.dim)} missed\n${this.firstBent === null ? 'No bent hit this time' : `First bent hit after ${n(this.firstBent)}`}`;
+    }
+}
