@@ -3,14 +3,16 @@ import Phaser from 'phaser';
 import { Fight, STEP, shieldSeg } from '../sim/fight.js';
 import { W, H, WALL, PLAYER, LIGHT, ENEMIES, ARENAS, SAINTS, PANES, ROUNDELS, TOOLS, clockLevel } from '../sim/data.js';
 import * as R from '../sim/run.js';
+import { practiceRun } from '../sim/practice.js';
 import { LIT, Lit, preloadLit } from './lit.js';
-import { PAINTED, BEND, MIRRORS, Room, ZOOM, roomFor, preloadRoom } from './room.js';
+import { PAINTED, BEND, MIRRORS, STEADY, START, Room, ZOOM, roomFor, preloadRoom } from './room.js';
 import { fitScene, px, py, loadBar } from './res.js';
 import { Menu, glassPane, sfxOf, musicOf, bar, fmtTime, drawShape, FONT, UI_FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
 import { Hud, preloadHud } from './hud.js';
 import { Foes, preloadFoes } from './foes.js';
-import { aimPoint, raise, bandOf, splitByBand } from '../aim.js';
+import { aimHelp, aimPoint, raise, bandOf, splitByBand } from '../aim.js';
 import { depthAt, mirrorLayers } from './depth.js';
+import { fullscreen } from './menus.js';
 import { ToolArt, preloadTools, TOOL_ART } from './tools.js';
 import { loadSettings, fxVolume, flashLevel } from './settings.js';
 
@@ -43,6 +45,7 @@ export class FightScene extends Phaser.Scene
         this.left = false;
         this.reward = null;
         this.pauseMenu = null;
+        this.endMenu = null;
         this.padAim = undefined;
         this.aimAt = null;     // the floor point the mouse aims at, and whose body it is on
         this.exitMode = false;
@@ -51,6 +54,7 @@ export class FightScene extends Phaser.Scene
         opts.zoom = ZOOM;
         opts.mirrors = MIRRORS === 'on';
         opts.bendBonus = BEND === 'on' ? LIGHT.bendBonus : 0;
+        opts.steady = STEADY;
         this.f = new Fight(opts);
         if (this.f.mirrors.length) { this.f.arena = { ...this.f.arena, layers: [ ...this.f.arena.layers, ...mirrorLayers(this.f.mirrors) ] }; }
         this.savedHealth = this.f.player.integrity;
@@ -105,6 +109,8 @@ export class FightScene extends Phaser.Scene
         this.input.on('pointermove', (p) => { if (p.wasTouch) { this.touchMove(p); } else { this.padAim = undefined; } });
         this.input.on('pointerup', (p) => this.touchUp(p));
         this.input.on('pointerupoutside', (p) => this.touchUp(p));
+        // A practice fight skips the screens that would have gone full screen on a tap.
+        if (this.run.practice) { this.input.on('pointerup', () => fullscreen(this)); }
         this.padPrev = {};
         this.dashPress = false;
         this.flarePress = false;
@@ -269,31 +275,12 @@ export class FightScene extends Phaser.Scene
         }
 
         // Aim assist for thumbs and sticks: nudge toward an enemy close to the aim line.
-        if (assist && this.settings.assist) { aim = this.assistAim(aim, assist); }
+        if (assist && this.settings.assist) { aim = aimHelp(this.f.enemies, p, aim, assist, STEADY); }
 
         const len = Math.hypot(mx, my);
         if (len > 1) { mx /= len; my /= len; }
         const inp = { mx, my, aim, beam, dash: this.dashPress, flare: this.flarePress, tool: this.toolPress };
         return inp;
-    }
-
-    assistAim (aim, maxOff)
-    {
-        const p = this.f.player;
-        let best = null;
-        let bo = maxOff;
-        for (const e of this.f.enemies)
-        {
-            if (e.dead || e.spawnT > 0) { continue; }
-            const d = Math.hypot(e.x - p.x, e.y - p.y);
-            if (d > 750) { continue; }
-            let off = Math.atan2(e.y - p.y, e.x - p.x) - aim;
-            while (off > Math.PI) { off -= Math.PI * 2; }
-            while (off < -Math.PI) { off += Math.PI * 2; }
-            const score = Math.abs(off) + d / 6000;
-            if (score < bo) { bo = score; best = off; }
-        }
-        return best === null ? aim : aim + best * 0.8;
     }
 
     togglePause ()
@@ -309,14 +296,17 @@ export class FightScene extends Phaser.Scene
             glassPane(this.pauseG, W / 2 - 220, 150, 440, 380);
             this.pauseTitle = this.add.text(W / 2, 166, 'Paused', { fontFamily: TITLE_FONT, fontSize: '44px', color: '#f1dfb6' }).setOrigin(0.5, 0).setDepth(41);
             const it = (y, title, onPick) => ({ style: 'list', x: W / 2 - 150, y, w: 300, h: 50, size: 28, title, onPick });
-            this.pauseMenu = new Menu(this, [
-                it(240, 'Resume', () => this.togglePause()),
-                it(306, 'Options', () => this.openOptions()),
+            const practice = this.run.practice;
+            const ways = practice ? [
+                it(372, 'Start again', () => this.practiceAgain()),
+                it(438, 'Tester page', () => this.toTesterPage())
+            ] : [
                 it(372, 'Save and quit', () => this.saveAndQuit()),
                 it(438, 'Give up this run', () => { this.run.result = 'shattered'; this.run.lastHitBy = 'giving up'; R.settle(this.run); this.scene.start('Choice', { mode: 'summary' }); })
-            ], { depth: 40 });
-            Object.assign(this.pauseMenu.items[3], { ink: '#a8685a', inkOn: '#ffb4a0' });
-            const note = this.exitMode ? 'This room is won. Save and quit keeps the win.' : 'Save and quit brings you back to the start of this room. Lost Integrity stays lost.';
+            ];
+            this.pauseMenu = new Menu(this, [ it(240, 'Resume', () => this.togglePause()), it(306, 'Options', () => this.openOptions()), ...ways ], { depth: 40 });
+            if (!practice) { Object.assign(this.pauseMenu.items[3], { ink: '#a8685a', inkOn: '#ffb4a0' }); }
+            const note = practice ? 'A practice fight. Nothing here is saved.' : this.exitMode ? 'This room is won. Save and quit keeps the win.' : 'Save and quit brings you back to the start of this room. Lost Integrity stays lost.';
             this.pauseNote = this.add.text(W / 2, 545, note, { fontFamily: FONT, fontStyle: 'italic', fontSize: '16px', color: '#9a9284' }).setOrigin(0.5, 0).setDepth(41);
             this.pauseMenu.cool = 0.2;
         }
@@ -418,6 +408,7 @@ export class FightScene extends Phaser.Scene
         {
             this.endT -= delta / 1000;
             if (this.endT <= 0 && !this.left) { this.leave(); }
+            if (this.endMenu) { this.endMenu.update(delta / 1000); }
         }
         if (!this.f.beamFiring || f.over) { this.sfx.setHum(false); }
         this.txtHelp.setAlpha(Math.max(0, Math.min(1, (14 - f.time) / 2)));
@@ -441,11 +432,11 @@ export class FightScene extends Phaser.Scene
         this.sfx.setHum(false);
         if (f.over === 'cleared')
         {
-            if (BEND || (MIRRORS && f.arenaId === 'painted')) { this.showTally(); }
-            this.txtBig.setText(f.kind === 'boss' ? 'The Carillon Falls' : `Cleared  ${fmtTime(f.time)}\n+${run.jewels - jBefore} Jewels`);
+            if (this.run.practice || BEND || (MIRRORS && f.arenaId === 'painted')) { this.showTally(); }
+            this.txtBig.setText(f.kind === 'boss' ? 'The Carillon Falls' : `Cleared  ${fmtTime(f.time)}${run.practice ? '' : `\n+${run.jewels - jBefore} Jewels`}`);
         }
-        else { this.txtBig.setText('Carré Shattered'); }
-        if (f.over === 'cleared' && f.kind !== 'boss' && !run.result && this.arena.exit) { this.openExit(); }
+        else { if (run.practice) { this.showTally(); } this.txtBig.setText('Carré Shattered'); }
+        if (f.over === 'cleared' && f.kind !== 'boss' && !run.result && !run.practice && this.arena.exit) { this.openExit(); }
     }
 
     // For the mirror and bent light playtests: what the beam did, after a fight.
@@ -453,8 +444,10 @@ export class FightScene extends Phaser.Scene
     {
         const c = this.f.tally;
         const n = (v) => `${Math.round(100 * v / (c.dealt || 1))}%`;
-        const text = BEND ? `Bent light ${BEND}. Beam damage after a bend ${n(c.bent)}` : `Mirrors ${MIRRORS}. Beam damage after a mirror ${n(c.mirrored)}, after a bend ${n(c.bent)}`;
-        this.add.text(W / 2, H / 2 + 60, text, { fontFamily: UI_FONT, fontSize: '20px', color: '#d8cfbd' })
+        const on = (v) => v ? 'on' : 'off';
+        let text = BEND ? `Bent light ${BEND}. Beam damage after a bend ${n(c.bent)}` : `Mirrors ${MIRRORS}. Beam damage after a mirror ${n(c.mirrored)}, after a bend ${n(c.bent)}`;
+        if (this.run.practice) { text = `Double damage after a bend ${on(BEND === 'on')}, steadier aim ${on(STEADY)}, mirrors ${on(MIRRORS === 'on')}\nBeam damage after a bend ${n(c.bent)}${c.mirrored ? `, after a mirror ${n(c.mirrored)}` : ''}`; }
+        this.add.text(W / 2, H / 2 + 60, text, { fontFamily: UI_FONT, fontSize: '20px', color: '#d8cfbd', align: 'center' })
             .setOrigin(0.5).setShadow(0, 2, '#000000', 4, false, true).setDepth(21);
     }
 
@@ -529,10 +522,27 @@ export class FightScene extends Phaser.Scene
     {
         this.left = true;
         const run = this.run;
+        if (run.practice) { this.practiceMenu(); return; }
         if (run.result) { this.scene.start('Choice', { mode: 'summary' }); return; }
         if (!this.reward) { this.scene.start('Map'); return; }
         this.scene.start('Choice', { mode: this.reward.type, reward: this.reward });
     }
+
+    // After a practice fight: the same fight again, or back to the tester page.
+    practiceMenu ()
+    {
+        const it = (x, title, onPick) => ({ style: 'list', x, y: H / 2 + 120, w: 300, h: 56, size: 28, title, onPick });
+        this.endMenu = new Menu(this, [ it(W / 2 - 320, 'Start again', () => this.practiceAgain()), it(W / 2 + 20, 'Tester page', () => this.toTesterPage()) ], { depth: 40 });
+    }
+
+    practiceAgain ()
+    {
+        this.registry.set('run', practiceRun(START));
+        this.scene.restart();
+    }
+
+    // With the same switches still set.
+    toTesterPage () { window.location.assign(`playtest.html${window.location.search}`); }
 
     onFx (name, d)
     {

@@ -3,6 +3,7 @@
 // Rules (Main design, "The light system"):
 // - Glass enemies: the beam passes through and bends toward the side it strikes.
 //   Hit left of center, it bends left. Up to maxGlassBends bends, no damage lost.
+//   With opts.softBend the bend grows with the distance from the center instead of being all or nothing.
 // - Lead walls and shard litter reflect it like a mirror.
 // - Stone (walls, pillars) stops it.
 // - Bends and reflections together are capped at maxTotal.
@@ -130,10 +131,12 @@ export function traceBeam (world, ox, oy, angle, opts)
         // of the beam, so the beam struck left of center and turns left.
         const side = cross(dx, dy, target.x - x, target.y - y);
         const offset = Math.abs(side);
+        const soft = opts.softBend;
+        const share = soft ? Math.min(1, (offset / target.r - soft.from) / (soft.to - soft.from)) : 1;
 
-        if (offset > minOffset && bends < maxGlassBends && bends + reflections < maxTotal)
+        if (offset > minOffset && share > 0 && bends < maxGlassBends && bends + reflections < maxTotal)
         {
-            const turn = side > 0 ? -bendRad : bendRad;
+            const turn = (side > 0 ? -bendRad : bendRad) * share;
             const c = Math.cos(turn);
             const s = Math.sin(turn);
             const ndx = dx * c - dy * s;

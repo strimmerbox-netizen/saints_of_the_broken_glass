@@ -53,6 +53,35 @@ export function aimPoint (bodies, x, y, lift, currentId = null)
     return { id: b.id, x: b.x + u * k, y: b.y + v * k };
 }
 
+// Aim help for thumbs and sticks: turns the aim toward the enemy nearest the aim line, if one is
+// within maxOff radians of it. Normally it closes most of the gap to the enemy's center. With
+// `steady`, a glass enemy keeps the side you aim at, because the side is what picks the bend: an
+// aim that already strikes it is left alone, and a near miss is brought just inside that edge.
+const HELP_RANGE = 750;
+const HELP_PULL = 0.8;
+export const SIDE = 0.7;    // where a near miss lands, as a share of the enemy's radius
+export function aimHelp (enemies, from, aim, maxOff, steady = false)
+{
+    let best = null;
+    let bo = maxOff;
+    for (const e of enemies)
+    {
+        if (e.dead || e.spawnT > 0) { continue; }
+        const d = Math.hypot(e.x - from.x, e.y - from.y);
+        if (d > HELP_RANGE) { continue; }
+        let off = Math.atan2(e.y - from.y, e.x - from.x) - aim;
+        while (off > Math.PI) { off -= Math.PI * 2; }
+        while (off < -Math.PI) { off += Math.PI * 2; }
+        const score = Math.abs(off) + d / 6000;
+        if (score < bo) { bo = score; best = { off, d, e }; }
+    }
+    if (!best) { return aim; }
+    const { off, d, e } = best;
+    if (!steady || e.mat !== 'glass') { return aim + off * HELP_PULL; }
+    const side = Math.asin(Math.min(1, SIDE * e.r / d));
+    return Math.abs(off) <= side ? aim : aim + off - Math.sign(off) * side;
+}
+
 // Floor points as drawn. Everything moves up by the same amount, so every angle stays true.
 export function raise (points, lift) { return points.map(q => ({ ...q, y: q.y - lift })); }
 

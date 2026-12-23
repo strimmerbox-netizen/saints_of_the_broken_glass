@@ -61,6 +61,14 @@ npm run bending -- 200 0.5,1
 
 Plays the same seeds with a straight beam, with bends, and with each bonus listed, in both painted rooms and against a fixed crowd, and prints the experiment's answers. `0.25x4` means 25% for each bend, up to four. A fourth number picks the first seed. 200 seeds with two bonuses take about 20 minutes on four cores, and 10 take one.
 
+## Steadier aim experiment
+
+`?steady=on` changes two things. Glass bends the beam more the further from its center it is struck, from nothing within 10% of the enemy's radius to the full 25 degrees at half of it, instead of flipping by 50 degrees at the center. And aim help, on touch and gamepad, brings a near miss just inside the edge of a glass enemy on the side you aimed at, instead of pulling it toward the center. Without the option both work as before.
+
+## Tester page
+
+`playtest.html` has a switch for bent light, steadier aim and mirrors, and starts one fight in the Side Chapel, the Nave or against the Carillon (`?start=chapel`, `nave` or `boss`). Each is the same fight every time (`src/sim/practice.js`) and is never saved.
+
 ## Aim check
 
 ```

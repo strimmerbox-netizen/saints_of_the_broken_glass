@@ -78,7 +78,7 @@ function chooseHint (scene)
     return 'Arrows and Enter to choose · Esc to go back';
 }
 
-function fullscreen (scene)
+export function fullscreen (scene)
 {
     if (scene.registry.get('touch') && !scene.scale.isFullscreen) { try { scene.scale.startFullscreen(); } catch (e) { /* not allowed */ } }
 }
