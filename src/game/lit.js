@@ -333,6 +333,14 @@ export class Lit
 
         for (const pl of (f.peals || [])) { if (pl.x !== undefined) { this.glow(pl.x, pl.y - this.lift(p), 70, 0xff9a3c, 0.6); } }
         for (const m of f.motes) { this.glow(m.x, m.y, m.big ? 60 : 38, 0xffe08a, 0.45 * Math.min(1, m.life)); }
+        // Broken glass on the floor catches the light, with a hard glint now and then.
+        for (const l of f.litter)
+        {
+            const x = (l.ax + l.bx) / 2; const y = (l.ay + l.by) / 2;
+            const a = Math.min(1, l.life / 0.6);
+            if (!l.tool) { this.pool(x, y, 110, 0xa8d0ff, 0.34 * a); }
+            this.glow(x, y - 18, 40, 0xdcefff, (0.06 + 0.5 * Math.max(0, Math.sin(t * 5 + l.ax)) ** 8) * a);
+        }
         if (f.embers) { for (const em of f.embers) { const a = Math.min(1, em.life); this.glow(em.x, em.y, em.r, 0xff8a30, 0.55 * a); this.pool(em.x, em.y, em.r * 2, 0xff7a20, 0.3 * a); } }
         for (const z of f.zones) { if (z.kind === 'fire') { this.pool(z.x, z.y, z.r * 3, 0xff6a20, 0.3); } }
         for (const e of f.enemies) { if (e.flash > 0) { this.glow(e.x, e.y - ctx.rise(e), e.r * 4, 0xfff0d0, 0.3); } }
