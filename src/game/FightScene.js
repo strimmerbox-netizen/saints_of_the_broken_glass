@@ -695,16 +695,21 @@ export class FightScene extends Phaser.Scene
         const y = o ? o.im.getCenter().y : e.y - this.foes.rise(e);
         const col = e.mat === 'glass' ? (e.type === 'hollow' ? C.hollowEdge : C.shardling) : e.mat === 'lead' ? C.lead : C.stoneEdge;
         const dx = e.killDx; const dy = e.killDy;
-        this.burst(e.x, y, col, big ? 10 : 5, dx, dy, big ? 7 : 4);
-        this.burst(e.x, y, 0xfff1c1, big ? 10 : 5, dx * 2, dy * 2, 5);
-        if (this.lit) { this.lit.flash(e.x, y, big ? 170 : 90, 0xfff1d0, big ? 0.2 : 0.15, 0.45, 0.12); }
+        // Light adds up, so in a crowd each kill gets less of it. Otherwise ten together are one white blob.
+        const now = this.f.time;
+        this.crowd = (this.crowd || 0) * Math.exp(-Math.max(0, now - (this.crowdT || 0)) / 0.4);
+        const share = heavy ? 1 : 1 / (1 + this.crowd);
+        this.crowd += 1; this.crowdT = now;
+        this.burst(e.x, y, col, Math.ceil((big ? 10 : 5) * share), dx, dy, big ? 7 : 4);
+        this.burst(e.x, y, 0xfff1c1, Math.ceil((big ? 10 : 5) * share), dx * 2, dy * 2, 5);
+        if (this.lit && share > 0.3) { this.lit.flash(e.x, y, big ? 170 : 90, 0xfff1d0, big ? 0.2 : 0.15, 0.45 * share, 0.12 * share); }
         this.sfx.play(e.type === 'wraith' || e.type === 'acolyte' ? 'cloth' : e.mat === 'lead' ? 'lead' : e.mat === 'stone' ? 'stone' : e.boss ? 'bossfall' : big ? 'break' : 'shatter');
         if (heavy) { this.hitStop = Math.max(this.hitStop, 0.1); this.shake(320, 0.006); }
         else if (e.mat === 'stone') { this.hitStop = Math.max(this.hitStop, 0.04); this.shake(120, 0.003); }
         else if (big) { this.hitStop = Math.max(this.hitStop, 0.03); }
         if (e.boss) { this.bossFall(e, o, y); }
         // Hand the last drawn picture over to be broken, and let foes.js drop its own copy.
-        else if (o && this.deaths) { this.deaths.kill(e.type, o.im, e.y + e.r * 0.6, dx, dy); }
+        else if (o && this.deaths) { this.deaths.kill(e.type, o.im, e.y + e.r * 0.6, dx, dy, null, share); }
     }
 
     // The Carillon cracks three times on its chains, then comes down. Everything it called dies with it.

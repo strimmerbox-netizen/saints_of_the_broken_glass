@@ -15,13 +15,32 @@ const MAX_PLAYERS = 34;
 
 // How much of its volume a sound keeps when others are already playing.
 //   recent  the sounds that started in the last moments: { t, loud }
-// Each one within a tenth of a second takes some off, so eight kills at once are a crash and not
-// eight times as loud. While a big moment has the room, anything 3 dB or more below it is halved.
+// Each one within a tenth of a second takes some off, so a pile of them is a crash and not many
+// times as loud. Kills have their own, stricter rule below. While a big moment has the room, anything 3 dB or more below it is halved.
 export function makeRoom (loud, now, recent, duck)
 {
     const crowd = recent.filter(q => now - q.t < 0.1 && q.loud >= loud - 6).length;
     const under = now < duck.until && loud <= duck.loud - 3 ? 0.5 : 1;
     return under / Math.sqrt(1 + crowd);
+}
+
+// Enemies often break five or ten at a time. The first is heard whole, and each one that follows
+// closely is quieter, down to a faint tinkle, so a crowd going is about as loud as one or two.
+// It takes about a second and a half without a kill for the next to be heard whole again.
+export class Kills
+{
+    constructor () { this.heat = 0; this.t = -9; }
+
+    // The share of its volume a kill gets at this moment, or 0 to leave it out.
+    next (now, weight)
+    {
+        const dt = now - this.t;
+        const heat = this.heat * Math.exp(-dt / 0.8);
+        if (heat > 0.5 && dt < 0.05) { this.heat = heat + weight * 0.5; this.t = now; return 0; }
+        this.heat = Math.min(6, heat + weight);
+        this.t = now;
+        return Math.max(0.16, 1 / (1 + 1.3 * heat));
+    }
 }
 
 function ext () { return document.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"') ? '.ogg' : '.m4a'; }
@@ -144,6 +163,7 @@ export class Sfx
         this.volume = 1;
         this.last = {};
         this.recent = [];
+        this.kills = new Kills();
         this.duck = { until: -1, loud: 0 };
         this.hum = { vol: 0, want: 0, on: 0 };
         this.log = null;   // tests set this to an array to see what was played
@@ -169,13 +189,19 @@ export class Sfx
         const s = SFX[name];
         const now = performance.now() / 1000;
         if (!this.unlocked || this.volume <= 0 || now - (this.last[name] ?? -9) < s.gap) { return; }
+        if (s.kill)
+        {
+            const share = this.kills.next(now, s.kill);
+            if (!share) { return; }
+            vol *= share;
+        }
         this.last[name] = now;
         // A random version, but not one that is still sounding if another is free.
         const files = filesOf(name);
         const free = files.filter(f => !this.out.busy(f));
         const list = free.length ? free : files;
         this.recent = this.recent.filter(q => now - q.t < 0.1);
-        const level = Math.min(1, LEVELS[name] * vol * makeRoom(s.loud, now, this.recent, this.duck) * this.volume);
+        const level = Math.min(1, LEVELS[name] * vol * makeRoom(s.loud, now, s.kill ? [] : this.recent, this.duck) * this.volume);
         this.recent.push({ t: now, loud: s.loud });
         if (s.duck && (now >= this.duck.until || s.loud >= this.duck.loud)) { this.duck = { until: now + s.duck, loud: s.loud }; }
         this.out.play(list[Math.floor(Math.random() * list.length)], level);

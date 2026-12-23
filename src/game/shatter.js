@@ -148,7 +148,8 @@ export class Deaths
 
     // im: the picture as it was last drawn. floorY: where its feet are. dx, dy: the way the blow went.
     // beats: { cracks, burst } breaks it slowly, for the two deaths worth watching.
-    kill (type, im, floorY, dx = 0, dy = 0, beats = null)
+    // bright: 0 to 1, how much the pieces may shine; less when many break together.
+    kill (type, im, floorY, dx = 0, dy = 0, beats = null, bright = 1)
     {
         const s = STYLES[type];
         if (!s) { return; }
@@ -156,7 +157,7 @@ export class Deaths
         if (s.fold)
         {
             const c = this.image(im.texture.key, im.frame.name).setOrigin(at.ox, at.oy).setFlipX(at.flip).setPosition(at.x, at.y).setRotation(at.rot).setDepth(at.depth);
-            this.bodies.push({ fold: s.fold, t: 0, im: c, at, s, floorY });
+            this.bodies.push({ bright, fold: s.fold, t: 0, im: c, at, s, floorY });
             return;
         }
         const own = type === 'carre';
@@ -173,9 +174,9 @@ export class Deaths
             return { im: p, x, y, gy: floorY, z: Math.max(0, floorY - y), lx, ly };
         });
         const mid = { x: list.reduce((a, p) => a + p.x, 0) / (list.length || 1), y: list.reduce((a, p) => a + p.y, 0) / (list.length || 1) };
-        const body = { t: 0, list, s, mid, dx, dy, burst: beats ? beats.burst : s.hold, cracks: beats ? beats.cracks.slice() : null, top: own, gap: 0, floorY, jolt: 0 };
+        const body = { t: 0, list, s, mid, dx, dy, burst: beats ? beats.burst : s.hold, cracks: beats ? beats.cracks.slice() : null, top: own, gap: 0, floorY, jolt: 0, bright };
         if (body.burst <= 0) { this.burst(body); return; }
-        if (!beats) { for (const p of list) { p.im.setTintMode(Phaser.TintModes.FILL).setTint(0xfff3dc); } }
+        if (!beats && bright > 0.6) { for (const p of list) { p.im.setTintMode(Phaser.TintModes.FILL).setTint(0xfff3dc); } }
         this.bodies.push(body);
     }
 
@@ -190,7 +191,7 @@ export class Deaths
             ox /= d; oy /= d;
             const k = 0.55 + 0.9 * Math.random();
             // Glass catches the light while it flies.
-            p.im.clearTint().setTintMode(Phaser.TintModes.MULTIPLY).setBlendMode(s.edge === GLASS.edge && !b.top ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL);
+            p.im.clearTint().setTintMode(Phaser.TintModes.MULTIPLY).setBlendMode(s.edge === GLASS.edge && !b.top && b.bright > 0.6 ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL);
             p.vx = ox * s.out * k + b.dx / l * s.push * k;
             p.vg = b.dy / l * s.push * k * 0.6 + (Math.random() - 0.5) * s.out * 0.5;   // along the floor
             p.vz = s.up * (0.4 + Math.random()) - oy * s.out * 0.8;                      // off the floor
@@ -222,7 +223,7 @@ export class Deaths
             {
                 // The robe empties: it sinks straight down, spreads a little and is gone.
                 const k = Math.min(1, b.t / b.fold); const e = k * k;
-                const flash = b.t < 0.05;
+                const flash = b.t < 0.05 && b.bright > 0.6;
                 b.im.setTintMode(flash ? Phaser.TintModes.FILL : Phaser.TintModes.MULTIPLY).setTint(flash ? 0xfff3dc : 0xffffff);
                 b.im.setOrigin(0.5, 0.97).setScale(b.at.sx * (1 + 0.22 * e), b.at.sy * (1 - 0.9 * e)).setAlpha(k < 0.6 ? 1 : (1 - k) / 0.4)
                     .setPosition(b.at.x + Math.sin(b.t * 11) * 4 * (1 - k), b.at.y + (b.floorY - b.at.y) * e).setRotation(b.at.rot + Math.sin(b.t * 9) * 0.05);
