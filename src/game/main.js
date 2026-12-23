@@ -22,7 +22,7 @@ const game = new Phaser.Game({
     height: Math.round(H * RES),
     backgroundColor: '#0d0e11',
     input: { gamepad: true, activePointers: 4 },
-    // The game makes its own sound (audio.js and the music player), so Phaser's sound manager
+    // The game makes its own sound (sfx.js and the music player), so Phaser's sound manager
     // stays off. Left on, it opens a second AudioContext that runs alongside ours, and two
     // live audio streams at once can crackle on Android.
     audio: { noAudio: true },
@@ -35,7 +35,11 @@ const game = new Phaser.Game({
 // off again (a laptop with a touch screen can use both).
 window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') { game.registry.set('touch', true); } }, { passive: true });
 window.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) { game.registry.set('touch', false); } }, { passive: true });
-// The music starts once the effects have an unlocked audio context, whichever input did it.
-game.events.on('step', () => { const m = game.registry.get('music'); if (m) { m.tick(); } });
+// The music starts once the effects are unlocked, whichever input did it.
+game.events.on('step', (time, delta) =>
+{
+    const m = game.registry.get('music'); if (m) { m.tick(); }
+    const s = game.registry.get('sfx'); if (s) { s.tick(delta / 1000); }
+});
 window.__game = game;
 document.getElementById('boot')?.remove();

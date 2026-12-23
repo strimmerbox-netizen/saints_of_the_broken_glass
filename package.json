@@ -1,6 +1,6 @@
 {
   "name": "saints-of-broken-glass",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "description": "Grisaille prototypes (Phaser 4)",
   "scripts": {
     "dev": "vite",
@@ -14,7 +14,8 @@
     "aim-check": "node scripts/aim-check.mjs",
     "save-check": "node scripts/save-check.mjs",
     "replay:record": "node scripts/record-replays.mjs",
-    "render-music": "node scripts/render-music.mjs"
+    "render-music": "node scripts/render-music.mjs",
+    "render-sfx": "node scripts/render-sfx.mjs"
   },
   "author": "",
   "license": "ISC",

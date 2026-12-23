@@ -290,7 +290,7 @@ export class TitleScene extends MenuScreen
         fresh.forEach((n, i) =>
         {
             this.tweens.add({ targets: rose.greys[n], alpha: 0, delay: 900 + i * 900, duration: 2200, ease: 'Sine.easeInOut',
-                onStart: () => { sfxOf(this).tone(523 * (1 + i * 0.25), 1.2, 'sine', 0.05); } });
+                onStart: () => { sfxOf(this).play('toll', 0.5); } });
         });
         if (fresh.length) { R.updateMeta(m => { m.shown = Object.assign({}, m.shown, ...fresh.map(n => ({ [n]: true }))); }); }
 

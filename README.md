@@ -69,6 +69,10 @@ Plays the same seeds with a straight beam, with bends, and with each bonus liste
 
 `playtest.html` has a switch for bent light, steadier aim and mirrors, and starts one fight in the Side Chapel, the Nave or against the Carillon (`?start=chapel`, `nave` or `boss`). Each is the same fight every time (`src/sim/practice.js`) and is never saved.
 
+## Sound effects
+
+`npm run render-sfx` makes every effect in code (`scripts/render-sfx.mjs`, needs ffmpeg) and writes `public/audio/sfx/`. `src/sfxData.js` lists them with their loudness and how often each may repeat. They play through plain audio elements, because Web Audio crackles on some Android phones; iPhones and iPads get Web Audio, where the plain player's volume can't be changed. `?fx=web` and `?fx=player` force one or the other.
+
 ## Aim check
 
 ```
