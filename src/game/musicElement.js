@@ -2,7 +2,7 @@
 // instead of Web Audio because Web Audio crackles on some phones even on a page with no game
 // running, while the plain player stays clean (John's phone test, 2026-12-22).
 //
-// Same interface as MusicPlayer. Layers are premixed files (scripts/render-music.mjs): a
+// Same interface as MusicPlayer. Layers are premixed files (scripts/compose-placeholder.py): a
 // change of layers crossfades from one mix to another at the same position, over one beat.
 // What this path can't do: the low-pass "tone" (menus and the pause menu are only quieter,
 // not muffled), and bar-exact timing. Volume is moved a little every game step.

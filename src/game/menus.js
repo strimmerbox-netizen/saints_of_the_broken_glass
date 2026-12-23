@@ -711,6 +711,7 @@ export class CreditsScene extends MenuScreen
             [ 'Type', 'Grenze Gotisch, Alegreya and Alegreya SC, under the SIL Open Font License' ],
             [ 'Paintings', 'Made with Gemini and upscaled with Upscayl' ],
             [ 'Animation', 'Carré\'s walk made with Kling' ],
+            [ 'Music', 'Placeholder, from the VCSL sample library (CC0)' ],
             [ 'About AI', 'Paintings, animation and much of the code were made with the help of AI tools (Gemini, Kling, Claude).' ]
         ];
         let y = 124;
@@ -718,7 +719,7 @@ export class CreditsScene extends MenuScreen
         {
             this.add.text(330, y, a, { fontFamily: CAPS_FONT, fontSize: '18px', color: '#e8c27a' });
             this.add.text(330, y + 24, b, { fontFamily: FONT, fontSize: '21px', color: INK, wordWrap: { width: 620 } });
-            y += b.length > 60 ? 98 : 80;
+            y += b.length > 60 ? 88 : 66;
         }
         this.menu([ { style: 'list', x: W / 2 - 70, y: 560, w: 140, h: 44, size: 24, title: 'Back', onPick: () => this.back() } ]);
     }
