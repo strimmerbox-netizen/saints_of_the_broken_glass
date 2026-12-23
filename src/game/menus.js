@@ -8,8 +8,7 @@ import { Menu, glassPane, sfxOf, musicOf, fmtTime, FONT, TITLE_FONT, CAPS_FONT, 
 import { fitScene, loadBar } from './res.js';
 import { preloadHud } from './hud.js';
 import { makeGlow, preloadLit } from './lit.js';
-import { PAINTED, preloadRoom } from './room.js';
-import { ARENAS } from '../sim/data.js';
+import { preloadRooms } from './room.js';
 import { ROUTES } from '../sim/routes.js';
 import { loadSettings, saveSettings, fxVolume, musicVolume } from './settings.js';
 
@@ -170,7 +169,7 @@ export class SplashScene extends Phaser.Scene
         loadBar(this);
         preloadRose(this);
         preloadLit(this);
-        if (PAINTED) { preloadRoom(this, ARENAS.painted); preloadRoom(this, ARENAS.paintedNave); }
+        preloadRooms(this);
         for (const list of Object.values(ROUTES)) { for (const rt of list) { if (!this.textures.exists(`map_${rt.id}`)) { this.load.image(`map_${rt.id}`, rt.image); } } }
         this.loaded = false;
         this.load.once('complete', () => { this.loaded = true; });

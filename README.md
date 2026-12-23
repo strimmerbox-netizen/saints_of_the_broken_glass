@@ -43,13 +43,17 @@ Plays the nearest bot through 100 single fights in each painted room, on the sam
 
 ## Mirror experiment
 
-`?mirrors=on` puts four test mirrors in the Side Chapel, and `?mirrors=off` leaves them out. Either one also shows, after each Side Chapel fight, how much beam damage came after a mirror and after a bend. Without the option the game has no mirrors.
+`?mirrors=on` puts four test mirrors in the Side Chapel, and `?mirrors=off` leaves them out. Either one also shows, after each Side Chapel fight, how much beam damage came after a mirror and after a bend. Without the option the Side Chapel has no mirrors.
 
 ```
 npm run refraction -- 300
 ```
 
 Plays the same seeds with mirrors on and off, and with glass bending the beam or not, for four ways of fighting (`FIGHT_STYLES` in `bot.js`, with the shot planning in `planner.js`). Prints the measures and the experiment's five answers. 300 seeds take about 15 minutes on four cores, and 20 take one.
+
+## The Chapter House
+
+`?start=chapter` plays one fight in the mirror room, and `?room=chapter` puts every fight of a run in it. Its seven mirrors are painted panels and always there (`?mirrors=off` takes them out to compare). The map doesn't lead to it yet.
 
 ## Bent light
 
@@ -67,7 +71,7 @@ Plays the same seeds with a straight beam, with bends, and with each bonus liste
 
 ## Tester page
 
-`playtest.html` has a switch for bent light, steadier aim and mirrors, and starts one fight in the Side Chapel, the Nave or against the Carillon (`?start=chapel`, `nave` or `boss`). Each is the same fight every time (`src/sim/practice.js`) and is never saved.
+`playtest.html` has a switch for bent light, steadier aim and mirrors, and starts one fight in the Side Chapel, the Nave, the Chapter House or against the Carillon (`?start=chapel`, `nave`, `chapter` or `boss`). Each is the same fight every time (`src/sim/practice.js`) and is never saved.
 
 ## Sound effects
 

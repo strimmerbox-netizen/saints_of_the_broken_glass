@@ -58,7 +58,7 @@ describe('the Fallen Effigy', () => {
         }
     });
 
-    for (const arena of [ 'painted', 'paintedNave' ])
+    for (const arena of [ 'painted', 'paintedNave', 'chapterHouse' ])
     {
         it(`${arena}: finds a way between any two open spots`, () => {
             const from = spots(arena, R + 1, 150);
