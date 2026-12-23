@@ -12,7 +12,7 @@ const SPOUT_GAP = 160;
 export class Fight
 {
     // opts: { arena, depth, kind: 'fight'|'elite'|'boss', build, carry: { integrity, maxIntegrity, ardor }, clock, seed, zoom, fx,
-    //         mirrors: use the room's test mirrors, straight: glass doesn't bend the beam (testing only) }
+    //         mirrors: use the room's mirrors (left out: only where they are part of the room), straight: glass doesn't bend the beam (testing only) }
     constructor (opts)
     {
         this.opts = opts;
@@ -107,7 +107,7 @@ export class Fight
             { ax: WALL, ay: this.H - WALL, bx: WALL, by: WALL, mat: 'stone' },
             ...A.lead.map(s => ({ ...s, mat: 'lead' }))
         ];
-        this.mirrors = this.opts.mirrors ? (A.mirrors || []).map(m => ({ ...m, mat: 'lead', mirror: true })) : [];
+        this.mirrors = (this.opts.mirrors ?? A.mirrorRoom) ? (A.mirrors || []).map(m => ({ ...m, mat: 'lead', mirror: true })) : [];
         this.walls.push(...this.mirrors);
         this.pews = A.pews.map(p => ({ ...p }));
         for (const p of this.pews)
@@ -121,7 +121,7 @@ export class Fight
         this.floor = A.floor || null;
         if (this.floor)
         {
-            const F = this.floor;
+            const F = A.wallLine || this.floor;
             for (let i = 0; i < F.length; i++) { const a = F[i]; const b = F[(i + 1) % F.length]; this.walls.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y, mat: 'stone' }); }
         }
         this.pillars = A.pillars.map(p => ({ ...p }));
@@ -147,7 +147,7 @@ export class Fight
     makeSchedule ()
     {
         if (this.kind === 'boss') { return []; }
-        const pool = DEPTH_POOL[Math.min(this.depth, DEPTH_POOL.length - 1)];
+        const pool = DEPTH_POOL[Math.min(this.depth, DEPTH_POOL.length - 1)].filter(t => !(this.arena.without || []).includes(t));
         const len = FIGHT.length(this.depth) * (this.arena.tight || 1);
         let budget = FIGHT.budget(this.depth) * this.lvl.count * (this.arena.tight || 1);
         const out = [];
