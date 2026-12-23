@@ -1,6 +1,6 @@
 // Plays the sound effect files (src/sfxData.js). Two ways out, same calls:
 //
-//   PlayerOut  one plain <audio> element per file. This is the normal one: Web Audio crackles
+//   PlayerOut  a few plain <audio> elements. This is the normal one: Web Audio crackles
 //              on some Android phones even on a page with no game running, and the plain player
 //              doesn't (John's phone test, 2026-12-22).
 //   WebOut     Web Audio. Used where the plain player can't change its volume (iPhones and
@@ -9,9 +9,6 @@ import { SFX, SFX_FILES, filesOf } from '../sfxData.js';
 import { LEVELS } from '../sfxLevels.js';
 
 const Q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
-
-// Android browsers allow about 40 players on a page, and the music uses up to three.
-const MAX_PLAYERS = 34;
 
 // How much of its volume a sound keeps when others are already playing.
 //   recent  the sounds that started in the last moments: { t, loud }
@@ -55,70 +52,124 @@ export function pickOut (q, volumeWorks)
 
 function volumeWorks () { const a = document.createElement('audio'); a.volume = 0.5; return Math.abs(a.volume - 0.5) < 0.01; }
 
-// The files are fetched whole and played from memory. Left to itself, a phone on mobile data only
-// loads the start of an <audio> file, so the first time each sound was wanted it came late or not
-// at all. Falls back to the plain address if the fetch fails.
-const held = new Map();
-function fromMemory (url)
+// One long uncompressed recording with every sound in it, and where each one starts and ends.
+// clips: [{ name, data: Float32Array }]. A gap of silence follows each, since a voice is stopped
+// by the game's clock and runs over if the page freezes.
+export function strip (clips, rate, gap = 1)
 {
-    if (!held.has(url))
+    const at = {};
+    let n = Math.round(gap * rate);
+    for (const c of clips) { at[c.name] = { from: n / rate, to: (n + c.data.length) / rate }; n += c.data.length + Math.round(gap * rate); }
+    const buf = new ArrayBuffer(44 + n * 2);
+    const v = new DataView(buf);
+    const text = (o, t) => { for (let i = 0; i < t.length; i++) { v.setUint8(o + i, t.charCodeAt(i)); } };
+    text(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); text(8, 'WAVEfmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    text(36, 'data'); v.setUint32(40, n * 2, true);
+    const pcm = new Int16Array(buf, 44);
+    for (const c of clips)
     {
-        held.set(url, fetch(url).then(r => { if (!r.ok) { throw new Error(url); } return r.blob(); }).then(b => URL.createObjectURL(b)).catch(() => { held.delete(url); return url; }));
+        const o = Math.round(at[c.name].from * rate);
+        for (let i = 0; i < c.data.length; i++) { pcm[o + i] = Math.max(-1, Math.min(1, c.data[i])) * 32767; }
     }
-    return held.get(url);
+    return { buf, at };
 }
+
+const RATE = 44100;
+
+// Fetches and decodes every file up front. An offline context only decodes; it never opens the
+// phone's sound output, which is the part that crackles.
+async function loadStrip (ext)
+{
+    const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const ctx = new AC(1, 1, RATE);
+    const files = Object.entries(SFX).filter(([ , s ]) => !s.loop).flatMap(([ n ]) => filesOf(n));
+    const clips = await Promise.all(files.map(async (name) =>
+    {
+        const r = await fetch(SFX_FILES + name + ext);
+        if (!r.ok) { throw new Error(name); }
+        const bytes = await r.arrayBuffer();
+        const b = await new Promise((yes, no) => { const q = ctx.decodeAudioData(bytes, yes, no); if (q && q.catch) { q.catch(no); } });
+        return { name, data: b.getChannelData(0) };
+    }));
+    const { buf, at } = strip(clips, RATE);
+    return { at, url: URL.createObjectURL(new Blob([ buf ], { type: 'audio/wav' })) };
+}
+
+// Which voice should play a sound this loud: the one that has been quiet the longest, or else
+// the busy one with the least left to lose, if that is less than the new sound. null for none.
+//   voices  [{ busy, since, vol, left }], left from 1 at the start of a sound to 0 at its end
+export function pickVoice (voices, vol)
+{
+    const free = voices.filter(v => !v.busy);
+    if (free.length) { return free.reduce((a, v) => (v.since < a.since ? v : a)); }
+    const least = voices.reduce((a, v) => (v.vol * v.left < a.vol * a.left ? v : a));
+    return least.vol * least.left < vol ? least : null;
+}
+
+// Chrome shuts a paused player down at once when more than 8 are idle, and starting it again is
+// slow. With a player per sound, nearly all of them had to restart, so sounds came late and a
+// crowd dying at once held up the game. So: a few voices that share one recording and jump to
+// the sound they need. With the beam's loop and the music's spare mixes they stay within 8.
+const VOICES = 5;
 
 export class PlayerOut
 {
     constructor ()
     {
         this.ext = ext();
-        this.els = new Map();   // file name -> element, least recently used first
-        for (const [ name, s ] of Object.entries(SFX)) { if (!s.rare) { filesOf(name).forEach(f => this.el(f, s.loop)); } }
-        // The rare ones get a player when first needed, but their files must be here by then: most of
-        // the Carillon's sounds are rare, and they were lost while the phone was still fetching them.
-        for (const [ name, s ] of Object.entries(SFX)) { if (s.rare) { filesOf(name).forEach(f => fromMemory(SFX_FILES + f + this.ext)); } }
+        this.voices = Array.from({ length: VOICES }, () => { const a = new Audio(); a.preload = 'auto'; return { a, busy: false, since: 0, vol: 0, file: null, clip: null }; });
+        this.loops = new Map();
+        this.at = null;
+        // The game's clock stops while the page is hidden, so nothing would stop a voice then.
+        document.addEventListener('visibilitychange', () => { if (document.hidden) { this.quiet(); } });
+        this.ready = loadStrip(this.ext).then(({ at, url }) => { this.at = at; for (const v of this.voices) { v.a.src = url; } })
+            .catch(() => { this.plain = true; });   // can't decode here: each voice opens the sound's own file
     }
 
-    el (file, loop = false)
-    {
-        let a = this.els.get(file);
-        if (a) { this.els.delete(file); this.els.set(file, a); return a; }
-        if (this.els.size >= MAX_PLAYERS)
-        {
-            // Let go of the one that has been quiet the longest.
-            for (const [ k, old ] of this.els) { if (!old.loop && (old.paused || old.ended)) { old.gone = true; old.removeAttribute('src'); old.load(); this.els.delete(k); break; } }
-        }
-        a = new Audio();
-        a.preload = 'auto';
-        const el = a;
-        fromMemory(SFX_FILES + file + this.ext).then((src) => { if (!el.gone) { el.src = src; if (el.due > performance.now()) { this.start(el); } } });
-        a.loop = loop;
-        this.els.set(file, a);
-        return a;
-    }
-
-    busy (file) { const a = this.els.get(file); return !!a && !a.paused && !a.ended; }
+    busy (file) { return this.voices.some(v => v.busy && v.file === file); }
 
     play (file, vol)
     {
-        const a = this.el(file);
-        a.volume = vol;
-        // Not here yet: play it if it comes within a moment, since a late hit is worse than none.
-        if (!a.src) { a.due = performance.now() + 150; return; }
-        if (a.currentTime > 0 && !a.ended) { a.currentTime = 0; }
-        if (a.paused || a.ended) { this.start(a); }
+        const clip = this.at ? this.at[file] : null;
+        if (!clip && !this.plain) { return; }   // still loading, and a late hit is worse than none
+        this.tick();
+        for (const v of this.voices) { v.left = v.busy && v.clip ? 1 - Math.max(0, v.a.currentTime - v.clip.from) / (v.clip.to - v.clip.from) : 1; }
+        const v = pickVoice(this.voices, vol);
+        if (!v) { return; }
+        Object.assign(v, { busy: true, since: performance.now(), vol, file, clip });
+        v.a.volume = vol;
+        if (clip) { v.a.currentTime = clip.from; } else { v.a.src = SFX_FILES + file + this.ext; }
+        if (v.a.paused || v.a.ended) { this.start(v.a, () => { v.busy = false; }); }
     }
 
-    start (a) { a.play().catch(() => { /* blocked until the first tap */ }); }
+    start (a, failed) { a.play().catch(() => { if (failed) { failed(); } /* blocked until the first tap */ }); }
+
+    // Stops each voice at the end of its sound, before it runs on into the next one.
+    tick ()
+    {
+        for (const v of this.voices)
+        {
+            if (!v.busy) { continue; }
+            if (v.clip ? !v.a.seeking && v.a.currentTime >= v.clip.to : v.a.ended) { v.a.pause(); v.busy = false; v.since = performance.now(); }
+        }
+    }
+
+    quiet ()
+    {
+        for (const v of this.voices) { if (v.busy) { v.a.pause(); v.busy = false; v.since = performance.now(); } }
+        for (const a of this.loops.values()) { a.pause(); }
+    }
 
     // A loop at this volume; 0 stops it.
     loop (file, vol)
     {
-        const a = this.el(file, true);
+        let a = this.loops.get(file);
+        if (!a) { a = new Audio(SFX_FILES + file + this.ext); a.preload = 'auto'; a.loop = true; this.loops.set(file, a); }
         if (vol <= 0) { if (!a.paused) { a.pause(); } return; }
         a.volume = vol;
-        if (a.paused && a.src) { this.start(a); }
+        if (a.paused) { this.start(a); }
     }
 }
 
@@ -236,6 +287,7 @@ export class Sfx
     // Called every game step: eases the beam's tone in and out, so it never clicks.
     tick (dt)
     {
+        if (this.out && this.out.tick) { this.out.tick(); }
         const h = this.hum;
         if (!this.unlocked || (h.vol === 0 && h.want === 0)) { return; }
         const want = h.want * (performance.now() / 1000 < this.duck.until ? 0.5 : 1);

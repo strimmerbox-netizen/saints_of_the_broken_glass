@@ -27,12 +27,6 @@ describe('sound effects', () =>
         }
     });
 
-    it('stays under the number of players Android allows, with the music', () =>
-    {
-        const upFront = Object.entries(SFX).filter(([ , s ]) => !s.rare).flatMap(([ n ]) => filesOf(n));
-        expect(upFront.length).toBeLessThanOrEqual(34);
-    });
-
     it('uses the plain player unless volume does not work there or a flag asks', () =>
     {
         const q = (s) => new URLSearchParams(s);

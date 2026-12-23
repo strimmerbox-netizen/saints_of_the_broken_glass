@@ -86,6 +86,7 @@ export class FightScene extends Phaser.Scene
         this.shakeEnd = 0; this.shakeAmt = 0;
         this.contact = new Map();   // enemy id -> seconds since the beam last knocked it
         this.wasBeam = false;
+        this.bossPhase = 1;
         this.txtTally = null;
         this.toolArt = new ToolArt(this);
         this.litDt = 0;
@@ -679,11 +680,17 @@ export class FightScene extends Phaser.Scene
                 if (c.t < 0.25) { continue; }
                 c.t %= 0.25;
                 const y = h.y - this.beamLift();
-                if (c.n++ % 5 === 0) { this.sfx.play(e.mat === 'glass' ? 'hitGlass' : 'hitStone', (f.beamDim ? 0.5 : 1) * (c.n > 1 ? 0.6 : 1)); }
+                // The boss is the only thing to hit for most of its fight, and its bells and music are
+                // loud, so hits on it don't fade and are more than twice as strong.
+                if (c.n++ % 5 === 0) { this.sfx.play(e.mat === 'glass' ? 'hitGlass' : 'hitStone', (f.beamDim ? 0.5 : 1) * (e.boss ? 2.4 : c.n > 1 ? 0.6 : 1)); }
                 this.burst(h.x, y, e.mat === 'glass' ? 0xfff1c1 : 0xffb060, f.beamDim ? 1 : 4, -h.dx * 1.6, -h.dy * 1.6, 5);
                 if (this.lit && !f.beamDim) { this.lit.flash(h.x, y, 60, 0xfff1d0, 0.12, 0.8, 0); }
             }
         }
+        // The bell cracks as it enters each new phase.
+        const boss = f.enemies.find(q => q.boss);
+        if (boss && boss.phase > (this.bossPhase || 1)) { this.sfx.play('stone', 1.6); this.shake(160, 0.004); }
+        this.bossPhase = boss ? boss.phase : 1;
         for (const id of this.contact.keys()) { if (!now.has(id)) { this.contact.delete(id); } }
     }
 
