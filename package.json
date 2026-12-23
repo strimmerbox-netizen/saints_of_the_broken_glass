@@ -13,8 +13,7 @@
     "bending": "node scripts/bending.mjs",
     "aim-check": "node scripts/aim-check.mjs",
     "save-check": "node scripts/save-check.mjs",
-    "replay:record": "node scripts/record-replays.mjs",
-    "render-music": "node scripts/render-music.mjs"
+    "replay:record": "node scripts/record-replays.mjs"
   },
   "author": "",
   "license": "ISC",
