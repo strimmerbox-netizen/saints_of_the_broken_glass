@@ -6,7 +6,7 @@ import { traceBeam } from '../src/beam.js';
 import { spoutWall } from '../src/game/spoutWall.js';
 import { nearestOnPolygon } from '../src/geom.js';
 
-const ROOMS = [ 'painted', 'paintedNave' ];
+const ROOMS = [ 'painted', 'paintedNave', 'chapterHouse' ];
 const make = (arena, seed) => new Fight({
     arena, depth: 5, kind: 'fight', clock: 0, seed,
     build: { panes: [], roundels: {}, tempers: [], tool: 'shardcast', lens: 'clear', counters: {} }, carry: { integrity: 100, maxIntegrity: 100, ardor: 30 }

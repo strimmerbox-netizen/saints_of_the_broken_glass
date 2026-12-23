@@ -1,16 +1,16 @@
 // Painted room test: a Gemini-painted background with cut-out pillars and pews that
 // Carre can walk behind, a camera that follows him around a room bigger than the screen,
 // a tint taken from the painted floor under his feet, and dust drifting in the window light.
-// ?room=old goes back to the grey-box arenas, ?room=chapel or ?room=nave picks a room. ?zoom=1 shows the whole room at once.
+// ?room=old goes back to the grey-box arenas, ?room=chapel, nave or chapter picks a room. ?zoom=1 shows the whole room at once.
 // ?mirrors=on puts the test mirrors in the Side Chapel; on or off also shows what they did after each fight there.
 // ?steady=on makes the bend grow with how far off center the beam strikes, and aim help keep the side you aim at.
-// ?start=chapel, nave or boss opens straight in that fight, unsaved (src/sim/practice.js). playtest.html links to them all.
+// ?start=chapel, nave, chapter or boss opens straight in that fight, unsaved (src/sim/practice.js). playtest.html links to them all.
 // ?bend=off takes away the double damage after a bend; on or off also shows the share of damage that came after one.
 import Phaser from 'phaser';
 import { RES } from './res.js';
 import * as R from '../sim/run.js';
 import { depthAt, FLOOR_HI } from './depth.js';
-import { VIEW } from '../sim/data.js';
+import { ARENAS, VIEW } from '../sim/data.js';
 import { PRACTICE } from '../sim/practice.js';
 
 const Q = new URLSearchParams(location.search);
@@ -24,7 +24,7 @@ const DEBUG = Q.get('debug') === 'room';
 const UI_DEPTH = 9;        // objects at or above this depth are screen space (HUD, menus)
 
 // Which room a fight uses. The map already names a painted room for each fight, so the
-// room shown on the map is the room you get. ?room=chapel or ?room=nave forces one,
+// room shown on the map is the room you get. ?room=chapel, nave or chapter forces one,
 // ?room=old goes back to the grey-box arenas, and a run saved before rooms were on the
 // map gets a painted room from its seed.
 const PAINTED_ROOMS = [ 'painted', 'paintedNave' ];
@@ -34,14 +34,23 @@ export function roomFor (run, arena)
     const r = Q.get('room');
     if (r === 'chapel') { return 'painted'; }
     if (r === 'nave') { return 'paintedNave'; }
+    if (r === 'chapter') { return 'chapterHouse'; }
     if (!PAINTED) { return OLD_ROOM[arena] || arena; }
-    if (PAINTED_ROOMS.includes(arena)) { return arena; }
+    if (PAINTED_ROOMS.includes(arena) || arena === 'chapterHouse') { return arena; }
     const nd = R.node(run);
     if (!nd.room) { nd.room = R.rngFor(run, 'room', run.row, run.col).pick(PAINTED_ROOMS); }
     return nd.room;
 }
 
-export function preloadRoom (scene, arena)
+// The rooms a visit can lead to. The Chapter House isn't on the map yet, so only its own links load it.
+export function preloadRooms (scene)
+{
+    if (!PAINTED) { return; }
+    for (const id of PAINTED_ROOMS) { preloadRoom(scene, ARENAS[id]); }
+    if (Q.get('room') === 'chapter' || START === 'chapter') { preloadRoom(scene, ARENAS.chapterHouse); }
+}
+
+function preloadRoom (scene, arena)
 {
     if (!arena.art) { return; }
     const a = arena.art;
@@ -89,6 +98,7 @@ export class Room
     {
         for (const m of mirrors)
         {
+            if (m.painted) { continue; }
             const g = this.scene.add.graphics().setDepth(m.wall ? 0.6 : depthAt((m.ay + m.by) / 2, this.arena.h) + 0.0005);
             const lo = m.wall ? lift - 34 : 0;
             const hi = lift + (m.wall ? 34 : 22);

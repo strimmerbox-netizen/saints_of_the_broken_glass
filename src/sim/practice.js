@@ -1,4 +1,4 @@
-// One fight on its own, for playtests (playtest.html, or ?start=chapel, ?start=nave and ?start=boss).
+// One fight on its own, for playtests (playtest.html, or ?start=chapel, nave, chapter or boss).
 // It is always the same fight, so two versions of the beam meet the same enemies, and it is never
 // saved: a practice run leaves the player's own run and records alone (see the writes in run.js).
 import { newRun, takePane, takeRoundel } from './run.js';
@@ -6,6 +6,7 @@ import { newRun, takePane, takeRoundel } from './run.js';
 export const PRACTICE = {
     chapel: { arena: 'painted', type: 'fight', depth: 3, clock: 225, seed: 9 },
     nave: { arena: 'paintedNave', type: 'fight', depth: 3, clock: 225, seed: 9 },
+    chapter: { arena: 'chapterHouse', type: 'fight', depth: 3, clock: 225, seed: 9 },
     // About what the bots carry when they reach the boss, with one beam Pane so the bends matter.
     boss: { arena: 'tower', type: 'boss', depth: 9, clock: 480, seed: 9,
         panes: [ 'heraldsGilt', 'proclamation', 'greatBell', 'gildedPride' ], roundels: [ 'pilgrim', 'candle', 'mason' ] }
