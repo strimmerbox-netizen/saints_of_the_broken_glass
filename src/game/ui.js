@@ -2,6 +2,7 @@
 // plus small drawing helpers. Every screen outside a fight is built from this.
 import Phaser from 'phaser';
 import { Sfx } from '../audio.js';
+import { ElementMusic } from './musicElement.js';
 import { MusicPlayer } from './musicPlayer.js';
 import { px, py } from './res.js';
 import { fxVolume, musicVolume } from './settings.js';
@@ -26,7 +27,15 @@ export function sfxOf (scene)
 export function musicOf (scene)
 {
     let m = scene.game.registry.get('music');
-    if (!m) { m = new MusicPlayer(sfxOf(scene)); m.setVolume(musicVolume()); scene.game.registry.set('music', m); }
+    if (!m)
+    {
+        // The plain audio player by default; ?music=webaudio for the Web Audio player.
+        const webaudio = new URLSearchParams(location.search).get('music');
+        const P = webaudio === 'webaudio' || webaudio === 'raw' ? MusicPlayer : ElementMusic;
+        m = new P(sfxOf(scene));
+        m.setVolume(musicVolume());
+        scene.game.registry.set('music', m);
+    }
     return m;
 }
 

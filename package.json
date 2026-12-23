@@ -12,7 +12,8 @@
     "refraction": "node scripts/refraction.mjs",
     "aim-check": "node scripts/aim-check.mjs",
     "save-check": "node scripts/save-check.mjs",
-    "replay:record": "node scripts/record-replays.mjs"
+    "replay:record": "node scripts/record-replays.mjs",
+    "render-music": "node scripts/render-music.mjs"
   },
   "author": "",
   "license": "ISC",

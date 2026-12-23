@@ -101,3 +101,15 @@ describe('placeholder stems', () =>
         }
     });
 });
+
+describe('audio-player mixes', () => {
+    it('picks the richest mix a mode asks for', async () => {
+        const { mixFor } = await import('../src/game/musicElement.js');
+        expect(mixFor(resolve('menu').gains)).toBe('bed');
+        expect(mixFor(resolve('map').gains)).toBe('bed');
+        expect(mixFor(resolve('fight').gains)).toBe('pulse');
+        expect(mixFor(resolve('elite').gains)).toBe('full');
+        expect(mixFor(resolve('boss').gains)).toBe('full');
+        expect(mixFor(resolve('silent').gains)).toBe(null);
+    });
+});

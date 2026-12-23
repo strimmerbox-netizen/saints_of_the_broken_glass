@@ -49,5 +49,16 @@ export const TIMING = {
     hideFade: 0.25 // seconds: fade out before the tab sleeps
 };
 
+// The audio-player path plays one premixed file per layer mix (scripts/render-music.mjs).
+// A mode picks the richest mix whose layers it asks for.
+export const MIXES = {
+    bed: { bed: 1, pulse: 0, edge: 0 },
+    pulse: { bed: 1, pulse: 1, edge: 0 },
+    full: { bed: 1, pulse: 1, edge: 1 }
+};
+export const MUSIC_FILES = 'audio/act1_';
+// The scale render-music.mjs printed: files are louder than the stems by this much.
+export const MUSIC_FILE_SCALE = 0.853;
+
 // Music bus level at full volume, matched by ear against the effects bus (0.35).
 export const MUSIC_HEADROOM = 0.3;
