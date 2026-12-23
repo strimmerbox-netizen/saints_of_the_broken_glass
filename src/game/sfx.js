@@ -99,13 +99,13 @@ async function loadStrip (ext)
 
 // Which voice should play a sound this loud: the one that has been quiet the longest, or else
 // the busy one with the least left to lose, if that is less than the new sound. null for none.
-//   voices  [{ busy, since, vol, left }], left from 1 at the start of a sound to 0 at its end
-export function pickVoice (voices, vol)
+//   voices  [{ busy, since, weight, left }], left from 1 at the start of a sound to 0 at its end
+export function pickVoice (voices, weight)
 {
     const free = voices.filter(v => !v.busy);
     if (free.length) { return free.reduce((a, v) => (v.since < a.since ? v : a)); }
-    const least = voices.reduce((a, v) => (v.vol * v.left < a.vol * a.left ? v : a));
-    return least.vol * least.left < vol ? least : null;
+    const least = voices.reduce((a, v) => (v.weight * v.left < a.weight * a.left ? v : a));
+    return least.weight * least.left < weight ? least : null;
 }
 
 // Chrome shuts a paused player down at once when more than 8 are idle, and starting it again is
@@ -119,7 +119,7 @@ export class PlayerOut
     constructor ()
     {
         this.ext = ext();
-        this.voices = Array.from({ length: VOICES }, () => { const a = new Audio(); a.preload = 'auto'; return { a, busy: false, since: 0, vol: 0, file: null, clip: null }; });
+        this.voices = Array.from({ length: VOICES }, () => { const a = new Audio(); a.preload = 'auto'; return { a, busy: false, since: 0, weight: 0, file: null, clip: null }; });
         this.loops = new Map();
         this.at = null;
         // The game's clock stops while the page is hidden, so nothing would stop a voice then.
@@ -130,15 +130,15 @@ export class PlayerOut
 
     busy (file) { return this.voices.some(v => v.busy && v.file === file); }
 
-    play (file, vol)
+    play (file, vol, weight = vol)
     {
         const clip = this.at ? this.at[file] : null;
         if (!clip && !this.plain) { return; }   // still loading, and a late hit is worse than none
         this.tick();
         for (const v of this.voices) { v.left = v.busy && v.clip ? 1 - Math.max(0, v.a.currentTime - v.clip.from) / (v.clip.to - v.clip.from) : 1; }
-        const v = pickVoice(this.voices, vol);
+        const v = pickVoice(this.voices, weight);
         if (!v) { return; }
-        Object.assign(v, { busy: true, since: performance.now(), vol, file, clip });
+        Object.assign(v, { busy: true, since: performance.now(), weight, file, clip });
         v.a.volume = vol;
         if (clip) { v.a.currentTime = clip.from; } else { v.a.src = SFX_FILES + file + this.ext; }
         if (v.a.paused || v.a.ended) { this.start(v.a, () => { v.busy = false; }); }
@@ -238,6 +238,7 @@ export class Sfx
         this.recent = [];
         this.kills = new Kills();
         this.duck = { until: -1, loud: 0 };
+        this.hush = 0;     // the music steps back until then, in seconds
         this.hum = { vol: 0, want: 0, on: 0 };
         this.log = null;   // tests set this to an array to see what was played
     }
@@ -277,7 +278,11 @@ export class Sfx
         const level = Math.min(1, LEVELS[name] * vol * makeRoom(s.loud, now, s.kill ? [] : this.recent, this.duck) * this.volume);
         this.recent.push({ t: now, loud: s.loud });
         if (s.duck && (now >= this.duck.until || s.loud >= this.duck.loud)) { this.duck = { until: now + s.duck, loud: s.loud }; }
-        this.out.play(list[Math.floor(Math.random() * list.length)], level);
+        if (s.hush) { this.hush = now + s.hush; }
+        // How loud it really is, for deciding what may cut what short. The volume alone doesn't say:
+        // the files differ, so a step can have nearly the volume of the boss's bell.
+        const weight = level / LEVELS[name] * 10 ** (s.loud / 20);
+        this.out.play(list[Math.floor(Math.random() * list.length)], level, weight);
         if (this.log) { this.log.push({ t: now, name, vol: level }); }
     }
 

@@ -1,6 +1,6 @@
 // What the plain audio players do when the browser says no, or a file isn't here yet.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { PlayerOut, pickVoice, strip } from '../src/game/sfx.js';
+import { Sfx, PlayerOut, pickVoice, strip } from '../src/game/sfx.js';
 import { ElementMusic } from '../src/game/musicElement.js';
 import { SFX, filesOf } from '../src/sfxData.js';
 
@@ -65,12 +65,41 @@ describe('audio players', () =>
 
     it('gives a full house to a louder sound and not to a quieter one', () =>
     {
-        const v = (busy, since, vol, left) => ({ busy, since, vol, left });
+        const v = (busy, since, weight, left) => ({ busy, since, weight, left });
         const old = v(false, 1, 0, 1);
         expect(pickVoice([ v(true, 0, 0.1, 1), v(false, 5, 0, 1), old ], 0.1)).toBe(old);
         const nearlyDone = v(true, 0, 0.4, 0.1);
         expect(pickVoice([ v(true, 0, 0.2, 1), nearlyDone ], 0.1)).toBe(nearlyDone);
         expect(pickVoice([ v(true, 0, 0.2, 1), v(true, 0, 0.4, 1) ], 0.1)).toBe(null);
+    });
+
+    it('weighs sounds by loudness, so a step can not cut the bell short', () =>
+    {
+        const s = new Sfx();
+        const sent = {};
+        s.unlocked = true;
+        s.out = { busy: () => false, play: (f, vol, weight) => { sent[f.replace(/\d$/, '')] = weight; } };
+        s.play('bell');
+        s.play('step');
+        expect(sent.step * 4).toBeLessThan(sent.bell);
+        expect(s.hush).toBeGreaterThan(performance.now() / 1000);
+    });
+
+    it('steps the music back for the bell and brings it up again', () =>
+    {
+        const sfx = { unlocked: true, hush: 0 };
+        const m = new ElementMusic(sfx);
+        m.fightStart('boss');
+        const run = (n) => { for (let i = 0; i < n; i++) { m.last -= 0.05; m.tick(); } };
+        run(60);
+        const { a } = m.els.full;
+        const full = a.volume;
+        sfx.hush = performance.now() / 1000 + 9;
+        run(10);
+        expect(a.volume).toBeCloseTo(full * 0.45);
+        sfx.hush = 0;
+        run(20);
+        expect(a.volume).toBeCloseTo(full);
     });
 
     it('lays sounds end to end with silence between', () =>

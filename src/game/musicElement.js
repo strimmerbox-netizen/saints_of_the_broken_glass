@@ -33,6 +33,7 @@ export class ElementMusic
         this.hidden = typeof document !== 'undefined' && document.hidden;
         this.last = 0;
         this.off = typeof location !== 'undefined' && new URLSearchParams(location.search).get('music') === 'off';
+        this.dip = 1;       // the share left while an attack has the music step back
         this.retryAt = 0;
         if (typeof document !== 'undefined')
         {
@@ -82,15 +83,19 @@ export class ElementMusic
         }
         const retry = now >= this.retryAt;
         if (retry) { this.retryAt = now + 1; }
+        // Down fast, back slowly.
+        const dip = now < (this.sfx.hush || 0) ? 0.45 : 1;
+        const moved = dip !== this.dip;
+        this.dip = dip < this.dip ? Math.max(dip, this.dip - dt * 8) : Math.min(dip, this.dip + dt * 1.2);
         for (const e of Object.values(this.els))
         {
             // Wanted but not playing: the browser refused it (a fight opened by its own link starts
             // before the first full tap), or the phone stopped it for a call. Ask again until it plays.
             if (retry && e.target > 0 && e.a.paused && !this.hidden) { this.play(e); }
-            if (e.vol === e.target) { continue; }
+            if (e.vol === e.target) { if (moved) { e.a.volume = e.vol * this.dip; } continue; }
             const step = dt / Math.max(0.01, e.rate);
             e.vol = e.vol < e.target ? Math.min(e.target, e.vol + step) : Math.max(e.target, e.vol - step);
-            e.a.volume = e.vol;
+            e.a.volume = e.vol * this.dip;
             if (e.vol === 0 && e.target === 0) { e.a.pause(); }
         }
     }

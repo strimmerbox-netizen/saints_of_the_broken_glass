@@ -9,6 +9,7 @@
 //          so run it again after changing one of these.
 //   gap    seconds that must pass before it can play again, so a swarm doesn't stack copies
 //   duck   for this many seconds, quieter sounds step back to leave it room
+//   hush   for this many seconds the music steps back, for an attack he has to hear coming
 //   kill   an enemy breaking, and how much it counts toward a crowd of them (see Kills in sfx.js)
 export const SFX = {
     hitGlass: { n: 3, loud: -34, gap: 0.3 },
@@ -21,7 +22,7 @@ export const SFX = {
     cloth: { n: 1, loud: -30, gap: 0.1, kill: 1 },
     hurt: { n: 1, loud: -19.5, gap: 0.1, duck: 0.35 },
     dash: { n: 1, loud: -33, gap: 0.05 },
-    step: { n: 4, loud: -37, gap: 0.12 },
+    step: { n: 4, loud: -34, gap: 0.12 },
     flare: { n: 1, loud: -18, gap: 0.1, duck: 0.6 },
     flareWeak: { n: 1, loud: -23, gap: 0.1 },
     mote: { n: 2, loud: -37, gap: 0.12 },
@@ -39,11 +40,11 @@ export const SFX = {
     charge: { n: 1, loud: -22, gap: 0.2 },
     warp: { n: 1, loud: -23, gap: 0.2 },
     slam: { n: 1, loud: -19, gap: 0.2, duck: 0.6 },
-    bell: { n: 1, loud: -22, gap: 0.3 },
+    bell: { n: 1, loud: -19, gap: 0.3, hush: 1 },
     heal: { n: 1, loud: -25, gap: 0.2 },
     bossfall: { n: 1, loud: -18, gap: 1, duck: 1.6 },
     // The beam itself: one long loop whose volume follows the beam.
-    hum: { n: 1, loud: -34, gap: 0, loop: true }
+    hum: { n: 1, loud: -30, gap: 0, loop: true }
 };
 
 export const SFX_FILES = 'audio/sfx/';
