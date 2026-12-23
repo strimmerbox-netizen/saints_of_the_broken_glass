@@ -1,4 +1,4 @@
-// Music playback (WebAudio), separate from the sound effects in audio.js. It borrows the
+// Music playback (WebAudio), separate from the sound effects in sfx.js. It borrows the
 // effects' AudioContext once a tap or key has unlocked it, so both share one clock and one
 // output, and it never changes how any effect is made.
 //

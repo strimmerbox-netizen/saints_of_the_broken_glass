@@ -1,7 +1,7 @@
 // Shared UI: a menu of big buttons that works with touch, mouse, keyboard and gamepad,
 // plus small drawing helpers. Every screen outside a fight is built from this.
 import Phaser from 'phaser';
-import { Sfx } from '../audio.js';
+import { Sfx } from './sfx.js';
 import { ElementMusic } from './musicElement.js';
 import { MusicPlayer } from './musicPlayer.js';
 import { px, py } from './res.js';
@@ -167,7 +167,7 @@ export class Menu
     {
         if (i === this.focus) { return; }
         this.focus = i;
-        if (!quiet) { sfxOf(this.scene).tone(520, 0.04, 'sine', 0.04); }
+        if (!quiet) { sfxOf(this.scene).play('move'); }
         if (this.onFocus) { this.onFocus(this.items[i]); }
     }
 
@@ -178,7 +178,7 @@ export class Menu
         if (!it.onPick && it.onAdjust) { this.adjust(it, 1, true); return; }
         this.cool = 0.2;
         sfxOf(this.scene).unlock();
-        sfxOf(this.scene).tone(660, 0.08, 'triangle', 0.08);
+        sfxOf(this.scene).play('pick');
         it.onPick && it.onPick(it);
     }
 
@@ -186,7 +186,7 @@ export class Menu
     {
         sfxOf(this.scene).unlock();
         it.onAdjust(it, d, wrap);
-        sfxOf(this.scene).tone(d > 0 ? 700 : 560, 0.05, 'triangle', 0.06);
+        sfxOf(this.scene).play('move', 1.6);
     }
 
     adjustTo (it, v)

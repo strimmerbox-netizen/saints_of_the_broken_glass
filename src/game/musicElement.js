@@ -70,7 +70,7 @@ export class ElementMusic
         this.last = now;
         if (!this.started)
         {
-            if (!this.sfx.ctx || this.off) { return; }
+            if (!this.sfx.unlocked || this.off) { return; }
             this.started = true;
             this.apply();
         }

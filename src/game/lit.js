@@ -4,6 +4,7 @@ import Phaser from 'phaser';
 import { depthAt } from './depth.js';
 import { flashLevel } from './settings.js';
 import { raise } from '../aim.js';
+import { TOP } from './shatter.js';
 
 export const LIT = new URLSearchParams(location.search).get('look') !== 'flat';
 const VIEWS = [ 'front', 'back', 'side' ];
@@ -15,11 +16,28 @@ const ROOM_SPRITE_H = 150;
 export const HERO = new URLSearchParams(location.search).get('hero') === 'aurel' ? 'aurel' : 'carre';
 // Two facings, both drawn facing right and mirrored for left: toward the camera and away from it.
 const CARRE = {
-    front: { key: 'carre_walk', url: 'art/carre_walk_SW.png', fw: 90, fh: 160, frames: 49, idle: 49 },
-    back: { key: 'carre_walk_back', url: 'art/carre_walk_NE.png', fw: 80, fh: 160, frames: 55, idle: 55 },
-    fps: 24,
-    walkRate: 3.1   // the clips are a slow stroll; at full run speed play them this much faster so the feet keep up
+    // strike: where in the loop the leading foot lands. air: the part of the loop between one foot
+    // pushing off and the other landing, when a runner is off the ground.
+    front: { key: 'carre_walk', url: 'art/carre_walk_SW.png', fw: 90, fh: 160, frames: 49, idle: 49, strike: 0.12, air: [ 0.68, 1.12 ] },
+    back: { key: 'carre_walk_back', url: 'art/carre_walk_NE.png', fw: 80, fh: 160, frames: 55, idle: 55, strike: 0.62, air: [ 0.18, 0.62 ] }
 };
+// Each loop of a clip is one step, and the planted foot covers about this much floor in it.
+const STEP_LEN = 45;
+const GHOST_A = 0.3; // how strong a dash's afterimages start
+const RUN = 230;    // Carre's full speed
+
+// Loops a second for a speed. Slow, the planted foot stays exactly where it landed. Faster than
+// that he would need five steps a second, so the steps lengthen instead, with a hop between them.
+export function stepRate (speed) { return Math.min(speed / STEP_LEN, 1.5 + 1.2 * speed / RUN); }
+
+// How far through the air part of the loop he is, as a height from 0 to 1.
+export function airHeight (phase, air)
+{
+    const u = phase < air[0] - 1e-9 && phase + 1 <= air[1] ? phase + 1 : phase;
+    if (u < air[0] || u > air[1]) { return 0; }
+    const k = (u - air[0]) / (air[1] - air[0]);
+    return 4 * k * (1 - k);
+}
 
 export function preloadLit (scene)
 {
@@ -130,6 +148,11 @@ export class Lit
         this.ghostT = 0;
         this.wasDashing = false;
         this.stretch = 0;
+        this.turn = 1;        // 1 facing right, -1 facing left, and in between while he turns
+        this.leanV = 0;       // how fast his lean is changing: it swings past and settles
+        this.squash = 0;      // a dip on landing and stopping
+        this.wasMoving = false;
+        this.shattered = null; // set when he dies (FightScene.onShattered)
         // The Light flashes option scales hit flashes and the bloom (some players need them softer).
         this.flashK = flashLevel();
         Phaser.Actions.AddEffectBloom(scene.cameras.main, { threshold: 0.7, blurRadius: 3, blurSteps: 3, blurQuality: 1, blendAmount: 0.3 + 0.6 * this.flashK });
@@ -164,7 +187,7 @@ export class Lit
         if (!g) { g = this.scene.add.image(0, 0, im.texture.key, 0).setBlendMode(Phaser.BlendModes.ADD).setDepth(2.9); this.ghosts.push(g); }
         g.setTexture(im.texture.key, im.frame.name).setOrigin(im.originX, im.originY).setFlipX(im.flipX)
             .setScale(im.scaleX, im.scaleY).setRotation(im.rotation).setPosition(im.x, im.y)
-            .setTintMode(Phaser.TintModes.FILL).setTint(0xffd98a).setVisible(true).setAlpha(0.55);
+            .setTintMode(Phaser.TintModes.FILL).setTint(0xffd98a).setVisible(true).setAlpha(GHOST_A);
         g.life = 0.3;
     }
 
@@ -207,7 +230,41 @@ export class Lit
         this.beamMotes = this.beamMotes.filter(m => m.life > 0);
     }
 
-    flash (x, y, size, color, life = 0.25) { this.flashes.push({ x, y, size, color, t: life, total: life }); }
+    // After Carre breaks: light leaks through his seams, then the sliver from his chest hangs in
+    // the air, sinks to the floor and goes out.
+    drawSliver (S, f, dt)
+    {
+        S.t += dt || 0;
+        // The room goes dark around him, and he and his light stand in front of the dark.
+        if (!this.dark) { this.dark = this.scene.add.rectangle(0, 0, f.W, f.H, 0x050507).setOrigin(0).setDepth(TOP - 0.1); this.top = []; }
+        this.dark.setAlpha(0.72 * Math.min(1, S.t / 0.5));
+        let n = 0;
+        const light = (depth, x, y, size, h, col, a) =>
+        {
+            const im = this.top[n] || (this.top[n] = this.scene.add.image(0, 0, 'glow').setBlendMode(Phaser.BlendModes.ADD));
+            n++;
+            im.setVisible(true).setDepth(depth).setPosition(x, y).setDisplaySize(size, h).setTint(col).setAlpha(Math.max(0, Math.min(1, a)));
+        };
+        if (S.t < S.burst)
+        {
+            const k = S.t / S.burst;
+            light(TOP - 0.02, S.x, S.y + 20, 150 + 120 * k, 220 + 100 * k, 0xffd98a, 0.25 + 0.75 * k);   // behind him, out through the seams
+            light(TOP - 0.03, S.x, S.floorY, 220 + 160 * k, 80 + 50 * k, 0xffd98a, 0.25 + 0.2 * k);
+            return;
+        }
+        const u = S.t - S.burst;
+        const sink = Math.max(0, Math.min(1, (u - 0.5) / 1.3));
+        const y = S.y + (S.floorY - 6 - S.y) * sink * sink;
+        const a = Math.max(0, 1 - Math.max(0, u - 1.3) / 0.9) * (0.85 + 0.15 * Math.sin(u * 13));
+        const pop = Math.max(0, 1 - u / 0.35);
+        light(TOP - 0.02, S.x, S.y, 260 + 260 * (1 - pop), 260 + 260 * (1 - pop), 0xffd98a, 0.8 * pop * this.flashK);   // the burst, behind the pieces
+        light(TOP - 0.03, S.x, S.floorY, 240, 84, 0xffd98a, 0.45 * a);
+        light(TOP + 0.02, S.x, y, 90, 90, 0xffd98a, 0.7 * a);
+        light(TOP + 0.03, S.x, y, 24, 24, 0xffffff, a);
+    }
+
+    // air and floor: how bright it is in front of things and on the ground under them.
+    flash (x, y, size, color, life = 0.25, air = 1, floor = 0.5) { this.flashes.push({ x, y, size, color, t: life, total: life, air, floor }); }
 
     draw (f, ctx, dt)
     {
@@ -227,10 +284,14 @@ export class Lit
 
         // The saint carries his own light; more Ardor, brighter.
         const k = p.ardor / ctx.maxArdor;
-        this.pool(p.x, p.y + 6, 190 + 110 * k, 0xffd98a, this.room ? 0.1 + 0.22 * k : 0.45 + 0.4 * k);
+        const S = this.shattered;
+        if (S) { this.drawSliver(S, f, dt); }
+        const own = S ? 0 : 1;
+        this.pool(p.x, p.y + 6, 190 + 110 * k, 0xffd98a, own * (this.room ? 0.1 + 0.22 * k : 0.45 + 0.4 * k));
         const SH = this.h;
         const top = p.y + p.r - 0.95 * SH;
-        this.glow(p.x, top + (HERO === 'carre' ? 0.38 * SH : 14), (46 + 20 * k) * SH / SPRITE_H, 0xffe7a8, 0.25 + 0.3 * k);
+        this.glow(p.x, top + (HERO === 'carre' ? 0.38 * SH : 14), (46 + 20 * k) * SH / SPRITE_H, 0xffe7a8, own * (0.25 + 0.3 * k));
+        if (!S && this.top) { for (const q of this.top) { q.setVisible(false); } }
         // The beam leaves from the chest pane, so it blazes while he fires.
         if (f.beamFiring) { const c = this.chest(p); this.glow(c.x, c.y, (f.beamDim ? 30 : 60) * SH / SPRITE_H, ctx.beamCol, f.beamDim ? 0.45 : 0.85); }
 
@@ -282,7 +343,7 @@ export class Lit
         }
         if (f.embers) { for (const em of f.embers) { const a = Math.min(1, em.life); this.glow(em.x, em.y, em.r, 0xff8a30, 0.55 * a); this.pool(em.x, em.y, em.r * 2, 0xff7a20, 0.3 * a); } }
         for (const z of f.zones) { if (z.kind === 'fire') { this.pool(z.x, z.y, z.r * 3, 0xff6a20, 0.3); } }
-        for (const e of f.enemies) { if (e.flash > 0) { this.glow(e.x, e.y - ctx.rise(e), e.r * 5, 0xffffff, 0.6); } }
+        for (const e of f.enemies) { if (e.flash > 0) { this.glow(e.x, e.y - ctx.rise(e), e.r * 4, 0xfff0d0, 0.3); } }
 
         for (let i = this.flashes.length - 1; i >= 0; i--)
         {
@@ -290,8 +351,8 @@ export class Lit
             q.t -= dt;
             if (q.t <= 0) { this.flashes.splice(i, 1); continue; }
             const a = q.t / q.total;
-            this.glow(q.x, q.y, q.size * (1.4 - 0.4 * a), q.color, a * this.flashK);
-            this.pool(q.x, q.y, q.size * 2, q.color, 0.5 * a * this.flashK);
+            this.glow(q.x, q.y, q.size * (1.4 - 0.4 * a), q.color, q.air * a * this.flashK);
+            this.pool(q.x, q.y, q.size * 2, q.color, q.floor * a * this.flashK);
         }
 
         for (let i = this.nFloor; i < this.floor.length; i++) { this.floor[i].setVisible(false); }
@@ -312,35 +373,63 @@ export class Lit
             const spd = Math.hypot(p.vx || 0, p.vy || 0);
             this.stillT = moving ? 0 : this.stillT + dt;
             const walking = this.stillT < 0.12;
-            if (moving) { this.walkT += dt * CARRE.fps * CARRE.walkRate * Math.min(1.3, Math.max(0.4, spd / 230)); }
             // Standing still he keeps the way he was walking, and only turns to the aim while the beam fires.
             const hx = moving ? (p.vx || 0) : f.beamFiring ? sx : 0;
             const hy = moving ? (p.vy || 0) : f.beamFiring ? sy : 0;
-            if (Math.abs(hx) > 1e-3) { this.faceLeft = hx < 0; }
-            if (Math.abs(hy) > 1e-3) { this.faceUp = hy < 0; }
+            // A thumb is never perfectly straight, so running up or down must not flick him left
+            // and right: he only turns once a direction is clearly part of the move.
+            const hl = Math.hypot(hx, hy);
+            if (Math.abs(hx) > 0.2 * hl) { this.faceLeft = hx < 0; }
+            if (Math.abs(hy) > 0.2 * hl) { this.faceUp = hy < 0; }
             const c = this.faceUp ? CARRE.back : CARRE.front;
+            const fast = Math.max(0, Math.min(1, (spd - 90) / (RUN - 90)));
+            if (moving)
+            {
+                const was = (this.walkT / c.frames) % 1;
+                this.walkT += dt * c.frames * stepRate(Math.min(spd, 1.3 * RUN));
+                const now = (this.walkT / c.frames) % 1;
+                const landed = was <= now ? was < c.strike && now >= c.strike : c.strike > was || c.strike <= now;
+                if (landed && p.dashT <= 0 && dt) { ctx.step(fast); this.squash = Math.max(this.squash, 0.35 * fast); }
+            }
+            const hop = moving && p.dashT <= 0 ? airHeight((this.walkT / c.frames) % 1, c.air) * fast * (f.beamFiring ? 2.5 : 6) : 0;
+            // Setting off pushes him down for a moment, and so does stopping.
+            if (moving !== this.wasMoving && dt) { this.squash = Math.max(this.squash, 0.8); if (!moving) { ctx.skid(this.lastVx || 0, this.lastVy || 0); } }
+            this.wasMoving = moving;
+            if (spd > 60) { this.lastVx = p.vx; this.lastVy = p.vy; }
             if (im.texture.key !== c.key) { im.setTexture(c.key, 0); }
             const fr = walking ? Math.floor(this.walkT) % c.frames : c.idle;
-            im.setFrame(fr).setFlipX(this.faceLeft);
+            im.setFrame(fr);
             im.setOrigin(0.5, (this.feet[c.key][fr] + 1) / c.fh);
             const dashing = p.dashT > 0;
             if (dashing && !this.wasDashing)
             {
                 // Push-off: a burst of light at his feet and a quick squash before the stretch.
-                this.flash(p.x, p.y + p.r, 120, 0xffe7a8, 0.3);
+                this.flash(p.x, p.y + p.r, 90, 0xffe7a8, 0.22, 0.6, 0.35);
                 this.stretch = 1;
                 this.ghostT = 0;
             }
+            if (!dashing && this.wasDashing) { this.squash = 1; ctx.skid(p.dashDx * 400, p.dashDy * 400); }
             this.wasDashing = dashing;
+            this.squash = Math.max(0, this.squash - (dt || 0) * 7);
+            // Turning swings him through instead of flipping the picture between two frames.
+            const face = this.faceLeft ? -1 : 1;
+            this.turn += Math.max(-1, Math.min(1, face - this.turn)) * Math.min(1, (dt || 0) * 22);
+            if (Math.abs(face - this.turn) < 0.05) { this.turn = face; }
+            im.setFlipX(this.turn < 0);
+            const side = 0.55 + 0.45 * Math.abs(this.turn);
             this.stretch = Math.max(0, this.stretch - (dt || 0) * 5);
             const base = this.h / c.fh;
             // Stretched along the dash while it lasts, settling back after.
-            const scX = base * (1 + 0.14 * this.stretch);
-            const scY = base * (1 - 0.08 * this.stretch);
-            im.setScale(scX, scY).setPosition(p.x, p.y + p.r + (moving ? 0 : Math.sin(t * 2) * 0.8));
-            // Lean into the dash, and a little into a run.
-            const lean = dashing ? 0.22 * (p.dashDx || 0) : moving ? 0.05 * Math.max(-1, Math.min(1, (p.vx || 0) / 230)) : 0;
-            im.setRotation(im.rotation + (lean - im.rotation) * Math.min(1, (dt || 0.016) * 18));
+            const along = Math.abs(p.dashDx || 0); const updown = Math.abs(p.dashDy || 0);
+            const scX = base * side * (1 + (0.16 * along - 0.07 * updown) * this.stretch + 0.05 * this.squash);
+            const scY = base * (1 + (0.12 * updown - 0.08 * along) * this.stretch - 0.07 * this.squash);
+            im.setScale(scX, scY).setPosition(p.x, p.y + p.r - hop + (moving ? 0 : Math.sin(t * 2) * 0.8));
+            // He leans into a dash and into a run. The lean is a spring, so when he stops or
+            // turns his weight carries on for a moment and comes back.
+            const lean = dashing ? 0.26 * (p.dashDx || 0) : moving ? 0.11 * Math.max(-1, Math.min(1, (p.vx || 0) / RUN)) : 0;
+            const h = Math.min(dt || 0, 0.03);
+            this.leanV += ((lean - im.rotation) * 420 - this.leanV * 24) * h;
+            im.setRotation(im.rotation + this.leanV * h);
             if (dashing)
             {
                 this.ghostT -= dt || 0;
@@ -355,12 +444,14 @@ export class Lit
         }
         im.setDepth(depthAt(p.y, f.H, p.x, f.arena.layers));
         const blink = p.invuln > 0 && p.dashT <= 0 && Math.floor(t * 20) % 2 === 0;
-        im.setAlpha(blink ? 0.35 : p.dashT > 0 ? 0.75 : 1);
+        im.setAlpha(this.shattered ? 0 : blink ? 0.35 : p.dashT > 0 ? 0.75 : 1);
         if (p.hurtFlash > 0) { im.setTintMode(Phaser.TintModes.FILL).setTint(0xff9a8a); }
         else { im.setTintMode(Phaser.TintModes.MULTIPLY).setTint(this.room ? this.room.tintAt(p.x, p.y + p.r, k, dt || 1 / 60) : 0xffffff); }
         // Shadow sits at his feet; it shrinks and fades a little during a dash, as if he lifts off.
         const lift = p.dashT > 0 ? 0.75 : 1;
         const ss = this.h / SPRITE_H;
+        const whole = !this.shattered || this.shattered.t < this.shattered.burst;
+        this.shadow.setVisible(whole); this.contact.setVisible(whole);
         this.shadow.setPosition(p.x, p.y + p.r).setDisplaySize(72 * ss * lift, 22 * ss * lift);
         this.contact.setPosition(p.x, p.y + p.r).setDisplaySize(40 * ss * lift, 11 * ss * lift);
         for (const g of this.ghosts)
@@ -368,7 +459,7 @@ export class Lit
             if (!g.visible) { continue; }
             g.life -= dt || 0;
             if (g.life <= 0) { g.setVisible(false); continue; }
-            g.setAlpha(0.55 * g.life / 0.3);
+            g.setAlpha(GHOST_A * g.life / 0.3);
         }
     }
 }

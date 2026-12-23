@@ -32,6 +32,16 @@ export function preloadFoes (scene)
     }
 }
 
+// The pictures a fight can break, as [type, texture] pairs, for shatter.js to cut up ahead of time.
+export function artKeys (f)
+{
+    if (!FOES) { return []; }
+    const types = new Set(f.schedule.map(w => w.type));
+    if (types.has('fallen')) { types.add('effigy'); }
+    if (f.kind === 'boss') { for (const t of [ 'carillon', 'shardling', 'hollow', 'leadspout' ]) { types.add(t); } }
+    return [ ...types ].filter(t => ART[t]).flatMap(t => ART[t].keys.map(k => [ t, `foe_${k}` ]));
+}
+
 export class Foes
 {
     constructor (scene)
@@ -73,7 +83,17 @@ export class Foes
         return o;
     }
 
-    drop (o) { o.im.destroy(); if (o.shadow) { o.shadow.destroy(); } if (o.glow) { o.glow.destroy(); } }
+    // Hands over an enemy's picture, which then belongs to whoever asked.
+    take (id)
+    {
+        const o = this.list.get(id);
+        if (!o) { return null; }
+        this.list.delete(id);
+        for (const q of [ o.hot, o.shadow, o.glow ]) { if (q) { q.destroy(); } }
+        return o.im;
+    }
+
+    drop (o) { o.im.destroy(); if (o.hot) { o.hot.destroy(); } if (o.shadow) { o.shadow.destroy(); } if (o.glow) { o.glow.destroy(); } }
 
     draw (f, t, dt)
     {
@@ -222,8 +242,28 @@ export class Foes
                 break;
             }
         }
-        if (e.flash > 0) { im.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL); } else { im.clearTint().setTintMode(Phaser.TintModes.MULTIPLY); }
+        // A hit snaps the body white for an instant and knocks it back a little. Under a steady
+        // beam it then heats up and shudders instead, so its picture stays readable, and it
+        // blazes brighter the closer it is to breaking.
+        const hit = e.flash > 0;
+        if (hit && !o.wasHit) { o.pop = 1; }
+        o.wasHit = hit;
+        o.pop = Math.max(0, (o.pop || 0) - dt * 9);
+        o.heat = Math.max(0, Math.min(1, (o.heat || 0) + (hit ? 5 : -6) * dt));
+        const heavy = e.boss || e.elite;
+        if (o.pop > 0.45) { im.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL); } else { im.clearTint().setTintMode(Phaser.TintModes.MULTIPLY); }
+        if (o.pop > 0 && !heavy) { im.setScale(im.scaleX * (1 + 0.07 * o.pop), im.scaleY * (1 - 0.05 * o.pop)); }
+        if (hit && dt > 0) { const j = (heavy ? 1.1 : 1.8) * (0.5 + 0.5 * o.heat); x += (Math.random() - 0.5) * 2 * j; y += (Math.random() - 0.5) * j; }
         im.setPosition(x, y);
+        if (o.heat > 0.02)
+        {
+            if (!o.hot) { o.hot = this.scene.add.image(0, 0, im.texture.key).setBlendMode(Phaser.BlendModes.ADD); }
+            const worn = 1 - Math.max(0, e.hp / e.maxHp);
+            o.hot.setTexture(im.texture.key).setVisible(true).setOrigin(im.originX, im.originY).setFlipX(im.flipX).setRotation(im.rotation).setPosition(x, y)
+                .setScale(im.scaleX, im.scaleY).setDepth(im.depth + 0.0002).setTint(e.mat === 'glass' ? 0xffe2b0 : 0xffb070)
+                .setAlpha(im.alpha * o.heat * (0.22 + 0.4 * worn) * (0.8 + 0.2 * Math.sin(t * 45)));
+        }
+        else if (o.hot) { o.hot.setVisible(false); }
         o.prev = e.state;
         if (o.shadow)
         {
