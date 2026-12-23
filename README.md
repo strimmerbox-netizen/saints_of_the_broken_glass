@@ -55,6 +55,10 @@ Plays the same seeds with mirrors on and off, and with glass bending the beam or
 
 `?start=chapter` plays one fight in the mirror room, and `?room=chapter` puts every fight of a run in it. Its seven mirrors are painted panels and always there (`?mirrors=off` takes them out to compare). The map doesn't lead to it yet.
 
+## Floating lens
+
+`?beam=lens` floats the chosen lens in front of Carré on the side he aims at, and the beam leaves from it instead of from his chest pane. Only the drawing changes, not what the beam hits.
+
 ## Bent light
 
 The beam deals double damage after glass has bent it, and is drawn wider from there on. `?bend=off` takes that away. `?bend=on` or `?bend=off` shows, after each fight, how much beam damage came after a bend.
