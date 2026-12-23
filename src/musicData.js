@@ -59,7 +59,7 @@ export const MIXES = {
 };
 export const MUSIC_FILES = 'audio/act1_';
 // How much louder the files are than the code tones, so both paths sit at the same level.
-export const MUSIC_FILE_SCALE = 1.07;
+export const MUSIC_FILE_SCALE = 0.9;
 
 // Music bus level at full volume, matched by ear against the effects bus (0.35).
 export const MUSIC_HEADROOM = 0.3;
