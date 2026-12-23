@@ -279,15 +279,17 @@ const MAKE = {
     hurt () { const o = make(1.1); lay(o, 'skin', 0, 1, { rate: 0.95 }); lay(o, 'drumSoft', 0, 0.7, { rate: 1.7, len: 0.6, fadeOut: 0.25 }); lay(o, 'glassB', 0, 0.75, { from: 0.54, len: 0.3, rate: 0.6, low: 4500, fadeOut: 0.25 }); lay(o, 'bottle', 0, 0.5, { from: 0.51, len: 0.12, rate: 0.7, low: 2500 }); return finish(room(o, 0.14, 1)); },
     dash () { const o = make(0.6); lay(o, 'air', 0, 0.9, { from: 0.17, hit: false, len: 0.44, rate: 1.05, fadeIn: 0.03, fadeOut: 0.2 }); lay(o, 'wind', 0, 0.25, { from: 2, hit: false, len: 0.35, low: 3000, fadeIn: 0.05, fadeOut: 0.25 }); return finish(room(o, 0.1, 0.8)); },
     step (i) { const o = make(0.35); lay(o, 'steps', 0, 0.8, { from: [ 0.39, 0.93, 1.48, 2.01 ][i], len: 0.16, rate: 1.1, low: 2600 }); return finish(room(o, 0.1, 0.8), { high: 130 }); },
-    // All the light at once: a deep blow, air torn outward, and a glass left singing.
+    // All the light at once: a deep blow, air torn outward, and loose glass shivering after it.
     flare ()
     {
         const o = make(3);
         lay(o, 'drum', 0, 1, { rate: 1.35, fadeOut: 0.6 }); lay(o, 'skin', 0, 0.6, { rate: 0.6 });
         lay(o, 'airB', 0, 0.55, { from: 0.25, hit: false, len: 0.35, rate: 0.5, fadeIn: 0.01, fadeOut: 0.5 });
         lay(o, 'fire', 0, 0.35, { from: 1, hit: false, len: 1, rate: 0.6, low: 2600, fadeIn: 0.02, fadeOut: 1.4 });
-        lay(o, 'gong', 0, 0.45, { rate: 0.9, len: 2.6, low: 1800, fadeOut: 2 });
-        lay(o, 'wine', 0.02, 0.18, { from: 3, hit: false, len: 1.4, rate: 0.5, fadeIn: 0.25, fadeOut: 2 });
+        lay(o, 'air', 0.03, 0.5, { from: 0.17, hit: false, len: 0.45, rate: 0.4, fadeIn: 0.02, fadeOut: 0.8 });
+        lay(o, 'wind', 0.05, 0.3, { from: 1, hit: false, len: 1.2, rate: 0.7, low: 2600, fadeIn: 0.1, fadeOut: 1.4 });
+        settle(o, 0.25, 0.12, { len: 1, rate: 0.7 });
+        lay(o, 'wine', 0.02, 0.08, { from: 3, hit: false, len: 1.4, rate: 0.5, fadeIn: 0.25, fadeOut: 2 });
         return finish(room(o, 0.35, 2.4), { fade: 0.5 });
     },
     flareWeak () { const o = make(1); lay(o, 'drumSoft', 0, 0.9, { rate: 1.5, len: 0.8, fadeOut: 0.4 }); lay(o, 'airB', 0, 0.5, { from: 0.25, hit: false, len: 0.3, rate: 0.7, fadeIn: 0.01, fadeOut: 0.3 }); return finish(room(o, 0.2)); },
