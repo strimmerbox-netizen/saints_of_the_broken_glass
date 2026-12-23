@@ -1,6 +1,8 @@
 // Carre's tool art, painted in Gemini and cut by art/tools/cut/cut_tools.py (project files).
 // Shardcast slivers fly tip first and stick in the floor as small mirrors; Kiln Embers are
 // kiln coals with melted glass on them, thrown in an arc. ?tools=box shows the old lines.
+// Glass a shattered enemy leaves behind (cullet) is drawn in code: cold, jagged and upright, so it
+// reads as a mirror and not as Carre's own clean slivers.
 import Phaser from 'phaser';
 import { depthAt } from './depth.js';
 
@@ -8,6 +10,7 @@ export const TOOL_ART = new URLSearchParams(location.search).get('tools') !== 'b
 const FLY_LEN = 42;      // a sliver about a hand long, next to Carre at 150
 const STUCK_H = 34;
 const EMBER_H = 30;
+const CULLET = [ [ 0.1, 30 ], [ 0.5, 44 ], [ 0.9, 34 ] ];   // where along the mirror line each piece stands, and how tall
 const ARC = 0.28;        // seconds an ember is in the air
 
 export function preloadTools (scene)
@@ -21,12 +24,34 @@ export function preloadTools (scene)
     for (let i = 0; i < 4; i++) { scene.load.image(`tool_ember${i}`, `art/tools/ember${i}.png`); }
 }
 
+// Three jagged pieces of smoky glass with a bright broken edge, drawn once at twice their size.
+const PIECES = [
+    [ [ 6, 88 ], [ 2, 46 ], [ 16, 4 ], [ 24, 34 ], [ 36, 60 ], [ 28, 88 ] ],
+    [ [ 8, 88 ], [ 4, 60 ], [ 12, 30 ], [ 28, 2 ], [ 34, 44 ], [ 30, 88 ] ],
+    [ [ 4, 88 ], [ 8, 40 ], [ 6, 20 ], [ 22, 10 ], [ 38, 52 ], [ 32, 88 ] ]
+];
+function makeCullet (scene)
+{
+    PIECES.forEach((pts, i) =>
+    {
+        if (scene.textures.exists(`cullet${i}`)) { return; }
+        const p = pts.map(([ x, y ]) => ({ x: x + 1, y: y + 1 }));
+        const g = scene.make.graphics({ add: false });
+        g.fillStyle(0x5d7488, 0.85).fillPoints(p, true);
+        g.fillStyle(0xbcd6ea, 0.6).fillPoints([ p[1], p[2], p[3], { x: (p[0].x + p[5].x) / 2, y: 76 } ], true);
+        g.lineStyle(3, 0xf4faff, 1).strokePoints(p, true, true);
+        g.generateTexture(`cullet${i}`, 42, 92);
+        g.destroy();
+    });
+}
+
 export class ToolArt
 {
     constructor (scene)
     {
         this.scene = scene;
         this.on = TOOL_ART;
+        if (this.on) { makeCullet(scene); }
         this.pool = {};
         this.seen = new WeakMap();   // per shot, litter piece or ember: which picture, and when it appeared
         this.n = 0;
@@ -51,6 +76,24 @@ export class ToolArt
     // Behind Carre when above him on screen, in front when below, like the enemies.
     depth (f, y, x) { return depthAt(y, f.H, x, f.arena.layers); }
 
+    // Pieces standing along the line that turns the beam. They pop up as the enemy breaks and
+    // flicker, then sink, in their last second.
+    cullet (f, l, s, t)
+    {
+        const up = Math.min(1, (t - s.t0) / 0.12);
+        const end = Math.min(1, l.life / 0.35);
+        const dim = l.life < 1 && l.life % 0.2 < 0.1 ? 0.45 : 1;
+        CULLET.forEach(([ u, h ], i) =>
+        {
+            const x = l.ax + (l.bx - l.ax) * u; const y = l.ay + (l.by - l.ay) * u;
+            const v = (s.v + i) % 3;
+            const im = this.get('cullet', `cullet${v}`, this.depth(f, y, x));
+            const k = h / im.height;
+            im.setOrigin(0.5, 0.96).setPosition(x, y).setScale(k, k * up * end).setFlipX((s.v + i) % 2 === 0)
+                .setRotation((v - 1) * 0.14).setAlpha(dim);
+        });
+    }
+
     draw (f, t)
     {
         if (!this.on) { return; }
@@ -64,8 +107,8 @@ export class ToolArt
         }
         for (const l of f.litter)
         {
-            if (!l.tool) { continue; }
             const s = this.info(l, t);
+            if (!l.tool) { this.cullet(f, l, s, t); continue; }
             const x = (l.ax + l.bx) / 2, y = (l.ay + l.by) / 2;
             const im = this.get('stuck', `tool_stuck${s.v % 3}`, this.depth(f, y, x));
             // Sinks in with a small wobble when it lands, then fades as it cools.

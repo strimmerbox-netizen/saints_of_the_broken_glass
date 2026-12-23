@@ -1,9 +1,10 @@
-// The Side Chapel's test mirrors (src/sim/data.js, mirrors) and the bots' fighting styles.
+// Mirrors: the Side Chapel's test ones and the Chapter House's (src/sim/data.js), and the bots' fighting styles.
 import { describe, it, expect } from 'vitest';
 import { Fight, STEP } from '../src/sim/fight.js';
-import { FIGHT_STYLES, botInput } from '../src/sim/bot.js';
+import { FIGHT_STYLES, botInput, playFight } from '../src/sim/bot.js';
 import { traceBeam } from '../src/beam.js';
 import { LIGHT } from '../src/sim/data.js';
+import { pointInPolygon } from '../src/geom.js';
 
 const make = (opts = {}) => new Fight({
     arena: 'painted', depth: 5, kind: 'fight', clock: 375, seed: 77, mirrors: true,
@@ -168,4 +169,51 @@ describe('fighting styles', () =>
             expect(end[1]).toEqual(end[0]);
         });
     }
+});
+
+describe('the Chapter House', () =>
+{
+    const house = (over = {}) => make({ arena: 'chapterHouse', mirrors: undefined, ...over });
+
+    it('has its mirrors without asking, and can be fought without them', () =>
+    {
+        expect(house().mirrors.length).toBe(7);
+        expect(house({ mirrors: false }).mirrors.length).toBe(0);
+    });
+
+    it('lets the beam over the benches to the mirrors, but nobody onto the benches', () =>
+    {
+        const f = house();
+        for (const m of f.mirrors)
+        {
+            const x = (m.ax + m.bx) / 2; const y = (m.ay + m.by) / 2;
+            expect(f.blocked(x, y, 0)).toBe(true);
+            const from = { x: x + (960 - x) * 0.3, y: y + (760 - y) * 0.3 };
+            const tr = traceBeam({ ...f.beamWorld(), pillars: [], enemies: [] }, from.x, from.y, Math.atan2(y - from.y, x - from.x), LIGHT.beam);
+            expect(tr.mirrors).toBeGreaterThan(0);
+            expect(Math.hypot(tr.points[1].x - x, tr.points[1].y - y)).toBeLessThan(2);
+        }
+    });
+
+    it('reaches an enemy hidden behind the pillar by way of a mirror', () =>
+    {
+        const f = house();
+        // From the left of the room to its far right, with the pillar in between.
+        const world = { ...f.beamWorld(), enemies: [ { id: 1, x: 1400, y: 560, r: 16, mat: 'glass' } ] };
+        const shot = (aim) => traceBeam(world, 500, 800, aim, LIGHT.beam).hits[0];
+        expect(shot(Math.atan2(560 - 800, 1400 - 500))).toBeUndefined();
+        expect(Array.from({ length: 720 }, (_, i) => shot(i * Math.PI / 360)).some(h => h && h.mirrorsBefore > 0)).toBe(true);
+    });
+
+    it('has no Leadspouts, and bots clear it on its floor', () =>
+    {
+        for (let seed = 1; seed <= 4; seed++)
+        {
+            const f = house({ seed, depth: 6, carry: { integrity: 1e6, maxIntegrity: 1e6, ardor: 30 } });
+            expect(f.schedule.some(w => w.type === 'leadspout')).toBe(false);
+            playFight(f);
+            expect(f.over).toBe('cleared');
+            expect(pointInPolygon(f.player.x, f.player.y, f.floor)).toBe(true);
+        }
+    });
 });

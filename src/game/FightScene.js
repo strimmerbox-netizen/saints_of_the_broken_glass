@@ -5,16 +5,18 @@ import { W, H, WALL, PLAYER, LIGHT, ENEMIES, ARENAS, SAINTS, PANES, ROUNDELS, TO
 import * as R from '../sim/run.js';
 import { practiceRun } from '../sim/practice.js';
 import { LIT, Lit, preloadLit } from './lit.js';
-import { PAINTED, BEND, MIRRORS, STEADY, START, Room, ZOOM, roomFor, preloadRoom } from './room.js';
+import { BEND, MIRRORS, STEADY, START, Room, ZOOM, roomFor, preloadRooms } from './room.js';
 import { fitScene, px, py, loadBar } from './res.js';
 import { Menu, glassPane, sfxOf, musicOf, bar, fmtTime, drawShape, FONT, UI_FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
 import { Hud, preloadHud } from './hud.js';
-import { Foes, preloadFoes } from './foes.js';
+import { Foes, preloadFoes, artKeys } from './foes.js';
+import { Deaths } from './shatter.js';
 import { aimHelp, aimPoint, raise, bandOf, splitByBand } from '../aim.js';
 import { depthAt, mirrorLayers } from './depth.js';
 import { fullscreen } from './menus.js';
 import { ToolArt, preloadTools, TOOL_ART } from './tools.js';
 import { loadSettings, fxVolume, flashLevel } from './settings.js';
+import { DEATH_BEATS, BOSS_BEATS } from '../sfxData.js';
 
 const C = {
     bg: 0x16171b, floor: 0x1f2127, stone: 0x3d4048, stoneEdge: 0x5a5e68, lead: 0x6f7a90, pew: 0x3a3430,
@@ -28,7 +30,7 @@ export class FightScene extends Phaser.Scene
 {
     constructor () { super('Fight'); }
 
-    preload () { loadBar(this); preloadHud(this); preloadLit(this); preloadFoes(this); preloadTools(this); if (PAINTED) { preloadRoom(this, ARENAS.painted); preloadRoom(this, ARENAS.paintedNave); } }
+    preload () { loadBar(this); preloadHud(this); preloadLit(this); preloadFoes(this); preloadTools(this); preloadRooms(this); }
 
     create ()
     {
@@ -52,8 +54,8 @@ export class FightScene extends Phaser.Scene
         const opts = R.fightOptions(this.run, (name, d) => this.onFx(name, d));
         if (opts.kind !== 'boss') { opts.arena = roomFor(this.run, opts.arena); }
         opts.zoom = ZOOM;
-        opts.mirrors = MIRRORS === 'on';
-        opts.bendBonus = BEND === 'on' ? LIGHT.bendBonus : 0;
+        opts.mirrors = MIRRORS ? MIRRORS === 'on' : undefined;
+        opts.bendBonus = BEND === 'off' ? 0 : LIGHT.bendBonus;
         opts.steady = STEADY;
         this.f = new Fight(opts);
         if (this.f.mirrors.length) { this.f.arena = { ...this.f.arena, layers: [ ...this.f.arena.layers, ...mirrorLayers(this.f.mirrors) ] }; }
@@ -78,6 +80,13 @@ export class FightScene extends Phaser.Scene
         this.lit = LIT ? new Lit(this, this.room) : null;
         if (this.room) { this.room.showMirrors(this.f.mirrors, this.beamLift()); }
         this.foes = new Foes(this);
+        this.deaths = this.lit ? new Deaths(this) : null;
+        if (this.deaths) { this.deaths.prepare(artKeys(this.f)); }
+        this.ending = null;    // a death worth watching: { t, banner, skip }, in seconds
+        this.shakeEnd = 0; this.shakeAmt = 0;
+        this.contact = new Map();   // enemy id -> seconds since the beam last knocked it
+        this.wasBeam = false;
+        this.txtTally = null;
         this.toolArt = new ToolArt(this);
         this.litDt = 0;
 
@@ -92,6 +101,8 @@ export class FightScene extends Phaser.Scene
         this.txtBoss = shadow(this.add.text(W / 2, H - 48, '', { fontFamily: TITLE_FONT, fontSize: '22px', color: '#f1dfb6' }).setOrigin(0.5, 1).setDepth(11));
         this.hud = new Hud(this);
         this.hurtT = 0;
+        this.edgeT = 0;
+        this.edge = this.lit ? this.add.image(0, 0, this.edgeTexture()).setOrigin(0).setDisplaySize(W, H).setDepth(9.1).setAlpha(0) : null;
         this.lastHp = null;
 
         this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,SHIFT,E,F,Q,P,ESC,K,M,F1');
@@ -102,6 +113,7 @@ export class FightScene extends Phaser.Scene
         this.input.on('pointerdown', (p) =>
         {
             this.sfx.unlock();
+            this.skipEnding();
             if (p.wasTouch) { this.registry.set('touch', true); this.touchDown(p); return; }
             if (p.rightButtonDown()) { this.toolPress = true; }
         });
@@ -115,6 +127,8 @@ export class FightScene extends Phaser.Scene
         this.dashPress = false;
         this.flarePress = false;
         this.toolPress = false;
+        this.input.keyboard.on('keydown', () => { this.sfx.unlock(); this.skipEnding(); });
+        if (this.input.gamepad) { const press = () => this.skipEnding(); this.input.gamepad.on('down', press); this.events.once('shutdown', () => this.input.gamepad.off('down', press)); }
         this.updateHelp();
         const onPad = () => this.updateHelp();
         if (this.input.gamepad) { this.input.gamepad.on('connected', onPad); this.events.once('shutdown', () => this.input.gamepad.off('connected', onPad)); }
@@ -407,12 +421,16 @@ export class FightScene extends Phaser.Scene
         else
         {
             this.endT -= delta / 1000;
+            if (this.ending) { this.ending.t += delta / 1000; }
             if (this.endT <= 0 && !this.left) { this.leave(); }
             if (this.endMenu) { this.endMenu.update(delta / 1000); }
         }
         if (!this.f.beamFiring || f.over) { this.sfx.setHum(false); }
         this.txtHelp.setAlpha(Math.max(0, Math.min(1, (14 - f.time) / 2)));
         this.updateParticles(delta / 1000);
+        // A freeze-frame holds the pieces as well as the fight.
+        if (this.deaths && (this.hitStop <= 0 || f.over)) { this.deaths.update(Math.min(delta / 1000, 0.05)); }
+        this.beamContact(delta / 1000);
         this.litDt = delta / 1000;
         this.render();
     }
@@ -429,6 +447,9 @@ export class FightScene extends Phaser.Scene
         else { R.saveAt(run, this.reward ? { scene: 'Choice', data: { mode: this.reward.type, reward: this.reward } } : null); }
         this.music.fightEnd(f.over);
         this.endT = 1.6;
+        // Carré's own death and the boss's are shown before the banner covers them. A press skips on.
+        if (this.deaths && f.over === 'shattered') { this.ending = { t: 0, banner: 2.1, skip: 0.9 }; this.endT = 3.7; }
+        else if (this.deaths && f.kind === 'boss') { this.ending = { t: 0, banner: 2.3, skip: 1.4 }; this.endT = 4.2; }
         this.sfx.setHum(false);
         if (f.over === 'cleared')
         {
@@ -439,6 +460,8 @@ export class FightScene extends Phaser.Scene
         if (f.over === 'cleared' && f.kind !== 'boss' && !run.result && !run.practice && this.arena.exit) { this.openExit(); }
     }
 
+    skipEnding () { if (this.ending && this.ending.t > this.ending.skip) { this.endT = Math.min(this.endT, 0); } }
+
     // For the mirror and bent light playtests: what the beam did, after a fight.
     showTally ()
     {
@@ -446,8 +469,8 @@ export class FightScene extends Phaser.Scene
         const n = (v) => `${Math.round(100 * v / (c.dealt || 1))}%`;
         const on = (v) => v ? 'on' : 'off';
         let text = BEND ? `Bent light ${BEND}. Beam damage after a bend ${n(c.bent)}` : `Mirrors ${MIRRORS}. Beam damage after a mirror ${n(c.mirrored)}, after a bend ${n(c.bent)}`;
-        if (this.run.practice) { text = `Double damage after a bend ${on(BEND === 'on')}, steadier aim ${on(STEADY)}, mirrors ${on(MIRRORS === 'on')}\nBeam damage after a bend ${n(c.bent)}${c.mirrored ? `, after a mirror ${n(c.mirrored)}` : ''}`; }
-        this.add.text(W / 2, H / 2 + 60, text, { fontFamily: UI_FONT, fontSize: '20px', color: '#d8cfbd', align: 'center' })
+        if (this.run.practice) { text = `Double damage after a bend ${on(BEND !== 'off')}, steadier aim ${on(STEADY)}, mirrors ${on(this.f.mirrors.length)}\nBeam damage after a bend ${n(c.bent)}${c.mirrored ? `, after a mirror ${n(c.mirrored)}` : ''}`; }
+        this.txtTally = this.add.text(W / 2, H / 2 + 60, text, { fontFamily: UI_FONT, fontSize: '20px', color: '#d8cfbd', align: 'center' })
             .setOrigin(0.5).setShadow(0, 2, '#000000', 4, false, true).setDepth(21);
     }
 
@@ -547,42 +570,188 @@ export class FightScene extends Phaser.Scene
     onFx (name, d)
     {
         const s = this.sfx;
+        const p = this.f && this.f.player;
         switch (name)
         {
-            case 'dash': s.dash(); break;
-            case 'shot': s.shot(); break;
-            case 'mote': s.mote(); break;
-            case 'chime': s.flockChime(); break;
-            case 'grasp': s.graspCue(); break;
-            case 'hurt': if (this.lit) { const p = this.f.player; this.lit.flash(p.x, p.y, 140, 0xff5a4a, 0.3); } s.hurt(); this.hitStop = Math.max(this.hitStop, 0.08); this.shake(140, 0.006); break;
-            case 'flare': if (this.lit) { const p = this.f.player; this.lit.flash(p.x, p.y, 260 + 2 * d.power, 0xffe7a8, 0.45); } s.flare(d.power); if (d.hit) { this.hitStop = Math.max(this.hitStop, 0.06); } this.shake(160, 0.002 + 0.004 * d.power / 100); break;
-            case 'toll': if (s.gate('toll', 0.08)) { s.tone(196 * (d.k < 1 ? 1.5 : 1), 0.5, 'sine', 0.16, 180); s.tone(587, 0.35, 'triangle', 0.05); } break;
-            case 'impact': if (s.gate('impact', 0.05)) { s.noise(0.1, 700, 0.25); } this.hitStop = Math.max(this.hitStop, 0.03); this.burst(d.x, d.y, 0xff9a3c, 5); if (this.lit) { this.lit.flash(d.x, d.y, 90, 0xff9a3c); } break;
-            case 'spit': if (s.gate('spit', 0.1)) { s.noise(0.15, 500, 0.15); } break;
-            case 'censer': if (s.gate('censer', 0.2)) { s.noise(0.4, 300, 0.1); } break;
-            case 'charge': if (s.gate('charge', 0.2)) { s.tone(140, 0.3, 'sawtooth', 0.07, 90); } break;
-            case 'teleport': s.tone(900, 0.25, 'sine', 0.08, 300); break;
-            case 'slam': s.noise(0.4, 200, 0.35); this.shake(220, 0.006); break;
-            case 'bell': s.tone(110, 1.2, 'sine', 0.25, 104); s.tone(330, 0.8, 'triangle', 0.06); this.shake(160, 0.003); break;
-            case 'heal': s.tone(784, 0.25, 'sine', 0.12, 1046); break;
-            case 'glassfall': s.shatter(); break;
-            case 'crack': s.crack(); break;
+            case 'dash': s.play('dash'); break;
+            case 'shot': s.play('shot'); break;
+            case 'mote': s.play('mote'); break;
+            case 'chime': s.play('chime'); break;
+            case 'grasp': s.play('grasp'); break;
+            case 'hurt': this.onHurt(p); break;
+            case 'flare': this.onFlare(p, d); break;
+            case 'toll': s.play('toll', d.k < 1 ? 0.6 : 1); break;
+            case 'impact':
+                s.play('impact');
+                this.hitStop = Math.max(this.hitStop, 0.03);
+                this.burst(d.x, d.y, 0xff9a3c, 5);
+                if (this.lit) { this.lit.flash(d.x, d.y, 90, 0xff9a3c); }
+                if (this.deaths) { this.deaths.puff(d.x, d.y, 60, 0.3); }
+                break;
+            case 'spit': s.play('spit'); break;
+            case 'censer': s.play('hiss'); break;
+            case 'charge': s.play('charge'); break;
+            case 'teleport': s.play('warp'); break;
+            case 'slam': s.play('slam'); this.shake(220, 0.006); this.slamDust(); break;
+            case 'bell': s.play('bell'); this.shake(160, 0.003); break;
+            case 'heal': s.play('heal'); break;
+            case 'glassfall': s.play('break', 0.8); break;
+            case 'crack': s.play('stone', 0.7); break;
             case 'hum': s.setHum(d.level > 0, d.level); break;
-            case 'clear': s.clear(); break;
+            case 'clear': if (this.f.kind === 'boss' && this.deaths) { this.deaths.after(2.3, () => s.play('clear')); } else { s.play('clear'); } break;
+            case 'shatter-player': this.onShattered(p); break;
             case 'kill': this.onKill(d.e); break;
         }
     }
 
+    // Carré is glass, so a hit chips him: slivers fly, the screen's edge reddens, the fight
+    // freezes for a few frames.
+    onHurt (p)
+    {
+        this.sfx.play('hurt');
+        this.hitStop = Math.max(this.hitStop, 0.08);
+        this.shake(170, 0.006);
+        this.edgeT = 1;
+        const y = p.y - this.beamLift() * 0.8;
+        this.burst(p.x, y, 0xffe2b0, 12, 0, -0.6, 6);
+        this.burst(p.x, y, 0xff6a50, 6, 0, 0, 4);
+        if (this.lit) { this.lit.flash(p.x, y, 120, 0xff5a4a, 0.22, 0.55, 0.3); }
+    }
+
+    onFlare (p, d)
+    {
+        const k = d.power / 100;
+        this.sfx.play(d.power >= 20 ? 'flare' : 'flareWeak', d.power >= 20 ? 0.6 + 0.4 * k : 1);
+        if (d.hit) { this.hitStop = Math.max(this.hitStop, 0.04 + 0.05 * k); }
+        this.shake(140 + 120 * k, 0.002 + 0.004 * k);
+        if (this.lit) { this.lit.flash(p.x, p.y, 240 + 2 * d.power, 0xffe7a8, 0.32, 0.5, 0.35); }
+        // Sparks race out to the edge of the blast.
+        for (let i = 0; i < 6 + 18 * k; i++) { const a = Math.random() * Math.PI * 2; this.burst(p.x + Math.cos(a) * 20, p.y + Math.sin(a) * 20, 0xffe7a8, 1, Math.cos(a) * (2 + 3 * k), Math.sin(a) * (2 + 3 * k), 7); }
+        if (this.deaths) { for (let i = 0; i < 8 * k; i++) { const a = i * Math.PI / 4; this.deaths.puff(p.x + Math.cos(a) * 40, p.y + Math.sin(a) * 26, 70, 0.2, 0.5, Math.cos(a) * 160 * k, Math.sin(a) * 100 * k); } }
+    }
+
+    // A foot lands: a tap, and a little dust at a run.
+    footstep (k)
+    {
+        const p = this.f.player;
+        this.sfx.play('step', 0.5 + 0.5 * k);
+        if (this.deaths && k > 0.5) { this.deaths.puff(p.x - (p.vx || 0) * 0.04, p.y + p.r - 2, 26, 0.16, 0.35); }
+    }
+
+    // Dust thrown ahead of him as he pulls up.
+    skid (vx, vy)
+    {
+        if (!this.deaths) { return; }
+        const p = this.f.player;
+        for (const k of [ 0.25, 0.45 ]) { this.deaths.puff(p.x + vx * 0.03, p.y + p.r - 2, 34, 0.2, 0.4, vx * k, vy * k * 0.7); }
+    }
+
+    slamDust ()
+    {
+        const e = this.f.enemies.find(q => q.type === 'fallen');
+        if (!e || !this.deaths) { return; }
+        for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; this.deaths.puff(e.x + Math.cos(a) * 45, e.y + 18 + Math.sin(a) * 26, 80, 0.32, 0.7, Math.cos(a) * 130, Math.sin(a) * 80); }
+    }
+
+    // While the beam burns something, sparks spray back off the surface four times a second. The
+    // surface is only heard when the beam first finds it, and now and then after that.
+    beamContact (dt)
+    {
+        const f = this.f;
+        if (this.paused || f.over) { this.contact.clear(); return; }
+        if (f.beamFiring && !this.wasBeam)
+        {
+            this.sfx.play('beamOn', f.beamDim ? 0.4 : f.beamBrim ? 1.5 : 1);
+            if (this.lit && !f.beamDim) { const c = this.lit.chest(f.player); this.lit.flash(c.x, c.y, f.beamBrim ? 170 : 110, C.beamGlow, 0.14); }
+        }
+        this.wasBeam = f.beamFiring;
+        const now = new Set();
+        for (const tr of f.beamTraces || [])
+        {
+            for (const h of tr.hits)
+            {
+                const e = f.enemies.find(q => q.id === h.id);
+                if (!e || now.has(h.id)) { continue; }
+                now.add(h.id);
+                const c = this.contact.get(h.id) || { t: 0.25, n: 0 };
+                this.contact.set(h.id, c);
+                c.t += dt;
+                if (c.t < 0.25) { continue; }
+                c.t %= 0.25;
+                const y = h.y - this.beamLift();
+                if (c.n++ % 5 === 0) { this.sfx.play(e.mat === 'glass' ? 'hitGlass' : 'hitStone', (f.beamDim ? 0.5 : 1) * (c.n > 1 ? 0.6 : 1)); }
+                this.burst(h.x, y, e.mat === 'glass' ? 0xfff1c1 : 0xffb060, f.beamDim ? 1 : 4, -h.dx * 1.6, -h.dy * 1.6, 5);
+                if (this.lit && !f.beamDim) { this.lit.flash(h.x, y, 60, 0xfff1d0, 0.12, 0.8, 0); }
+            }
+        }
+        for (const id of this.contact.keys()) { if (!now.has(id)) { this.contact.delete(id); } }
+    }
+
     onKill (e)
     {
-        const big = e.r > 14;
-        const y = e.y - this.foes.rise(e);
+        const big = e.r > 14 || e.type === 'censer' || e.type === 'wraith';
+        const heavy = e.boss || e.elite;
+        const o = this.foes.list.get(e.id);
+        const y = o ? o.im.getCenter().y : e.y - this.foes.rise(e);
         const col = e.mat === 'glass' ? (e.type === 'hollow' ? C.hollowEdge : C.shardling) : e.mat === 'lead' ? C.lead : C.stoneEdge;
-        this.burst(e.x, y, col, big ? 12 : 6, e.killDx, e.killDy, big ? 7 : 4);
-        if (this.lit) { this.lit.flash(e.x, y, big ? 200 : 110, 0xfff1d0, big ? 0.35 : 0.22); this.burst(e.x, y, 0xfff1c1, big ? 10 : 5, e.killDx, e.killDy, 3); }
-        if (big) { this.sfx.crack(); this.hitStop = Math.max(this.hitStop, 0.025); }
-        else { this.sfx.shatter(); }
-        if (e.boss) { this.shake(500, 0.006); this.burst(e.x, y, 0xffd27a, 40); }
+        const dx = e.killDx; const dy = e.killDy;
+        // Light adds up, so in a crowd each kill gets less of it. Otherwise ten together are one white blob.
+        const now = this.f.time;
+        this.crowd = (this.crowd || 0) * Math.exp(-Math.max(0, now - (this.crowdT || 0)) / 0.4);
+        const share = heavy ? 1 : 1 / (1 + this.crowd);
+        this.crowd += 1; this.crowdT = now;
+        this.burst(e.x, y, col, Math.ceil((big ? 10 : 5) * share), dx, dy, big ? 7 : 4);
+        this.burst(e.x, y, 0xfff1c1, Math.ceil((big ? 10 : 5) * share), dx * 2, dy * 2, 5);
+        if (this.lit && share > 0.3) { this.lit.flash(e.x, y, big ? 170 : 90, 0xfff1d0, big ? 0.2 : 0.15, 0.45 * share, 0.12 * share); }
+        this.sfx.play(e.type === 'wraith' || e.type === 'acolyte' ? 'cloth' : e.mat === 'lead' ? 'lead' : e.mat === 'stone' ? 'stone' : e.boss ? 'bossfall' : big ? 'break' : 'shatter');
+        if (heavy) { this.hitStop = Math.max(this.hitStop, 0.1); this.shake(320, 0.006); }
+        else if (e.mat === 'stone') { this.hitStop = Math.max(this.hitStop, 0.04); this.shake(120, 0.003); }
+        else if (big) { this.hitStop = Math.max(this.hitStop, 0.03); }
+        if (e.boss) { this.bossFall(e, o, y); }
+        // Hand the last drawn picture over to be broken, and let foes.js drop its own copy.
+        else if (o && this.deaths) { this.deaths.kill(e.type, o.im, e.y + e.r * 0.6, dx, dy, null, share); }
+    }
+
+    // The Carillon cracks three times on its chains, then comes down. Everything it called dies with it.
+    bossFall (e, o, y)
+    {
+        if (!o || !this.deaths) { this.burst(e.x, y, 0xffd27a, 40); return; }
+        this.deaths.kill('carillon', o.im, e.y + e.r, 0, 0, BOSS_BEATS);
+        const flash = (size, life) => this.lit.flash(e.x, y, size, 0xffd27a, life, 0.75, 0.4);
+        for (const t of BOSS_BEATS.cracks) { this.deaths.after(t, () => { flash(260, 0.45); this.shake(140, 0.004, true); this.burst(e.x, y, 0xffd27a, 14, 0, 0, 6); }); }
+        this.deaths.after(BOSS_BEATS.burst, () => { flash(620, 0.7); this.shake(520, 0.006, true); this.burst(e.x, y, 0xffd27a, 40, 0, 0, 8); });
+        this.f.enemies.filter(q => q !== e).forEach((q, i) =>
+        {
+            const im = this.foes.take(q.id);
+            if (!im) { return; }
+            this.deaths.after(0.15 + i * 0.06, () => { this.deaths.kill(q.type, im, q.y + q.r * 0.6); im.destroy(); this.sfx.play('shatter', 0.7); });
+        });
+    }
+
+    // Carré cracks where he stands, once, twice, three times, then the glass lets go. The sliver
+    // of light he carried hangs there a moment longer, sinks and goes out.
+    onShattered (p)
+    {
+        if (!this.deaths) { return; }
+        this.sfx.play('death');
+        this.hitStop = 0;
+        const c = this.lit.chest(p);
+        this.deaths.kill('carre', this.lit.sprite, p.y + p.r, 0, 0, DEATH_BEATS);
+        this.lit.shattered = { t: 0, burst: DEATH_BEATS.burst, x: c.x, y: c.y, floorY: p.y + p.r };
+        DEATH_BEATS.cracks.forEach((t, i) => this.deaths.after(t, () => { this.shake(90, 0.002 + 0.001 * i, true); this.burst(c.x, c.y, 0xffe2b0, 5 + 3 * i, 0, 0, 5); }));
+        this.deaths.after(DEATH_BEATS.burst, () => { this.shake(380, 0.006, true); this.burst(c.x, c.y, 0xffe2b0, 34, 0, -0.5, 7); });
+    }
+
+    // Red light at the edge of the screen for a hit, drawn once.
+    edgeTexture ()
+    {
+        if (this.textures.exists('hurtEdge')) { return 'hurtEdge'; }
+        const t = this.textures.createCanvas('hurtEdge', 320, 180); const c = t.getContext();
+        c.save(); c.scale(1, 180 / 320);
+        const g = c.createRadialGradient(160, 160, 90, 160, 160, 215);
+        g.addColorStop(0, 'rgba(200,30,20,0)'); g.addColorStop(1, 'rgba(200,30,20,0.9)');
+        c.fillStyle = g; c.fillRect(0, 0, 320, 320); c.restore(); t.refresh();
+        return 'hurtEdge';
     }
 
     burst (x, y, color, n, dx = 0, dy = 0, len = 4)
@@ -591,6 +760,7 @@ export class FightScene extends Phaser.Scene
         {
             const a = Math.random() * Math.PI * 2;
             const sp = 60 + Math.random() * 200;
+            if (this.particles.length > 260) { this.particles.shift(); }
             this.particles.push({ x, y, vx: Math.cos(a) * sp + dx * 120, vy: Math.sin(a) * sp + dy * 120, a: Math.random() * 3, t: 0.3 + Math.random() * 0.3, total: 0.6, len, color });
         }
     }
@@ -605,9 +775,13 @@ export class FightScene extends Phaser.Scene
         }
     }
 
-    shake (ms, intensity)
+    // A weaker shake never cuts a stronger one short. force: start now, whatever is running.
+    shake (ms, intensity, force = false)
     {
-        if (this.settings.shake) { this.cameras.main.shake(ms, Math.min(intensity, 0.006) * (this.settings.shake === 1 ? 0.4 : 1)); }
+        const now = this.time.now; const amt = Math.min(intensity, 0.006);
+        if (!force && now < this.shakeEnd && amt < this.shakeAmt) { return; }
+        this.shakeEnd = now + ms; this.shakeAmt = amt;
+        if (this.settings.shake) { this.cameras.main.shake(ms, amt * (this.settings.shake === 1 ? 0.4 : 1), true); }
     }
 
     // ------------------------------------------------------------------ drawing
@@ -893,7 +1067,7 @@ export class FightScene extends Phaser.Scene
 
         if (this.lit)
         {
-            this.lit.draw(f, { shaft: C.shaft, maxArdor: LIGHT.maxArdor, beamCol, rise: (e) => this.foes.rise(e), spark: (x, y, c) => this.burst(x, y, c, 1, 0, 0, 3) }, this.paused ? 0 : this.litDt);
+            this.lit.draw(f, { shaft: C.shaft, maxArdor: LIGHT.maxArdor, beamCol, rise: (e) => this.foes.rise(e), spark: (x, y, c) => this.burst(x, y, c, 1, 0, 0, 3), step: (k) => this.footstep(k), skid: (vx, vy) => this.skid(vx, vy) }, this.paused ? 0 : this.litDt);
         }
         this.drawPlayer(g, p, t);
         this.drawHud();
@@ -1101,6 +1275,7 @@ export class FightScene extends Phaser.Scene
 
     drawAim (g, p)
     {
+        if (this.f.over === 'shattered') { return; }
         g.lineStyle(2, 0xe8ebf0, 0.8);
         g.lineBetween(p.x + Math.cos(p.aim) * (p.r + 4), p.y + Math.sin(p.aim) * (p.r + 4), p.x + Math.cos(p.aim) * (p.r + 10), p.y + Math.sin(p.aim) * (p.r + 10));
         if (!this.isTouch()) { const ptr = this.input.activePointer; g.lineStyle(1, 0xe8ebf0, 0.6); const wp = this.pointerWorld(ptr); g.strokeCircle(wp.x, wp.y, 7); }
@@ -1120,6 +1295,8 @@ export class FightScene extends Phaser.Scene
         if (this.lastHp !== null && hp < this.lastHp) { this.hurtT = 1; }
         this.lastHp = hp;
         this.hurtT = Math.max(0, this.hurtT - dt / 0.3);
+        if (!this.paused) { this.edgeT = Math.max(0, this.edgeT - dt / 0.4); }
+        if (this.edge) { this.edge.setAlpha(this.edgeT * this.edgeT * (0.2 + 0.6 * flashLevel(this.settings))); }
         const boss = f.enemies.find(e => e.boss);
         this.hud.update(dt, {
             big, hp, maxHp: p.maxIntegrity, hurt: this.hurtT,
@@ -1157,8 +1334,12 @@ export class FightScene extends Phaser.Scene
 
         if (this.isTouch()) { this.drawTouch(g); }
         const banner = !!f.over && !(this.exitMode && this.endT <= 0);
-        if (this.paused || banner) { g.fillStyle(0x000000, 0.6); g.fillRect(0, 0, W, H); }
-        this.txtBig.setVisible(banner);
+        // The banner waits for the last enemy, the boss or Carré to finish breaking.
+        const since = this.ending ? this.ending.t - this.ending.banner : 1.6 - this.endT - 0.4;
+        const show = banner ? Math.max(0, Math.min(1, since / 0.3)) : 0;
+        if (this.paused || banner) { g.fillStyle(0x000000, this.paused ? 0.6 : 0.6 * show); g.fillRect(0, 0, W, H); }
+        this.txtBig.setVisible(banner).setAlpha(show);
+        if (this.txtTally) { this.txtTally.setAlpha(banner ? show : 1); }
         if (this.exitMode && !this.paused) { this.drawExitArrow(g); }
         if (!f.over && !this.paused) { this.drawStrays(g); }
     }

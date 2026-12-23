@@ -597,7 +597,7 @@ export class ChoiceScene extends Screen
             body: it.sold ? 'Sold.' : it.kind === 'repair' ? `Repair ${ECONOMY.repairAmount} Integrity.` : `${ROUNDELS[it.id].text}\n\nYou hold ${run.roundels[it.id] || 0}.`,
             color: it.kind === 'repair' ? 0xd5d9e0 : 0xc9b6e8, shape: it.kind === 'repair' ? 'rest' : 'roundel',
             disabled: it.sold || run.jewels < it.price || (it.kind === 'repair' && run.integrity >= run.maxIntegrity),
-            onPick: () => { if (R.buy(run, it)) { sfxOf(this).tone(880, 0.15, 'sine', 0.1); this.scene.restart({ mode: 'shop', keep: true }); } }
+            onPick: () => { if (R.buy(run, it)) { sfxOf(this).play('heal'); this.scene.restart({ mode: 'shop', keep: true }); } }
         })), 160, 280);
         items.push({ x: W / 2 - 150, y: 470, w: 300, h: 64, small: true, title: 'Leave', body: '', color: 0x9aa1ad, onPick: () => this.back() });
         this.menu(items, { focus: items.findIndex(i => !i.disabled) });

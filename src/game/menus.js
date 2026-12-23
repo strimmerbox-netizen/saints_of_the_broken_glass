@@ -8,8 +8,7 @@ import { Menu, glassPane, sfxOf, musicOf, fmtTime, FONT, TITLE_FONT, CAPS_FONT, 
 import { fitScene, loadBar } from './res.js';
 import { preloadHud } from './hud.js';
 import { makeGlow, preloadLit } from './lit.js';
-import { PAINTED, preloadRoom } from './room.js';
-import { ARENAS } from '../sim/data.js';
+import { preloadRooms } from './room.js';
 import { ROUTES } from '../sim/routes.js';
 import { loadSettings, saveSettings, fxVolume, musicVolume } from './settings.js';
 
@@ -170,7 +169,7 @@ export class SplashScene extends Phaser.Scene
         loadBar(this);
         preloadRose(this);
         preloadLit(this);
-        if (PAINTED) { preloadRoom(this, ARENAS.painted); preloadRoom(this, ARENAS.paintedNave); }
+        preloadRooms(this);
         for (const list of Object.values(ROUTES)) { for (const rt of list) { if (!this.textures.exists(`map_${rt.id}`)) { this.load.image(`map_${rt.id}`, rt.image); } } }
         this.loaded = false;
         this.load.once('complete', () => { this.loaded = true; });
@@ -290,7 +289,7 @@ export class TitleScene extends MenuScreen
         fresh.forEach((n, i) =>
         {
             this.tweens.add({ targets: rose.greys[n], alpha: 0, delay: 900 + i * 900, duration: 2200, ease: 'Sine.easeInOut',
-                onStart: () => { sfxOf(this).tone(523 * (1 + i * 0.25), 1.2, 'sine', 0.05); } });
+                onStart: () => { sfxOf(this).play('toll', 0.5); } });
         });
         if (fresh.length) { R.updateMeta(m => { m.shown = Object.assign({}, m.shown, ...fresh.map(n => ({ [n]: true }))); }); }
 

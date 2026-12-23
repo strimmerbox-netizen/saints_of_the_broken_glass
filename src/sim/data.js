@@ -26,7 +26,7 @@ export const LIGHT = {
     // The steadier aim experiment (?steady=on): glass bends the beam more the further from its center it is
     // struck. Straight within `from` of the center, the full bend from `to` out, as shares of the enemy's radius.
     softBend: { from: 0.1, to: 0.5 },
-    bendBonus: 1,            // the bent light experiment: extra damage after a bend (?bend=on; 0 in normal play)
+    bendBonus: 1,            // extra damage after a bend: 1 = double (?bend=off takes it away)
     lensFill: 80, lensCrack: 4,                      // doc: twice as fast; crack rate is a guess
     shardlingChaseMin: 0.85, shardlingChaseMax: 1.3,
     // At 0 Ardor the beam stays on, dim: weaker, shorter, no bends, stops at the first enemy.
@@ -146,6 +146,8 @@ export const ENEMIES = {
 // how wide the room is in game units (a screen is 1280 x 720), which also fixes how big
 // Carre is against the painted doors and pews. artW is the stored image's width.
 // exit: the floor spot in front of the painted door Carre leaves by after a win; door: its outline.
+// wallLine: the walls the beam meets, where low benches keep feet away from them (else the floor's edge).
+// mirrorRoom: its mirrors are part of the painting and always there. without: enemies that don't belong in it.
 // open: where the open-door cut-out (art/rooms/<art>_open.png, Gemini's open-door repaint) sits.
 function paintedRoom (a)
 {
@@ -159,6 +161,7 @@ function paintedRoom (a)
         layers: a.layers.map(l => ({ ...l, x: l.x * k, y: l.y * k, sortY: l.sortY * k, edge: l.edge ? l.edge.map(([ x, y ]) => ({ x: x * k, y: y * k })) : undefined })),
         start: a.start ? { x: a.start[0] * k, y: a.start[1] * k } : null,
         exit: a.exit ? { x: a.exit[0] * k, y: a.exit[1] * k } : null,
+        wallLine: a.wallLine ? a.wallLine.map(([ x, y ]) => ({ x: x * k, y: y * k })) : null,
         door: a.door ? a.door.map(([ x, y ]) => ({ x: x * k, y: y * k })) : null,
         open: a.open ? { x: a.open[0] * k, y: a.open[1] * k } : null,
         mirrors: (a.mirrors || []).map(m => ({ ...m, ax: m.ax * k, ay: m.ay * k, bx: m.bx * k, by: m.by * k })),
@@ -262,6 +265,31 @@ export const ARENAS = {
             { key: 'pews', x: 83, y: 416, sortY: 595, edge: [ [ 85, 568 ], [ 125, 570 ], [ 160, 573 ], [ 190, 575 ], [ 228, 579 ], [ 258, 582 ], [ 300, 540 ], [ 357, 499 ] ] } ],
         // The left pews and the strip of open floor in front of them: there is no wall there to hang on.
         noSpout: [ [ 0, 410, 370, 640 ] ]
+    }),
+    // The mirror room: an eight-sided chapter house around one pillar (Gemini 1344 x 756), with leaded
+    // mirror panels above the monks' benches. A shot at someone behind the pillar goes round by the walls.
+    // Its vault is whole, so there is no melting roof for a Leadspout to drain.
+    chapterHouse: paintedRoom({
+        name: 'The Chapter House', hazard: 'none', art: 'chapter', artW: 2688, traceW: 1344, traceH: 756, worldW: 1920, start: [ 672, 640 ], exit: [ 790, 362 ],
+        door: [ [ 752, 335 ], [ 752, 235 ], [ 765, 205 ], [ 790, 182 ], [ 815, 205 ], [ 829, 235 ], [ 829, 335 ] ], open: null,
+        without: [ 'leadspout' ], mirrorRoom: true,
+        // Along the feet of the benches and piers, then inside the low walls at the front.
+        floor: [ [ 125, 590 ], [ 161, 470 ], [ 170, 455 ], [ 303, 408 ], [ 322, 399 ], [ 336, 395 ], [ 462, 354 ], [ 481, 349 ], [ 621, 349 ], [ 626, 342 ],
+            [ 727, 342 ], [ 857, 344 ], [ 885, 353 ], [ 1008, 395 ], [ 1025, 399 ], [ 1042, 408 ], [ 1176, 455 ], [ 1184, 470 ], [ 1222, 590 ],
+            [ 1138, 630 ], [ 1130, 650 ], [ 1018, 686 ], [ 932, 718 ], [ 412, 718 ], [ 324, 684 ], [ 212, 648 ], [ 205, 630 ] ],
+        // The beam is held at chest height, so it passes over the benches and meets the wall behind them.
+        wallLine: [ [ 125, 590 ], [ 81, 588 ], [ 125, 462 ], [ 145, 441 ], [ 282, 397 ], [ 303, 404 ], [ 320, 383 ], [ 440, 344 ], [ 462, 347 ], [ 481, 337 ], [ 621, 337 ],
+            [ 727, 340 ], [ 857, 342 ], [ 882, 347 ], [ 904, 344 ], [ 1024, 383 ], [ 1041, 404 ], [ 1062, 397 ], [ 1199, 441 ], [ 1219, 462 ], [ 1263, 588 ], [ 1222, 590 ],
+            [ 1138, 630 ], [ 1130, 650 ], [ 1018, 686 ], [ 932, 718 ], [ 412, 718 ], [ 324, 684 ], [ 212, 648 ], [ 205, 630 ] ],
+        // The pillar's base is three circles across its width, as in the other rooms.
+        pillars: [ { x: 637, y: 508, r: 35, tall: true }, { x: 672, y: 510, r: 35, tall: true }, { x: 707, y: 508, r: 35, tall: true } ],
+        // The window light painted on the floor.
+        shafts: [ { x: 205, y: 498, w: 150, h: 66 }, { x: 258, y: 437, w: 180, h: 60 }, { x: 420, y: 378, w: 160, h: 70 },
+            { x: 790, y: 380, w: 135, h: 70 }, { x: 910, y: 437, w: 175, h: 60 }, { x: 995, y: 498, w: 145, h: 66 } ],
+        layers: [ { key: 'pillar', x: 610, y: 98, sortY: 543, edge: [ [ 612, 526 ], [ 647, 543 ], [ 697, 543 ], [ 731, 525 ] ] } ],
+        // One for each painted panel, just inside its wall so the beam meets it first.
+        mirrors: [ [ 86, 580, 124, 471 ], [ 159, 439, 274, 402 ], [ 328, 383, 436, 348 ], [ 490, 340, 614, 340 ],
+            [ 908, 348, 1016, 383 ], [ 1070, 402, 1185, 439 ], [ 1220, 471, 1258, 580 ] ].map(([ ax, ay, bx, by ]) => ({ ax, ay, bx, by, wall: true, painted: true }))
     }),
     tower: {
         name: 'The Bell Tower', hazard: 'none',

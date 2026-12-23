@@ -43,7 +43,7 @@ Plays the nearest bot through 100 single fights in each painted room, on the sam
 
 ## Mirror experiment
 
-`?mirrors=on` puts four test mirrors in the Side Chapel, and `?mirrors=off` leaves them out. Either one also shows, after each Side Chapel fight, how much beam damage came after a mirror and after a bend. Without the option the game has no mirrors.
+`?mirrors=on` puts four test mirrors in the Side Chapel, and `?mirrors=off` leaves them out. Either one also shows, after each Side Chapel fight, how much beam damage came after a mirror and after a bend. Without the option the Side Chapel has no mirrors.
 
 ```
 npm run refraction -- 300
@@ -51,9 +51,13 @@ npm run refraction -- 300
 
 Plays the same seeds with mirrors on and off, and with glass bending the beam or not, for four ways of fighting (`FIGHT_STYLES` in `bot.js`, with the shot planning in `planner.js`). Prints the measures and the experiment's five answers. 300 seeds take about 15 minutes on four cores, and 20 take one.
 
-## Bent light experiment
+## The Chapter House
 
-`?bend=on` makes the beam deal double damage after glass has bent it, and draws it wider from there on. `?bend=off` plays the game as it is. Either one shows, after each fight, how much beam damage came after a bend.
+`?start=chapter` plays one fight in the mirror room, and `?room=chapter` puts every fight of a run in it. Its seven mirrors are painted panels and always there (`?mirrors=off` takes them out to compare). The map doesn't lead to it yet.
+
+## Bent light
+
+The beam deals double damage after glass has bent it, and is drawn wider from there on. `?bend=off` takes that away. `?bend=on` or `?bend=off` shows, after each fight, how much beam damage came after a bend.
 
 ```
 npm run bending -- 200 0.5,1
@@ -67,7 +71,11 @@ Plays the same seeds with a straight beam, with bends, and with each bonus liste
 
 ## Tester page
 
-`playtest.html` has a switch for bent light, steadier aim and mirrors, and starts one fight in the Side Chapel, the Nave or against the Carillon (`?start=chapel`, `nave` or `boss`). Each is the same fight every time (`src/sim/practice.js`) and is never saved.
+`playtest.html` has a switch for bent light, steadier aim and mirrors, and starts one fight in the Side Chapel, the Nave, the Chapter House or against the Carillon (`?start=chapel`, `nave`, `chapter` or `boss`). Each is the same fight every time (`src/sim/practice.js`) and is never saved.
+
+## Sound effects
+
+`npm run render-sfx` mixes every effect out of public domain (CC0) recordings (`scripts/render-sfx.mjs`, needs ffmpeg, and the internet the first time) and writes `public/audio/sfx/`. `CREDITS.md` there lists the recordings. `src/sfxData.js` lists them with their loudness and how often each may repeat. They play through plain audio elements, because Web Audio crackles on some Android phones; iPhones and iPads get Web Audio, where the plain player's volume can't be changed. `?fx=web` and `?fx=player` force one or the other.
 
 ## Aim check
 
