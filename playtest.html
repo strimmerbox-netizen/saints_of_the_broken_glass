@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grisaille playtest</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0d0e11; color: #d8cfbd; font: 18px/1.45 Georgia, serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 24px 20px 40px; }
+  h1 { margin: 0 0 4px; color: #f1dfb6; font-size: 30px; font-weight: 400; }
+  h2 { margin: 28px 0 8px; color: #f1dfb6; font-size: 20px; font-weight: 400; }
+  p { margin: 0 0 8px; }
+  small { display: block; color: #a39a8a; font-size: 15px; }
+  label { display: flex; gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid #2c2f37; cursor: pointer; }
+  label span { flex: 1; }
+  input { width: 26px; height: 26px; flex: none; accent-color: #e8c27a; }
+  a { display: block; margin: 10px 0; padding: 14px 18px; border: 1px solid #6b5a38; border-radius: 6px; background: #1b1c22; color: #f1dfb6; text-decoration: none; }
+  a:active { background: #2a2620; }
+  :focus-visible { outline: 2px solid #e8c27a; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Grisaille playtest</h1>
+  <p>Set the switches, then pick a fight. A fight has the same enemies every time.</p>
+
+  <h2>Switches</h2>
+  <label><span>Double damage after a bend<small>The beam hits harder once glass has bent it.</small></span><input type="checkbox" name="bend"></label>
+  <label><span>Steadier aim<small>The beam bends less near an enemy's center, and aim help keeps the side you aim at.</small></span><input type="checkbox" name="steady"></label>
+  <label><span>Mirrors<small>Four fixed mirrors in the Side Chapel.</small></span><input type="checkbox" name="mirrors"></label>
+
+  <h2>Fights</h2>
+  <p><small>Nothing in these fights is saved.</small></p>
+  <a data-start="chapel" href="index.html?start=chapel">Side Chapel</a>
+  <a data-start="nave" href="index.html?start=nave">The Nave</a>
+  <a data-start="boss" href="index.html?start=boss">The Carillon<small>The boss, with a set of upgrades already chosen.</small></a>
+
+  <h2>Whole game</h2>
+  <a href="index.html">Play with these switches<small>Uses your own saves.</small></a>
+</main>
+<script type="module" src="/src/playtest.js"></script>
+</body>
+</html>

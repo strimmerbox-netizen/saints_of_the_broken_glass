@@ -443,6 +443,7 @@ export function updateMeta (fn)
 
 export function save (run)
 {
+    if (run.practice) { return; }
     const d = slotData();
     const now = Date.now();
     d.meta.playMs += Math.min(now - lastTick, 10 * 60 * 1000);
@@ -462,6 +463,7 @@ export function saveAt (run, pending)
 // abandoned attempt is kept. The run in memory is not touched.
 export function checkpoint (run, health)
 {
+    if (run.practice) { return; }
     const d = slotData();
     const r = d.run;
     if (run.result || health <= 0 || !sameRun(r, run) || r.row !== run.row || r.col !== run.col || !r.pending || r.pending.scene !== 'Fight') { return; }
@@ -472,7 +474,7 @@ export function checkpoint (run, health)
 // Ends a run that has a result: counts it once and removes it, in a single write.
 export function settle (run)
 {
-    if (!run.result || run.settled) { return; }
+    if (!run.result || run.settled || run.practice) { return; }
     run.settled = true;
     const d = slotData();
     if (run.result === 'won') { d.meta.wins += 1; }

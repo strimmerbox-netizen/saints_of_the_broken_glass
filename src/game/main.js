@@ -4,10 +4,16 @@ import { MapScene, ChoiceScene } from './screens.js';
 import { SplashScene, TitleScene, NewRunScene, SavesScene, OptionsScene, CreditsScene, FarewellScene } from './menus.js';
 import { FightScene } from './FightScene.js';
 import { RES } from './res.js';
+import { START } from './room.js';
+import { practiceRun } from '../sim/practice.js';
 import { loadFonts } from './fonts.js';
 
 // Phaser draws text onto a canvas, so the web fonts must be loaded before the first scene.
 await loadFonts();
+
+const scenes = [ SplashScene, TitleScene, NewRunScene, SavesScene, OptionsScene, CreditsScene, FarewellScene, MapScene, ChoiceScene, FightScene ];
+// Phaser opens the first scene in the list. A playtest link goes straight to its fight.
+if (START) { scenes.unshift(scenes.pop()); }
 
 const game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -21,7 +27,8 @@ const game = new Phaser.Game({
     // live audio streams at once can crackle on Android.
     audio: { noAudio: true },
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, fullscreenTarget: 'wrap' },
-    scene: [ SplashScene, TitleScene, NewRunScene, SavesScene, OptionsScene, CreditsScene, FarewellScene, MapScene, ChoiceScene, FightScene ]
+    callbacks: { preBoot: (g) => { if (START) { g.registry.set('run', practiceRun(START)); } } },
+    scene: scenes
 });
 
 // The touch layout follows the input in use: a tap turns it on, moving a real mouse turns it

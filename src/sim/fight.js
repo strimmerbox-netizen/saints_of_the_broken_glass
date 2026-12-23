@@ -35,7 +35,7 @@ export class Fight
         this.over = null;
         this.nextId = 1;
 
-        this.beamRules = opts.straight ? { ...LIGHT.beam, maxGlassBends: 0 } : LIGHT.beam;
+        this.beamRules = opts.straight ? { ...LIGHT.beam, maxGlassBends: 0 } : opts.steady ? { ...LIGHT.beam, softBend: LIGHT.softBend } : LIGHT.beam;
         // Full-power beam seconds, damage, and how much of it came after a reflection, a room mirror, a bend, or a reflection and a bend.
         this.tally = { time: 0, hits: 0, dealt: 0, reflected: 0, mirrored: 0, bent: 0, both: 0 };
         this.buildGeometry();

@@ -23,6 +23,9 @@ export const LIGHT = {
     beam: { dps: 48, maxLen: 1920, bendDeg: 25, maxGlassBends: 4, maxTotal: 6 },
     litter: { life: 4, max: 30, length: 30, toolLife: 2 },
     flare: { cooldown: 10, baseRadius: 70, radiusPerArdor: 1.6, baseDamage: 6, damagePerArdor: 0.9, knockback: 520, emptyShove: 260 },
+    // The steadier aim experiment (?steady=on): glass bends the beam more the further from its center it is
+    // struck. Straight within `from` of the center, the full bend from `to` out, as shares of the enemy's radius.
+    softBend: { from: 0.1, to: 0.5 },
     bendBonus: 1,            // the bent light experiment: extra damage after a bend (?bend=on; 0 in normal play)
     lensFill: 80, lensCrack: 4,                      // doc: twice as fast; crack rate is a guess
     shardlingChaseMin: 0.85, shardlingChaseMax: 1.3,
