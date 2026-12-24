@@ -666,7 +666,7 @@ export class ChoiceScene extends Screen
         this.add.text(W / 2, 170, lines.join('\n'), { fontFamily: UI_FONT, fontSize: '18px', color: '#c9ced8', align: 'center', lineSpacing: 8, wordWrap: { width: 1100 } }).setOrigin(0.5, 0);
         this.summaryText = lines.join('\n');
         this.menu([
-            { x: W / 2 - 320, y: 520, w: 300, h: 70, small: true, title: 'New run', body: '', color: 0xffd98a, onPick: () => this.scene.start('NewRun') },
+            { x: W / 2 - 320, y: 520, w: 300, h: 70, small: true, title: 'New run', body: '', color: 0xffd98a, onPick: () => this.scene.start('Workshop') },
             { x: W / 2 - 320, y: 606, w: 640, h: 50, small: true, title: 'Back to the title', body: '', color: 0x9aa1ad, onPick: () => this.scene.start('Title') },
             { x: W / 2 + 20, y: 520, w: 300, h: 70, small: true, title: 'Copy results', body: '', color: 0x9aa1ad, onPick: (it) => { navigator.clipboard && navigator.clipboard.writeText(this.summaryText).then(() => it._b.setText('Copied')).catch(() => {}); } }
         ]);

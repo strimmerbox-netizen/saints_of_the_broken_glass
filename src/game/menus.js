@@ -64,7 +64,7 @@ function heading (scene, text, y = 34, size = 56)
         .setOrigin(0.5, 0).setShadow(0, 3, '#000000', 10, false, true);
 }
 
-function hint (scene, text, x = W / 2, y = H - 26, ox = 0.5)
+export function hint (scene, text, x = W / 2, y = H - 26, ox = 0.5)
 {
     return scene.add.text(x, y, text, { fontFamily: FONT, fontSize: '15px', color: DIM, align: 'center' }).setOrigin(ox, 0.5)
         .setShadow(0, 2, '#000000', 4, false, true);
@@ -89,7 +89,7 @@ function runLine (run)
     return `Matins, depth ${run.row + 1} · ${TOOLS[run.tool].name} · ${LENSES[run.lens || 'clear'].name} · ${fmtTime(run.clock)} on the clock`;
 }
 
-class MenuScreen extends Phaser.Scene
+export class MenuScreen extends Phaser.Scene
 {
     get run () { return this.registry.get('run'); }
     set run (r) { this.registry.set('run', r); }
@@ -375,9 +375,9 @@ export class TitleScene extends MenuScreen
 
     newRun (saved)
     {
-        if (!saved) { fullscreen(this); this.scene.start('NewRun'); return; }
+        if (!saved) { fullscreen(this); this.scene.start('Workshop'); return; }
         this.dialog('Start a new run? The run in progress will be lost.', [
-            { title: 'Start over', onPick: () => { fullscreen(this); this.scene.start('NewRun'); } },
+            { title: 'Start over', onPick: () => { fullscreen(this); this.scene.start('Workshop'); } },
             { title: 'Keep it', focus: true, onPick: () => {} }
         ]);
     }
