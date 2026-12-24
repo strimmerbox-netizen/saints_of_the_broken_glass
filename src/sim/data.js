@@ -293,11 +293,11 @@ export const ARENAS = {
     }),
     // Phase 1 of the Carillon on its own, in a grey room (?start=ringers). Only the playtest link leads
     // here. The bell hangs over the hatch in the middle, and three of the Lapsed hold its ropes: glass to
-    // bend the beam through. The bell's and the ringers' floor circles are as wide as they are drawn.
+    // bend the beam through. The bell's floor circle is as wide as it is drawn, and a ringer's is a little wider.
     bellGrey: paintedRoom({
         name: 'The Bell Tower', hazard: 'none', art: 'bellgrey', artW: 1664, traceW: 1664, traceH: 936, worldW: 1664, start: [ 730, 820 ], zoom: 1,
         onlyPhase1: true, boss: { x: 832, y: 530, swing: 110, r: 80, rise: 66 },
-        ringers: [ [ 540, 590 ], [ 1124, 590 ], [ 832, 712 ] ], ringerR: 28,
+        ringers: [ [ 540, 590 ], [ 1124, 590 ], [ 832, 712 ] ], ringerR: 34,
         floor: [ [ 372, 262 ], [ 1292, 262 ], [ 1464, 880 ], [ 200, 880 ] ],
         hatch: [ { x: 640, y: 445 }, { x: 1024, y: 445 }, { x: 1038, y: 635 }, { x: 626, y: 635 } ],
         pillars: [], layers: [], shafts: [ { x: 300, y: 745, w: 210, h: 105 }, { x: 1154, y: 745, w: 210, h: 105 }, { x: 985, y: 290, w: 140, h: 80 } ]
