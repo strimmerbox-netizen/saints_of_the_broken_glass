@@ -30,6 +30,21 @@ export function loadBar (scene)
         g.fillStyle(0xffd98a, 1); g.fillRect(w / 2 - 160, h / 2 - 2, 320 * v, 4);
     };
     draw(0);
+    scene.askedFor = new Set();
+    scene.load.on('addfile', (key, type) => { if (type === 'image' || type === 'spritesheet') { scene.askedFor.add(key); } });
     scene.load.on('progress', draw);
     scene.load.once('complete', () => { scene.load.off('progress', draw); g.destroy(); });
+}
+
+// A phone sometimes fails to load or decode one picture, and Phaser then draws a green box in its
+// place for the rest of the scene. Call first in create(): if a picture is missing, this starts the
+// scene over, which asks for the missing ones again, and returns true. After two tries it lets the
+// scene go on without them.
+export function askAgain (scene)
+{
+    const lost = [ ...(scene.askedFor || []) ].filter(k => !scene.textures.exists(k));
+    scene.asks = lost.length ? (scene.asks || 0) + 1 : 0;
+    scene.loadingAgain = lost.length > 0 && scene.asks <= 2;
+    if (scene.loadingAgain) { scene.scene.restart(); }
+    return scene.loadingAgain;
 }
