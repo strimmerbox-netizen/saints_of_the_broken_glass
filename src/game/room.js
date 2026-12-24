@@ -21,6 +21,7 @@ export const zoomOf = (arena) => Math.max(1, Math.min(2.5, ASKED || arena.zoom |
 export const MIRRORS = Q.get('mirrors');   // 'on', 'off' or null
 export const BEND = Q.get('bend');         // 'on', 'off' or null
 export const STEADY = Q.get('steady') === 'on';
+export const PUSH = Q.get('push') === 'on';
 export const START = Object.hasOwn(PRACTICE, Q.get('start')) ? Q.get('start') : null;
 const DEBUG = Q.get('debug') === 'room';
 const UI_DEPTH = 9;        // objects at or above this depth are screen space (HUD, menus)
