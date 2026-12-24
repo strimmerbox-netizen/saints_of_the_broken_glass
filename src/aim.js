@@ -84,6 +84,34 @@ export function aimHelp (enemies, from, aim, maxOff, steady = false)
     return Math.abs(off) <= side ? aim : aim + off - Math.sign(off) * side;
 }
 
+// Finer aim across glass, for thumbs and sticks. While the aim is on one of these enemies the thumb
+// has to turn FINE times as far for the same change, so a small one is as easy to place the beam on
+// as a big one. The turn is made up on either side. Aiming at the middle, or well clear, changes
+// nothing, both sides are treated alike, and turning the thumb always turns the aim the same way.
+export const FINE = 2.5;
+const BLEND = 4;         // the aim is back to the thumb's own at this many times the glass's half width
+export function fineAim (glass, from, aim)
+{
+    const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+    const all = glass.filter(e => !e.dead).map(e =>
+    {
+        const d = Math.hypot(e.x - from.x, e.y - from.y);
+        return { at: Math.atan2(e.y - from.y, e.x - from.x), half: Math.asin(Math.min(0.95, e.r / d)) };
+    });
+    let best = null;
+    for (const g of all) { const off = turn(aim - g.at); if (!best || Math.abs(off) / g.half < Math.abs(best.off) / best.half) { best = { ...g, off }; } }
+    if (!best) { return aim; }
+    // Two close together share the space between them, by how big each looks from here.
+    let reach = Math.min(BLEND * best.half, 1);
+    for (const g of all) { if (g.at === best.at) { continue; } const gap = Math.abs(turn(g.at - best.at)); reach = Math.min(reach, gap * best.half / (best.half + g.half)); }
+    const fine = Math.min(FINE, 1 + (reach / best.half - 1) / 2);
+    const off = Math.abs(best.off);
+    if (off >= reach || fine <= 1) { return aim; }
+    const edge = best.half * fine;
+    const out = off <= edge ? off / fine : best.half + (off - edge) * (reach - best.half) / (reach - edge);
+    return best.at + Math.sign(best.off) * out;
+}
+
 // Aim help that leaves the bend to the player: an aim that already strikes something is never
 // moved, and a near miss is only brought just inside the edge it was nearest to.
 export function nearMissHelp (enemies, from, aim, maxOff)

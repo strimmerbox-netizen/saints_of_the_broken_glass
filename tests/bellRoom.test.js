@@ -4,7 +4,7 @@ import { Fight, STEP } from '../src/sim/fight.js';
 import { fightOptions } from '../src/sim/run.js';
 import { practiceRun } from '../src/sim/practice.js';
 import { ARENAS, ENEMIES, LIGHT } from '../src/sim/data.js';
-import { nearMissHelp } from '../src/aim.js';
+import { fineAim, nearMissHelp } from '../src/aim.js';
 import { nearestOnPolygon, pointInPolygon } from '../src/geom.js';
 import { beamResult } from '../src/game/ringerResult.js';
 
@@ -46,7 +46,7 @@ describe('the bell room test', () =>
         expect(men).toHaveLength(3);
         expect(f.enemies).toHaveLength(4);
         expect(bell.r).toBe(80);
-        expect(men.every(e => e.r === 28)).toBe(true);
+        expect(men.every(e => e.r === 34)).toBe(true);
         expect(f.shafts).toHaveLength(3);
         expect(f.build.panes).toEqual([]);
         expect(f.schedule).toEqual([]);
@@ -94,10 +94,37 @@ describe('the bell room test', () =>
         for (const k of [ -0.9, -0.4, 0.1, 0.5, 0.9 ]) { expect(nearMissHelp([ m ], p, to + half * k, 0.22)).toBe(to + half * k); }
         for (const side of [ -1, 1 ])
         {
-            const got = nearMissHelp([ m ], p, to + side * half * 1.6, 0.22);
+            const got = nearMissHelp([ m ], p, to + side * (half + 0.06), 0.22);
             expect(Math.sign(got - to)).toBe(side);
             expect(Math.abs(got - to)).toBeLessThan(half);
         }
+    });
+
+    it('gives the thumb more room on a ringer, on both sides alike, and never turns the aim backward', () =>
+    {
+        const f = make();
+        const { men } = parts(f);
+        for (const p of [ { x: 380, y: 800 }, { x: 730, y: 820 }, { x: 1300, y: 700 }, { x: 700, y: 340 } ])
+        {
+            let last = null; let turned = 0;
+            for (let i = 0; i <= 3600; i++)
+            {
+                const a = fineAim(men, p, -Math.PI + i * Math.PI / 1800);
+                if (last !== null) { const d = Math.atan2(Math.sin(a - last), Math.cos(a - last)); expect(d).toBeGreaterThan(-1e-9); expect(d).toBeLessThan(0.01); turned += d; }
+                last = a;
+            }
+            expect(turned).toBeCloseTo(2 * Math.PI, 5);
+        }
+        const p = { x: 380, y: 800 }; const m = men[0];
+        const to = Math.atan2(m.y - p.y, m.x - p.x);
+        expect(fineAim([ m ], p, to)).toBeCloseTo(to, 9);
+        for (const off of [ 0.05, 0.1, 0.2 ])
+        {
+            expect(fineAim([ m ], p, to + off) - to).toBeCloseTo(to - fineAim([ m ], p, to - off), 9);
+            expect(fineAim([ m ], p, to + off)).toBeGreaterThan(to);
+        }
+        expect(fineAim([ m ], p, to + 0.1) - to).toBeCloseTo(0.04, 5);
+        expect(fineAim([ m ], p, to + 1.5)).toBe(to + 1.5);
     });
 
     it('keeps ringers standing whatever hits them', () =>

@@ -12,7 +12,7 @@ import { Menu, glassPane, sfxOf, musicOf, bar, fmtTime, drawShape, FONT, UI_FONT
 import { Hud, preloadHud } from './hud.js';
 import { Foes, preloadFoes, artKeys } from './foes.js';
 import { Deaths } from './shatter.js';
-import { aimHelp, nearMissHelp, aimPoint, raise, bandOf, splitByBand } from '../aim.js';
+import { aimHelp, fineAim, nearMissHelp, aimPoint, raise, bandOf, splitByBand } from '../aim.js';
 import { depthAt, mirrorLayers } from './depth.js';
 import { RingerTest } from './ringerTest.js';
 import { fullscreen } from './menus.js';
@@ -305,7 +305,7 @@ export class FightScene extends Phaser.Scene
         }
 
         // Aim assist for thumbs and sticks: nudge toward an enemy close to the aim line.
-        if (assist && this.settings.assist) { aim = this.ringers ? nearMissHelp(this.f.enemies, p, aim, assist) : aimHelp(this.f.enemies, p, aim, assist, STEADY); }
+        if (assist && this.settings.assist) { aim = this.ringers ? nearMissHelp(this.f.enemies, p, fineAim(this.ringers.men, p, aim), assist) : aimHelp(this.f.enemies, p, aim, assist, STEADY); }
 
         const len = Math.hypot(mx, my);
         if (len > 1) { mx /= len; my /= len; }
