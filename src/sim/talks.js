@@ -5,6 +5,7 @@
 // goes, so a win or a death is talked about while it is fresh and quieter talks wait.
 //   ready  (meta) => true when the talk makes sense for this save
 //   lines  { say } is Grisaille speaking, { do } is what happens in the room,
+//          carre: he is the one doing it, so he is the one lit
 //          met: the line needs that saint met, unmet: the line to use if they haven't been
 export const TALKS = [
     {
@@ -37,9 +38,9 @@ export const TALKS = [
         id: 'windows',
         ready: m => m.deaths + m.wins > 0 && !!m.saints.aurel,
         lines: [
-            { do: 'Carré stops in front of a finished window.' },
+            { do: 'Carré stops in front of a finished window.', carre: true },
             { say: 'That\'s Aurel. He wanted the nose smaller.' },
-            { do: 'He looks down at his own clear glass.' },
+            { do: 'He looks down at his own clear glass.', carre: true },
             { say: 'Yours? I left yours plain. Pass me the pliers.' }
         ]
     }
