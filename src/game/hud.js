@@ -20,6 +20,9 @@ const FRAME = {
     ar: { start: [ 18, 101 ], mid: [ 2, 87.5 ], end: [ 2, 113 ], y: [ 14.5, 90.5 ], lit: 'amber', off: 'amber_dark' }
 };
 
+// What a pane looks like if its picture didn't load.
+const PLAIN = { red: '#c8414b', red_broken: '#2a1216', amber: '#d9962f', amber_dark: '#33210f' };
+
 // Buttons: the painted glass disc's radius in its picture, so it can be fitted to the touch circle.
 const BTN = { flare: 102, flare_dim: 102, dash: 105, dash_dim: 105, pause: 89, tool: 105 };
 const JEWEL_R = 68;
@@ -57,6 +60,18 @@ export class Hud
     }
 
     src (key) { return this.scene.textures.get(`hud_${key}`).getSourceImage(); }
+
+    // One pane of glass, or plain color in its place if its picture is missing.
+    pane (ctx, name, x, y, w, h)
+    {
+        if (this.scene.textures.exists(`hud_${name}`)) { ctx.drawImage(this.src(name), x, y, w, h); return; }
+        ctx.fillStyle = PLAIN[name.replace('tip_', '').replace('pane_', '')];
+        // The pointed end's corners are outside the frame, so the plain tip is a point as well.
+        ctx.beginPath(); ctx.moveTo(x, y);
+        if (name.startsWith('tip_')) { ctx.lineTo(x + w * 0.45, y); ctx.lineTo(x + w - 12, y + h / 2); ctx.lineTo(x + w * 0.45, y + h); }
+        else { ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h); }
+        ctx.lineTo(x, y + h); ctx.fill();
+    }
 
     makeBar (kind, maxN, depth)
     {
@@ -105,10 +120,10 @@ export class Hud
             if (v > 0 && v < 1)
             {
                 // partly filled: the dark pane, with the lit one over it at partial strength
-                ctx.drawImage(this.src((tip ? 'tip_' : 'pane_') + F.off), s.x0 - m, F.y[0] - m, w, h);
+                this.pane(ctx, (tip ? 'tip_' : 'pane_') + F.off, s.x0 - m, F.y[0] - m, w, h);
                 ctx.globalAlpha = bar.kind === 'hp' ? 1 : 0.3 + 0.7 * v;
             }
-            ctx.drawImage(this.src(name), s.x0 - m, F.y[0] - m, w, h);
+            this.pane(ctx, name, s.x0 - m, F.y[0] - m, w, h);
             ctx.globalAlpha = 1;
         }
         ctx.drawImage(bar.st, 0, 0);

@@ -1,21 +1,12 @@
 // The phase 1 playtest (?start=ringers): everything it adds to the picture, kept in one place.
 // The rules are the ordinary fight's (src/sim). This file only shows what the beam is doing:
-// ropes, a glint on the side of a ringer the beam strikes, a clear sign for each kind of hit on
-// the bell, a restart button, and a summary at the end. It never moves the aim.
+// ropes, a glint on the side of a ringer the beam strikes, gold light on the bell when bent
+// light hits it, a restart button, and a summary at the end. It never moves the aim.
 import { W } from '../sim/data.js';
 import { pointInPolygon } from '../geom.js';
 import { CAPS_FONT } from './ui.js';
 import { depthAt, FLOOR_HI } from './depth.js';
 import { beamResult } from './ringerResult.js';
-
-const SAY = {
-    bent: [ 'Bent hit: double damage', '#ffe08a' ],
-    direct: [ 'Direct hit', '#e0a878' ],
-    past: [ 'Through the glass, missed the bell', '#a9bdd6' ],
-    miss: [ 'Missed the bell', '#8f8a82' ],
-    dim: [ 'Too dim to bend. Gather light', '#c08a7a' ]
-};
-const HOLD = 0.12;       // a result must last this long before the words change, so they don't flicker
 
 export class RingerTest
 {
@@ -29,7 +20,6 @@ export class RingerTest
         this.men = f.enemies.filter(e => e.ringer);
         this.ids = new Set(this.men.map(e => e.id));
         this.now = null;         // this frame's result
-        this.shown = null; this.waitT = 0;
         this.heat = 0;           // how strongly the bell glows with bent light
         this.pulseT = 0;
         this.ripples = [];
@@ -38,7 +28,6 @@ export class RingerTest
         this.g = scene.add.graphics().setDepth(FLOOR_HI + 0.03);
         this.glow = null;
         const text = (x, y, size) => scene.add.text(x, y, '', { fontFamily: CAPS_FONT, fontSize: size, color: '#f1dfb6', stroke: '#15120e', strokeThickness: 5 }).setOrigin(0.5).setShadow(0, 2, '#000000', 5, false, true).setDepth(11);
-        this.words = text(W / 2, 124, '26px');
         const B = RingerTest.BUTTON;
         this.again = text(B.x, B.y, '17px');
     }
@@ -74,7 +63,6 @@ export class RingerTest
         this.heat += ((this.now === 'bent' ? 1 : 0) - this.heat) * Math.min(1, dt * 9);
         for (const r of this.ripples) { r.t += dt; }
         this.ripples = this.ripples.filter(r => r.t < 0.45);
-        if (this.now === this.shown) { this.waitT = 0; } else { this.waitT += dt; if (this.waitT >= HOLD) { this.shown = this.now; this.waitT = 0; } }
     }
 
     // A shockwave, drawn only where there is floor for it to cross.
@@ -155,9 +143,6 @@ export class RingerTest
     drawScreen ()
     {
         const s = this.scene;
-        const say = SAY[this.shown];
-        this.words.setText(say ? say[0] : '').setVisible(!!say && !s.f.over && !s.paused);
-        if (say) { this.words.setColor(say[1]).setScale(this.shown === 'bent' ? 1.2 : 1); }
         const touch = s.isTouch();
         const B = RingerTest.BUTTON;
         this.again.setText(touch ? 'Again' : 'R: start again').setPosition(touch ? B.x : W - 90, B.y).setVisible(!s.paused);

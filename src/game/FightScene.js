@@ -7,7 +7,7 @@ import * as R from '../sim/run.js';
 import { practiceRun } from '../sim/practice.js';
 import { LIT, Lit, preloadLit } from './lit.js';
 import { BEND, MIRRORS, STEADY, START, Room, zoomOf, roomFor, preloadRooms } from './room.js';
-import { fitScene, px, py, loadBar } from './res.js';
+import { fitScene, px, py, askAgain, loadBar } from './res.js';
 import { Menu, glassPane, sfxOf, musicOf, bar, fmtTime, drawShape, FONT, UI_FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
 import { Hud, preloadHud } from './hud.js';
 import { Foes, preloadFoes, artKeys } from './foes.js';
@@ -38,6 +38,7 @@ export class FightScene extends Phaser.Scene
 
     create ()
     {
+        if (askAgain(this)) { return; }
         fitScene(this);
         this.run = this.registry.get('run');
         this.sfx = sfxOf(this);
@@ -388,6 +389,7 @@ export class FightScene extends Phaser.Scene
 
     update (time, delta)
     {
+        if (this.loadingAgain) { return; }
         const k = this.keys;
         const JD = Phaser.Input.Keyboard.JustDown;
         if ((JD(k.P) || JD(k.ESC)) && !this.optionsOpen) { this.togglePause(); }
