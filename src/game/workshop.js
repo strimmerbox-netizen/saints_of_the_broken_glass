@@ -1,5 +1,6 @@
 // The Leadworks between runs: Grisaille says a few lines while she puts Carré back together.
-// She stands at her bench on the right.
+// She stands at her bench on the right and he stands on the left. Whoever isn't speaking or
+// doing something goes dark.
 // Opens on the way into a new run and goes straight on to the tool pick if she has nothing to say.
 import { W, H } from '../sim/data.js';
 import * as R from '../sim/run.js';
@@ -14,6 +15,8 @@ export const TALK_PREVIEW = new URLSearchParams(location.search).get('talk') ===
 // Low and wide, across the front of whoever is standing there.
 const BOX = { x: 110, y: 524, w: 1060, h: 158 };
 const BENCH_H = 690;                 // her picture's height; she faces Carré's side, and the bench fades out toward him
+const CARRE = { x: -10, y: H + 15, h: 700 };   // his cape and hands run off the bottom left
+const DARK = 0x5c5c66, FADE = 220;   // tint of whoever is waiting, and how long the change takes (ms)
 const MARKS = { x: 60, y: 60, h: 44, gap: 13, max: 60 };
 
 export class WorkshopScene extends MenuScreen
@@ -23,7 +26,7 @@ export class WorkshopScene extends MenuScreen
     preload ()
     {
         super.preload();
-        if (!this.textures.exists('portrait_grisaille')) { this.load.image('portrait_grisaille', 'art/portrait_grisaille.webp'); }
+        for (const n of [ 'grisaille', 'carre' ]) { if (!this.textures.exists(`portrait_${n}`)) { this.load.image(`portrait_${n}`, `art/portrait_${n}.webp`); } }
     }
 
     create ()
@@ -40,6 +43,10 @@ export class WorkshopScene extends MenuScreen
         this.markG = this.add.graphics();
         const her = this.add.image(W, H, 'portrait_grisaille').setOrigin(1, 1);
         her.setScale(BENCH_H / her.height);
+        const him = this.add.image(CARRE.x, CARRE.y, 'portrait_carre').setOrigin(0, 1);
+        him.setScale(CARRE.h / him.height);
+        this.people = [ { pic: her, dark: 0 }, { pic: him, dark: 1 } ];
+        for (const p of this.people) { this.shade(p); }
         glassPane(this.add.graphics(), BOX.x, BOX.y, BOX.w, BOX.h);
         this.nameT = this.add.text(BOX.x + 32, BOX.y + 8, 'Grisaille', { fontFamily: TITLE_FONT, fontSize: '34px', color: '#dfe2e8' }).setShadow(0, 3, '#000000', 8, false, true);
         this.lineT = this.add.text(BOX.x + 32, BOX.y + 54, '', { fontFamily: FONT, fontSize: '30px', color: INK, lineSpacing: 4, wordWrap: { width: BOX.w - 64 } });
@@ -74,7 +81,25 @@ export class WorkshopScene extends MenuScreen
         this.nameT.setVisible(!l.do);
         this.lineT.setText(lineText(l, this.meta)).setFontStyle(l.do ? 'italic' : '').setColor(l.do ? '#c9ced8' : INK).setAlpha(0);
         this.tweens.add({ targets: this.lineT, alpha: 1, duration: 180 });
+        this.turnTo(this.people[l.carre ? 1 : 0]);
         if (l.mark) { this.drawMarks(this.meta.deaths); sfxOf(this).play('hitStone'); }
+    }
+
+    // Light one of them and darken the other.
+    turnTo (who)
+    {
+        this.tweens.killTweensOf(this.people);
+        for (const p of this.people)
+        {
+            const draw = () => this.shade(p);
+            this.tweens.add({ targets: p, dark: p === who ? 0 : 1, duration: FADE, onUpdate: draw, onComplete: draw });
+        }
+    }
+
+    shade (p)
+    {
+        const mix = shift => Math.round(255 + (((DARK >> shift) & 255) - 255) * p.dark) << shift;
+        p.pic.setTint(mix(16) | mix(8) | mix(0));
     }
 
     // One scratch for every time Carré has been rebuilt, in fives.
