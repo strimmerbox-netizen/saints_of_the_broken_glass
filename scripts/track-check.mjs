@@ -39,7 +39,9 @@ async function toFight (v)
     await v.active('Title');
     await v.page.waitForTimeout(300);
     await v.pick('Title', 'New Run');
-    await v.active('NewRun');
+    // Grisaille's first talk comes before the tool pick.
+    await v.active('Workshop');
+    while (!await v.page.evaluate(() => window.__game.scene.isActive('NewRun'))) { await v.page.keyboard.press('Enter'); await v.page.waitForTimeout(350); }
     await v.page.waitForTimeout(300);
     await v.pick('NewRun', 0);
     await v.page.waitForTimeout(500);

@@ -373,7 +373,7 @@ function store () { try { return typeof localStorage === 'undefined' ? null : lo
 
 export function emptyMeta ()
 {
-    return { runs: 0, wins: 0, bestDepth: 0, playMs: 0, saints: {}, last: 0 };
+    return { runs: 0, wins: 0, bestDepth: 0, playMs: 0, saints: {}, last: 0, deaths: 0, ended: null, talks: {}, talkAt: -1 };
 }
 
 function cleanSlot (d)
@@ -482,7 +482,8 @@ export function settle (run)
     if (!run.result || run.settled || run.practice) { return; }
     run.settled = true;
     const d = slotData();
-    if (run.result === 'won') { d.meta.wins += 1; }
+    if (run.result === 'won') { d.meta.wins += 1; } else { d.meta.deaths += 1; }
+    d.meta.ended = run.result;
     d.meta.bestDepth = Math.max(d.meta.bestDepth, run.row + 1);
     if (sameRun(d.run, run)) { d.run = null; }
     writeSlot(current, d);

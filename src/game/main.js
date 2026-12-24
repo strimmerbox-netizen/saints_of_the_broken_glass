@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { W, H } from '../sim/data.js';
 import { MapScene, ChoiceScene } from './screens.js';
 import { SplashScene, TitleScene, NewRunScene, SavesScene, OptionsScene, CreditsScene, FarewellScene } from './menus.js';
+import { WorkshopScene, TALK_PREVIEW } from './workshop.js';
 import { FightScene } from './FightScene.js';
 import { RES } from './res.js';
 import { START, BEND, MIRRORS, STEADY } from './room.js';
@@ -21,9 +22,10 @@ if (claimTester())
 // Phaser draws text onto a canvas, so the web fonts must be loaded before the first scene.
 await loadFonts();
 
-const scenes = [ SplashScene, TitleScene, NewRunScene, SavesScene, OptionsScene, CreditsScene, FarewellScene, MapScene, ChoiceScene, FightScene ];
+const scenes = [ SplashScene, TitleScene, WorkshopScene, NewRunScene, SavesScene, OptionsScene, CreditsScene, FarewellScene, MapScene, ChoiceScene, FightScene ];
 // Phaser opens the first scene in the list. A playtest link goes straight to its fight.
 if (START) { scenes.unshift(scenes.pop()); }
+else if (TALK_PREVIEW) { scenes.unshift(...scenes.splice(scenes.indexOf(WorkshopScene), 1)); }
 
 const game = new Phaser.Game({
     type: Phaser.AUTO,
