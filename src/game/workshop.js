@@ -11,7 +11,8 @@ import { fitScene } from './res.js';
 // ?talk=all reads every talk in a row, then opens the title. Nothing is saved.
 export const TALK_PREVIEW = new URLSearchParams(location.search).get('talk') === 'all';
 
-const BOX = { x: 40, y: 420, w: 770, h: 190 };
+// Low and wide, across the front of whoever is standing there.
+const BOX = { x: 110, y: 524, w: 1060, h: 158 };
 const BENCH_H = 690;                 // her picture's height; the bench runs off the right edge
 const MARKS = { x: 60, y: 60, h: 44, gap: 13, max: 60 };
 
@@ -40,8 +41,8 @@ export class WorkshopScene extends MenuScreen
         const her = this.add.image(W, H, 'portrait_grisaille').setOrigin(1, 1);
         her.setScale(BENCH_H / her.height);
         glassPane(this.add.graphics(), BOX.x, BOX.y, BOX.w, BOX.h);
-        this.nameT = this.add.text(BOX.x + 32, BOX.y - 50, 'Grisaille', { fontFamily: TITLE_FONT, fontSize: '40px', color: '#dfe2e8' }).setShadow(0, 3, '#000000', 8, false, true);
-        this.lineT = this.add.text(BOX.x + 36, BOX.y + 34, '', { fontFamily: FONT, fontSize: '32px', color: INK, lineSpacing: 6, wordWrap: { width: BOX.w - 72 } });
+        this.nameT = this.add.text(BOX.x + 32, BOX.y + 8, 'Grisaille', { fontFamily: TITLE_FONT, fontSize: '34px', color: '#dfe2e8' }).setShadow(0, 3, '#000000', 8, false, true);
+        this.lineT = this.add.text(BOX.x + 32, BOX.y + 54, '', { fontFamily: FONT, fontSize: '30px', color: INK, lineSpacing: 4, wordWrap: { width: BOX.w - 64 } });
         this.hintT = hint(this, '');
         this.input.on('pointerup', () => this.next());
         this.input.keyboard.on('keydown', (e) =>
