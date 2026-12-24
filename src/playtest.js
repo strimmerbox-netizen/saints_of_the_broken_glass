@@ -8,8 +8,9 @@ if (claimTester()) { document.getElementById('told').hidden = false; noticeShown
 const boxes = [ ...document.querySelectorAll('input[type=checkbox]') ];
 const asked = new URLSearchParams(location.search);
 const usual = (b) => b.dataset.default || 'off';     // how the game is without the switch
-const state = (b) => b.checked ? 'on' : 'off';
-for (const b of boxes) { b.checked = (asked.get(b.name) || usual(b)) === 'on'; b.addEventListener('change', write); }
+const yes = (b) => b.dataset.on || 'on';              // what the address says when it is on
+const state = (b) => b.checked ? yes(b) : 'off';
+for (const b of boxes) { b.checked = (asked.get(b.name) || usual(b)) === yes(b); b.addEventListener('change', write); }
 
 function write ()
 {

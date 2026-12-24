@@ -6,13 +6,14 @@ import { W, H, WALL, PLAYER, LIGHT, ENEMIES, ARENAS, SAINTS, PANES, ROUNDELS, TO
 import * as R from '../sim/run.js';
 import { practiceRun } from '../sim/practice.js';
 import { LIT, Lit, preloadLit } from './lit.js';
-import { BEND, MIRRORS, STEADY, START, Room, zoomOf, roomFor, preloadRooms } from './room.js';
+import { BEND, MIRRORS, STEADY, PUSH, START, Room, zoomOf, roomFor, preloadRooms } from './room.js';
 import { fitScene, px, py, askAgain, loadBar } from './res.js';
 import { Menu, glassPane, sfxOf, musicOf, bar, fmtTime, drawShape, FONT, UI_FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
 import { Hud, preloadHud } from './hud.js';
 import { Foes, preloadFoes, artKeys } from './foes.js';
 import { Deaths } from './shatter.js';
 import { aimHelp, fineAim, nearMissHelp, aimPoint, raise, bandOf, splitByBand } from '../aim.js';
+import { pushAim, ringAt } from '../thumb.js';
 import { depthAt, mirrorLayers } from './depth.js';
 import { RingerTest } from './ringerTest.js';
 import { fullscreen } from './menus.js';
@@ -120,7 +121,7 @@ export class FightScene extends Phaser.Scene
         this.input.keyboard.addCapture('SPACE,UP,DOWN,LEFT,RIGHT,F1');
         this.input.mouse.disableContextMenu();
         this.input.addPointer(3);
-        this.touch = { stick: null, aim: null, lastAim: -Math.PI / 2 };
+        this.touch = { stick: null, aim: null, lastAim: -Math.PI / 2, pushed: false };
         this.input.on('pointerdown', (p) =>
         {
             this.sfx.unlock();
@@ -165,6 +166,7 @@ export class FightScene extends Phaser.Scene
 
     // Touch: left half moves (floating stick), right half aims and fires while you drag,
     // with big Dash and Flare buttons under the right thumb and a pause button top right.
+    // With ?push=on a short drag only aims, and pushing past the ring fires (thumb.js).
     buttons ()
     {
         // Left-handed option: buttons move under the left thumb and the halves swap.
@@ -198,7 +200,7 @@ export class FightScene extends Phaser.Scene
         }
         const moveHalf = this.settings.touchSide === 'left' ? p.x >= W / 2 : p.x < W / 2;
         if (moveHalf && !T.stick) { T.stick = { id: p.id, ox: p.x, oy: p.y, x: p.x, y: p.y }; }
-        else if (!moveHalf && !T.aim) { T.aim = { id: p.id, ox: p.x, oy: p.y, x: p.x, y: p.y, moved: false }; }
+        else if (!moveHalf && !T.aim) { T.aim = { id: p.id, ox: p.x, oy: p.y, x: p.x, y: p.y, moved: false, firing: false }; }
     }
 
     touchMove (ptr)
@@ -216,7 +218,7 @@ export class FightScene extends Phaser.Scene
         if (T.aim && T.aim.id === p.id)
         {
             // Beam set to stay on: a drag leaves it firing, a tap turns it off.
-            T.beamOn = !!this.settings.beamToggle && T.aim.moved;
+            T.beamOn = !!this.settings.beamToggle && (PUSH ? T.aim.firing : T.aim.moved);
             T.aim = null;
         }
     }
@@ -233,6 +235,10 @@ export class FightScene extends Phaser.Scene
             text = pad ? 'Left stick move · right stick aim · RT beam · RB tool · A dash · B Flare · Start pause'
                 : 'WASD move · hold left mouse: beam · right mouse: tool · Space dash · E Flare · Esc pause';
         }
+        // The push to fire test says how it works until he has fired once.
+        const how = PUSH && this.isTouch() && !this.touch.pushed;
+        if (how) { text = 'Drag a little to aim. Push past the ring to fire.'; }
+        this.txtHelp.setPosition(how ? W / 2 : 16, how ? H - 30 : H - 10).setOrigin(how ? 0.5 : 0, 1).setFontSize(how ? 24 : 14).setColor(how ? '#f1dfb6' : '#9a9284');
         this.txtHelp.setText(text);
     }
 
@@ -260,7 +266,14 @@ export class FightScene extends Phaser.Scene
                 const sy = (T.stick.y - T.stick.oy) / 70;
                 if (Math.hypot(sx, sy) > 0.12) { mx = sx; my = sy; }
             }
-            if (T.aim)
+            if (T.aim && PUSH)
+            {
+                const q = pushAim(T.aim, T.aim.firing, W, H);
+                T.aim.firing = beam = q.fire;
+                if (q.fire && !T.pushed) { T.pushed = true; this.updateHelp(); }
+                if (q.aim !== null) { aim = T.lastAim = q.aim; assist = 0.22; }
+            }
+            else if (T.aim)
             {
                 const ax = T.aim.x - T.aim.ox;
                 const ay = T.aim.y - T.aim.oy;
@@ -514,7 +527,7 @@ export class FightScene extends Phaser.Scene
         const n = (v) => `${Math.round(100 * v / (c.dealt || 1))}%`;
         const on = (v) => v ? 'on' : 'off';
         let text = BEND ? `Bent light ${BEND}. Beam damage after a bend ${n(c.bent)}` : `Mirrors ${MIRRORS}. Beam damage after a mirror ${n(c.mirrored)}, after a bend ${n(c.bent)}`;
-        if (this.run.practice) { text = `Double damage after a bend ${on(BEND !== 'off')}, steadier aim ${on(STEADY)}, mirrors ${on(this.f.mirrors.length)}\nBeam damage after a bend ${n(c.bent)}${c.mirrored ? `, after a mirror ${n(c.mirrored)}` : ''}`; }
+        if (this.run.practice) { text = `Double damage after a bend ${on(BEND !== 'off')}, steadier aim ${on(STEADY)}, push to fire ${on(PUSH)}, mirrors ${on(this.f.mirrors.length)}\nBeam damage after a bend ${n(c.bent)}${c.mirrored ? `, after a mirror ${n(c.mirrored)}` : ''}`; }
         if (this.ringers) { text = this.ringers.summary(); }
         this.txtTally = this.add.text(W / 2, H / 2 + 60, text, { fontFamily: UI_FONT, fontSize: '20px', color: '#d8cfbd', align: 'center' })
             .setOrigin(0.5).setShadow(0, 2, '#000000', 4, false, true).setDepth(21);
@@ -1065,10 +1078,12 @@ export class FightScene extends Phaser.Scene
         if (!f.beamFiring && !f.over)
         {
             // Aim preview up to the first bend, in the shape the beam will take (lens, dim or full).
+            // Easier to see while a thumb lines up a shot.
+            const [ w, alpha ] = PUSH && this.isTouch() && this.touch.aim ? [ 3, 0.8 ] : this.ringers ? [ 2, 0.5 ] : [ 1, 0.3 ];
             for (const tr of f.beamShape(p.ardor <= 0))
             {
                 const pts = tr.points.slice(0, 3);
-                for (let i = 0; i < pts.length - 1; i++) { beamPiece(pts, i, this.ringers ? 2 : 1, beamCol, this.ringers ? 0.5 : 0.3); }
+                for (let i = 0; i < pts.length - 1; i++) { beamPiece(pts, i, w, beamCol, alpha); }
             }
         }
         for (const tr of (f.beamTraces || []))
@@ -1450,11 +1465,17 @@ export class FightScene extends Phaser.Scene
         }
         if (T.aim)
         {
-            g.lineStyle(2, C.beamGlow, 0.35); g.strokeCircle(T.aim.ox, T.aim.oy, 70);
+            if (PUSH)
+            {
+                const ring = Array.from({ length: 48 }, (_, i) => { const a = i * Math.PI / 24; const r = ringAt(T.aim.ox, T.aim.oy, a, W, H); return { x: T.aim.ox + Math.cos(a) * r, y: T.aim.oy + Math.sin(a) * r }; });
+                g.lineStyle(T.aim.firing ? 5 : 2, C.beamGlow, T.aim.firing ? 0.8 : 0.5).strokePoints(ring, true);
+            }
+            else { g.lineStyle(2, C.beamGlow, 0.35); g.strokeCircle(T.aim.ox, T.aim.oy, 70); }
             const dx = T.aim.x - T.aim.ox;
             const dy = T.aim.y - T.aim.oy;
             const d = Math.hypot(dx, dy);
-            const k = d > 70 ? 70 / d : 1;
+            const reach = PUSH ? 105 : 70;        // the knob goes past the ring, so firing shows
+            const k = d > reach ? reach / d : 1;
             g.fillStyle(C.beamGlow, 0.35); g.fillCircle(T.aim.ox + dx * k, T.aim.oy + dy * k, 26);
         }
     }

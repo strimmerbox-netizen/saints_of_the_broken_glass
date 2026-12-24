@@ -77,9 +77,13 @@ Plays the same seeds with a straight beam, with bends, and with each bonus liste
 
 `?steady=on` changes two things. Glass bends the beam more the further from its center it is struck, from nothing within 10% of the enemy's radius to the full 25 degrees at half of it, instead of flipping by 50 degrees at the center. And aim help, on touch and gamepad, brings a near miss just inside the edge of a glass enemy on the side you aimed at, instead of pulling it toward the center. Without the option both work as before.
 
+## Push to fire test
+
+`?push=on` changes the aiming thumb on a phone (`src/thumb.js`). A short drag aims and shows the aim line without firing, so light can be gathered while lining up a shot. Pushing on past the ring fires, and coming back inside it stops. Near the edge of the screen the ring comes in, so it can always be passed. Mouse and gamepad are unchanged. Add `&beam=lens` to see the floating lens turn with the thumb.
+
 ## Tester page
 
-`playtest.html` has a switch for bent light, steadier aim and mirrors, and starts one fight in the Side Chapel, the Nave, the Chapter House or against the Carillon (`?start=chapel`, `nave`, `chapter`, `ringers` or `boss`). Each is the same fight every time (`src/sim/practice.js`) and is never saved.
+`playtest.html` has a switch for bent light, steadier aim, push to fire, the floating lens and mirrors, and starts one fight in the Side Chapel, the Nave, the Chapter House or against the Carillon (`?start=chapel`, `nave`, `chapter`, `ringers` or `boss`). Each is the same fight every time (`src/sim/practice.js`) and is never saved.
 
 ## Play data from testers
 
