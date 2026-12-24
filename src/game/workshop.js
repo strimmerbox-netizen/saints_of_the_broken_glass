@@ -13,7 +13,7 @@ export const TALK_PREVIEW = new URLSearchParams(location.search).get('talk') ===
 
 // Low and wide, across the front of whoever is standing there.
 const BOX = { x: 110, y: 524, w: 1060, h: 158 };
-const BENCH_H = 690;                 // her picture's height; the bench runs off the right edge
+const BENCH_H = 690;                 // her picture's height; she faces Carré's side, and the bench fades out toward him
 const MARKS = { x: 60, y: 60, h: 44, gap: 13, max: 60 };
 
 export class WorkshopScene extends MenuScreen
