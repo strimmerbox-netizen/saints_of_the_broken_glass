@@ -293,7 +293,9 @@ export class Lit
         this.glow(p.x, top + (HERO === 'carre' ? 0.38 * SH : 14), (46 + 20 * k) * SH / SPRITE_H, 0xffe7a8, own * (0.25 + 0.3 * k));
         if (!S && this.top) { for (const q of this.top) { q.setVisible(false); } }
         // The beam leaves from the chest pane, so it blazes while he fires.
-        if (f.beamFiring) { const c = this.chest(p); this.glow(c.x, c.y, (f.beamDim ? 30 : 60) * SH / SPRITE_H, ctx.beamCol, f.beamDim ? 0.45 : 0.85); }
+        if (f.beamFiring) { const c = this.chest(p); this.glow(c.x, c.y, (f.beamDim ? 30 : 60) * SH / SPRITE_H, ctx.beamCol, (f.beamDim ? 0.45 : 0.85) * (ctx.lens ? 0.5 : 1)); }
+        // The floating lens (focus.js) gathers that light and throws the beam.
+        if (ctx.lens) { const L = ctx.lens; this.glow(L.x, L.y, 60 + 40 * L.power, ctx.beamCol, 0.15 + 0.15 * L.power); }
 
         for (const tr of (f.beamTraces || []))
         {
@@ -309,7 +311,8 @@ export class Lit
                     const x = pts[i].x + (pts[i + 1].x - pts[i].x) * d / len;
                     const y = pts[i].y + (pts[i + 1].y - pts[i].y) * d / len;
                     this.pool(x, y + lift, 110 * Math.sqrt(k), ctx.beamCol, 0.22 * k);
-                    this.glow(x, y, 34 * Math.sqrt(k), ctx.beamCol, 0.35 * k);
+                    // The floating lens has its own glow; this one would wash it out.
+                    if (i || !ctx.lens || d > 68) { this.glow(x, y, 34 * Math.sqrt(k), ctx.beamCol, 0.35 * k); }
                 }
             }
             const end = pts[pts.length - 1];

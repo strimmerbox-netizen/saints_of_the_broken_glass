@@ -1,4 +1,5 @@
 // Plays one fight from the run: reads input, steps the shared simulation and draws it.
+import { FLOAT_LENS, NEAR, along, drawLens, lensSpan } from './focus.js';
 import Phaser from 'phaser';
 import { Fight, STEP, shieldSeg } from '../sim/fight.js';
 import { W, H, WALL, PLAYER, LIGHT, ENEMIES, ARENAS, SAINTS, PANES, ROUNDELS, TOOLS, clockLevel } from '../sim/data.js';
@@ -80,6 +81,7 @@ export class FightScene extends Phaser.Scene
         // or a heap hides it only where it really runs behind.
         this.beamCuts = (this.f.arena.layers || []).map(l => l.sortY).filter(y => y < this.f.H).sort((a, b) => a - b);
         this.gBeam = [ 2.01, ...this.beamCuts.map(y => depthAt(y, this.f.H) + 0.0006) ].map(d => this.add.graphics().setDepth(d));
+        this.gLens = FLOAT_LENS ? this.add.graphics() : null;
         this.gHud = this.add.graphics().setDepth(10);
         this.room = this.arena.art ? new Room(this, this.arena) : null;
         if (!this.room) { this.drawStatic(); }
@@ -704,7 +706,7 @@ export class FightScene extends Phaser.Scene
         if (f.beamFiring && !this.wasBeam)
         {
             this.sfx.play('beamOn', f.beamDim ? 0.4 : f.beamBrim ? 1.5 : 1);
-            if (this.lit && !f.beamDim) { const c = this.lit.chest(f.player); this.lit.flash(c.x, c.y, f.beamBrim ? 170 : 110, C.beamGlow, 0.14); }
+            if (this.lit && !f.beamDim) { const c = this.lens || this.lit.chest(f.player); this.lit.flash(c.x, c.y, f.beamBrim ? 170 : 110, C.beamGlow, 0.14); }
         }
         this.wasBeam = f.beamFiring;
         const now = new Set();
@@ -876,6 +878,29 @@ export class FightScene extends Phaser.Scene
     // above the floor it is traced on, all the way along.
     beamLift () { return this.lit ? this.lit.lift(this.f.player) : 0; }
 
+    // Floats the lens in front of him for this frame, with the light that feeds it from his chest.
+    placeLens (lift)
+    {
+        this.lens = null;
+        if (!this.gLens) { return; }
+        this.gLens.clear();
+        const f = this.f;
+        const p = f.player;
+        if (!this.lit || f.over === 'shattered') { return; }
+        const traces = f.beamFiring && f.beamTraces && f.beamTraces.length ? f.beamTraces : f.beamShape(p.ardor <= 0);
+        const pts = (traces.find(q => !q.ray) || traces[0]).points;
+        const len = pts.length > 1 ? Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) : NEAR;
+        const at = lensSpan(len).at;
+        const power = !f.beamFiring ? 0 : f.beamDim ? 0.4 : 1;
+        this.lens = { x: p.x + Math.cos(p.aim) * at, y: p.y + Math.sin(p.aim) * at - lift, power };
+        // Between him and the wall when he aims up the room, between him and us otherwise.
+        this.gLens.setDepth(this.lit.sprite.depth + (Math.sin(p.aim) < -0.1 ? -0.0003 : 0.0003));
+        const c = this.lit.chest(p);
+        const feed = 0.15 + 0.7 * power;
+        this.gLens.lineStyle(7, C.beamGlow, 0.25 * feed).lineBetween(c.x, c.y, this.lens.x, this.lens.y);
+        this.gLens.lineStyle(2, C.beamCore, feed).lineBetween(c.x, c.y, this.lens.x, this.lens.y);
+    }
+
     render ()
     {
         const g = this.gDyn;
@@ -1023,13 +1048,25 @@ export class FightScene extends Phaser.Scene
                 this.gBeam[q.band].lineStyle(w, c, alpha).lineBetween(u.x, u.y, v.x, v.y);
             }
         };
+        this.placeLens(lift);
+        // The stretch by the lens is drawn with the lens, in front of him or behind him.
+        const beamPiece = (pts, i, w, c, alpha) =>
+        {
+            if (i || !this.lens) { beamLine(pts[i], pts[i + 1], w, c, alpha); return; }
+            const len = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+            const span = lensSpan(len);
+            const cut = along(pts[0], pts[1], span.near);
+            const [ u, v ] = raise([ along(pts[0], pts[1], span.at), cut ], lift);
+            this.gLens.lineStyle(w, c, alpha).lineBetween(u.x, u.y, v.x, v.y);
+            if (len > span.near) { beamLine(cut, pts[1], w, c, alpha); }
+        };
         if (!f.beamFiring && !f.over)
         {
             // Aim preview up to the first bend, in the shape the beam will take (lens, dim or full).
             for (const tr of f.beamShape(p.ardor <= 0))
             {
                 const pts = tr.points.slice(0, 3);
-                for (let i = 0; i < pts.length - 1; i++) { beamLine(pts[i], pts[i + 1], this.ringers ? 2 : 1, beamCol, this.ringers ? 0.5 : 0.3); }
+                for (let i = 0; i < pts.length - 1; i++) { beamPiece(pts, i, this.ringers ? 2 : 1, beamCol, this.ringers ? 0.5 : 0.3); }
             }
         }
         for (const tr of (f.beamTraces || []))
@@ -1048,7 +1085,7 @@ export class FightScene extends Phaser.Scene
             // With the bent light bonus on, the beam is wider and whiter from its first bend, where it hits harder.
             const b0 = f.opts.bendBonus && !f.beamDim && !tr.ray && tr.bendPts.length ? pts.findIndex(q => q.x === tr.bendPts[0].x && q.y === tr.bendPts[0].y) : -1;
             const hot = (i) => b0 >= 0 && i >= b0 ? 1.8 : 1;
-            const line = (w, c, a) => { for (let i = 0; i < pts.length - 1; i++) { beamLine(pts[i], pts[i + 1], w * hot(i), c, Math.min(1, a * hot(i))); } };
+            const line = (w, c, a) => { for (let i = 0; i < pts.length - 1; i++) { beamPiece(pts, i, w * hot(i), c, Math.min(1, a * hot(i))); } };
             line(12 * wide, beamCol, 0.13 * alpha * (0.85 + 0.15 * Math.sin(t * 50)));
             line(5 * wide, beamCol, 0.45 * alpha);
             line(Math.max(1, 2 * wide), C.beamCore, alpha);
@@ -1092,6 +1129,8 @@ export class FightScene extends Phaser.Scene
             }
         }
 
+        if (this.lens) { drawLens(this.gLens, this.run.lens || 'clear', this.lens, p.aim, this.lens.power, f.beamHeat || 0, beamCol); }
+
         // Bronze Peal: heavy bronze rings rolling down the beam.
         for (const pl of (f.peals || []))
         {
@@ -1117,7 +1156,7 @@ export class FightScene extends Phaser.Scene
 
         if (this.lit)
         {
-            this.lit.draw(f, { shaft: C.shaft, maxArdor: LIGHT.maxArdor, beamCol, rise: (e) => this.foes.rise(e), spark: (x, y, c) => this.burst(x, y, c, 1, 0, 0, 3), step: (k) => this.footstep(k), skid: (vx, vy) => this.skid(vx, vy) }, this.paused ? 0 : this.litDt);
+            this.lit.draw(f, { shaft: C.shaft, maxArdor: LIGHT.maxArdor, beamCol, lens: this.lens, rise: (e) => this.foes.rise(e), spark: (x, y, c) => this.burst(x, y, c, 1, 0, 0, 3), step: (k) => this.footstep(k), skid: (vx, vy) => this.skid(vx, vy) }, this.paused ? 0 : this.litDt);
         }
         this.drawPlayer(g, p, t);
         this.drawHud();

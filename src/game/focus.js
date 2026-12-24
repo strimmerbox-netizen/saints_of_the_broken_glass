@@ -1,0 +1,63 @@
+// Test version (?beam=lens): the lens picked at the bench floats in front of Carré on the side he
+// aims at. Light runs from his chest pane into it, and the beam leaves from there. Only the
+// drawing changes: the beam is still traced from his middle, and the lens hangs on that same
+// line, so what is hit stays the same.
+
+export const FLOAT_LENS = typeof location !== 'undefined' && new URLSearchParams(location.search).get('beam') === 'lens';
+
+const REACH = 48;           // how far from his middle it floats
+export const NEAR = 150;    // this much of the beam is drawn with the lens, so his body can't cover it
+
+const GOLD = 0xe8b04a;
+const LEAD = 0x1b1d22;
+const GLASS = 0xeef4f6;
+
+// Where the lens floats and where its stretch of the beam ends, measured along the first piece
+// of the beam. Something right in front of him pulls both in, so the lens is never past it.
+export function lensSpan (firstLen)
+{
+    return { at: Math.min(REACH, firstLen * 0.6), near: Math.min(NEAR, firstLen) };
+}
+
+export function along (a, b, d)
+{
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    return { x: a.x + (b.x - a.x) * d / len, y: a.y + (b.y - a.y) * d / len };
+}
+
+// The lens stands upright and faces the way he aims. Aimed sideways it narrows to a little over
+// half its width, never to a bare edge.
+function onLens (c, aim, r)
+{
+    const ux = Math.hypot(Math.sin(aim), 0.55 * Math.cos(aim)) * r;
+    const uy = -Math.sin(aim) * Math.cos(aim) * 0.6 * r;
+    return (u, v) => ({ x: c.x + ux * u, y: c.y + uy * u - r * v });
+}
+
+const disc = (at, k = 1) => Array.from({ length: 24 }, (_, i) => at(Math.cos(i * Math.PI / 12) * k, Math.sin(i * Math.PI / 12) * k));
+
+// kind: clear, burning or prism. power: 0 at rest, 1 while the beam fires. heat: Burning Glass, 0 to 1.
+export function drawLens (g, kind, c, aim, power, heat, color)
+{
+    const r = kind === 'burning' ? 17 : 20;
+    const at = onLens(c, aim, r);
+    const shape = kind === 'prism' ? [ at(0, 1.15), at(1, -0.75), at(-1, -0.75) ] : disc(at);
+    g.fillStyle(GLASS, 0.28 + 0.3 * power).fillPoints(shape, true);
+    if (power > 0) { g.fillStyle(color, 0.35 * power).fillPoints(shape, true); }
+    if (kind === 'burning')
+    {
+        // A thick glass: a second ring inside, and a core that whitens as it heats.
+        g.lineStyle(2, GOLD, 0.8).strokePoints(disc(at, 0.62), true);
+        g.fillStyle(0xfff4d0, 0.35 + 0.65 * heat).fillPoints(disc(at, 0.25 + 0.25 * heat), true);
+    }
+    if (kind === 'prism')
+    {
+        // Three faces, meeting in the middle, for its three beams.
+        const m = at(0, -0.1);
+        for (const q of shape) { g.lineStyle(1.5, LEAD, 0.8).lineBetween(m.x, m.y, q.x, q.y); }
+    }
+    g.lineStyle(kind === 'burning' ? 9 : 7, LEAD, 1).strokePoints(shape, true);
+    g.lineStyle(kind === 'burning' ? 4 : 2.5, GOLD, 1).strokePoints(shape, true);
+    const a = at(-0.5, 0.45); const b = at(-0.1, 0.65);
+    if (kind !== 'prism') { g.lineStyle(2, 0xffffff, 0.85).lineBetween(a.x, a.y, b.x, b.y); }
+}
