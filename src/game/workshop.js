@@ -1,6 +1,5 @@
 // The Leadworks between runs: Grisaille says a few lines while she puts Carré back together.
-// She stands at her bench on the right. Carré never speaks, so he steps in on the left only for
-// the lines where he does something.
+// She stands at her bench on the right.
 // Opens on the way into a new run and goes straight on to the tool pick if she has nothing to say.
 import { W, H } from '../sim/data.js';
 import * as R from '../sim/run.js';
@@ -14,7 +13,6 @@ export const TALK_PREVIEW = new URLSearchParams(location.search).get('talk') ===
 
 const BOX = { x: 40, y: 420, w: 770, h: 190 };
 const BENCH_H = 690;                 // her picture's height; the bench runs off the right edge
-const CARRE = { x: 250, h: 400 };    // he stands behind the text box
 const MARKS = { x: 60, y: 60, h: 44, gap: 13, max: 60 };
 
 export class WorkshopScene extends MenuScreen
@@ -24,7 +22,7 @@ export class WorkshopScene extends MenuScreen
     preload ()
     {
         super.preload();
-        for (const n of [ 'grisaille', 'carre' ]) { if (!this.textures.exists(`portrait_${n}`)) { this.load.image(`portrait_${n}`, `art/portrait_${n}.webp`); } }
+        if (!this.textures.exists('portrait_grisaille')) { this.load.image('portrait_grisaille', 'art/portrait_grisaille.webp'); }
     }
 
     create ()
@@ -41,8 +39,6 @@ export class WorkshopScene extends MenuScreen
         this.markG = this.add.graphics();
         const her = this.add.image(W, H, 'portrait_grisaille').setOrigin(1, 1);
         her.setScale(BENCH_H / her.height);
-        this.carre = this.add.image(CARRE.x, BOX.y + 8, 'portrait_carre').setOrigin(0.5, 1).setAlpha(0);
-        this.carre.setScale(CARRE.h / this.carre.height);
         glassPane(this.add.graphics(), BOX.x, BOX.y, BOX.w, BOX.h);
         this.nameT = this.add.text(BOX.x + 32, BOX.y - 50, 'Grisaille', { fontFamily: TITLE_FONT, fontSize: '40px', color: '#dfe2e8' }).setShadow(0, 3, '#000000', 8, false, true);
         this.lineT = this.add.text(BOX.x + 36, BOX.y + 34, '', { fontFamily: FONT, fontSize: '32px', color: INK, lineSpacing: 6, wordWrap: { width: BOX.w - 72 } });
@@ -77,9 +73,6 @@ export class WorkshopScene extends MenuScreen
         this.nameT.setVisible(!l.do);
         this.lineT.setText(lineText(l, this.meta)).setFontStyle(l.do ? 'italic' : '').setColor(l.do ? '#c9ced8' : INK).setAlpha(0);
         this.tweens.add({ targets: this.lineT, alpha: 1, duration: 180 });
-        // He moves in from the side, and steps back when she speaks again.
-        this.tweens.killTweensOf(this.carre);
-        this.tweens.add({ targets: this.carre, alpha: l.carre ? 1 : 0, x: l.carre ? CARRE.x : CARRE.x - 40, duration: 260, ease: 'Sine.easeOut' });
         if (l.mark) { this.drawMarks(this.meta.deaths); sfxOf(this).play('hitStone'); }
     }
 
