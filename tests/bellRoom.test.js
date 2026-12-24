@@ -94,7 +94,9 @@ describe('the bell room test', () =>
         for (const k of [ -0.9, -0.4, 0.1, 0.5, 0.9 ]) { expect(nearMissHelp([ m ], p, to + half * k, 0.22)).toBe(to + half * k); }
         for (const side of [ -1, 1 ])
         {
-            const got = nearMissHelp([ m ], p, to + side * (half + 0.06), 0.22);
+            // Help reaches a fixed angle from the ringer's middle: just past the edge from here, and no farther.
+            expect(nearMissHelp([ m ], p, to + side * (half + 0.08), 0.22)).toBe(to + side * (half + 0.08));
+            const got = nearMissHelp([ m ], p, to + side * (half + 0.03), 0.22);
             expect(Math.sign(got - to)).toBe(side);
             expect(Math.abs(got - to)).toBeLessThan(half);
         }
