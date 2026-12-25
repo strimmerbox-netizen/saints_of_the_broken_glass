@@ -21,6 +21,10 @@ Single clips, taken from the ESC-50 collection (https://github.com/karolpiczak/E
 - wind3.wav by eliasheuninck: https://freesound.org/people/eliasheuninck/sounds/29532/
 - Fire_Loop.wav by ReadeOnly: https://freesound.org/people/ReadeOnly/sounds/186924/
 
+Picked by John and kept in `scripts/recordings`, CC0 on its own page.
+
+- Vintage Camera Flash Powder and Shutter by werra: https://freesound.org/people/werra/sounds/232130/
+
 ## Versilian Community Sample Library
 
 https://github.com/sgossner/VCSL, CC0. Bass drums, frame drums, tubular bells, gong, suspended cymbal, anvil, brake drum and rubbed wine glasses.
