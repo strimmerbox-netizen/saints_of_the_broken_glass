@@ -2,7 +2,7 @@
 // aimPoint), what the beam then hits (the sim), and whether it is drawn where it runs (raise).
 // scripts/aim-check.mjs asks the same three in the real game, in a browser.
 import { describe, it, expect } from 'vitest';
-import { pickTarget, aimPoint, raise, bandOf, splitByBand, EDGE, KEEP } from '../src/aim.js';
+import { pickTarget, aimPoint, raise, bandOf, splitByBand, EDGE, KEEP, thumbAim } from '../src/aim.js';
 import { traceBeam } from '../src/beam.js';
 import { LIGHT, ENEMIES } from '../src/sim/data.js';
 
@@ -215,5 +215,48 @@ describe('where the beam is drawn', () =>
             got.slice(1).forEach((q, k) => { expect(q.a).toEqual(got[k].b); });
         }
         expect(splitByBand({ x: 0, y: 0 }, { x: 5, y: 900 }, [])).toHaveLength(1);
+    });
+});
+
+describe('finer aim in a crowd (?fine=on)', () =>
+{
+    const from = { x: 0, y: 0 };
+    const at = (deg, d, r = 16, mat = 'glass') => ({ x: Math.cos(deg * Math.PI / 180) * d, y: Math.sin(deg * Math.PI / 180) * d, r, mat, spawnT: 0 });
+    const aimed = (list, deg) => thumbAim(list, from, deg * Math.PI / 180, 0.22) * 180 / Math.PI;
+    const turned = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+    it('turns slower on a glass enemy, the same on both sides', () =>
+    {
+        const m = at(20, 250);
+        expect(aimed([ m ], 23) - 20).toBeGreaterThan(0.5);
+        expect(aimed([ m ], 23) - 20).toBeLessThan(2);
+        expect(aimed([ m ], 23) - 20).toBeCloseTo(20 - aimed([ m ], 17), 6);
+    });
+
+    it('leaves an aim at a stone enemy alone', () => expect(aimed([ at(20, 250, 16, 'stone') ], 22)).toBeCloseTo(22, 6));
+
+    it('gives no room to Shardlings, or to glass hidden behind something', () =>
+    {
+        const m = at(20, 250);
+        expect(aimed([ m, at(24, 200, 7) ], 22)).toBeCloseTo(aimed([ m ], 22), 6);
+        expect(aimed([ m, at(20.5, 500) ], 22)).toBeCloseTo(aimed([ m ], 22), 6);
+    });
+
+    it('lets the thumb reach both sides of everyone it can see, in any crowd, and never turns backward on glass', () =>
+    {
+        let seed = 1;
+        const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+        for (let k = 0; k < 60; k++)
+        {
+            const crowd = Array.from({ length: 8 }, () => at(rnd() * 360, 60 + rnd() * 500, 13 + rnd() * 5));
+            let last = null; let total = 0;
+            for (let i = 0; i <= 3600; i++)
+            {
+                const a = thumbAim(crowd, from, i * Math.PI / 1800, 0);    // no near miss help, which jumps to an edge on purpose
+                if (last !== null) { const d = turned(last, a); expect(d).toBeGreaterThan(-1e-9); expect(d).toBeLessThan(0.03); total += d; }
+                last = a;
+            }
+            expect(total).toBeCloseTo(2 * Math.PI, 5);
+        }
     });
 });

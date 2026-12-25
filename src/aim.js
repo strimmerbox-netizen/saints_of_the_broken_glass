@@ -146,3 +146,19 @@ export function splitByBand (a, b, cuts)
     for (let i = 0; i < ks.length - 1; i++) { out.push({ a: point(ks[i]), b: point(ks[i + 1]), band: bandOf(a.y + (b.y - a.y) * (ks[i] + ks[i + 1]) / 2, cuts) }); }
     return out;
 }
+
+// All of the finer aim (?fine=on, and always in the ringers test): the thumb's direction in, the
+// aim out. Shardlings are too small and quick to choose a side of, so they take no room from the
+// others, and glass that stands wholly behind something else gets none either.
+const SMALL = 10;
+export function thumbAim (enemies, from, aim, maxOff)
+{
+    const live = enemies.filter(e => !e.dead && !(e.spawnT > 0) && e.r >= SMALL).map(e =>
+    {
+        const d = Math.hypot(e.x - from.x, e.y - from.y);
+        return { e, d, at: Math.atan2(e.y - from.y, e.x - from.x), half: Math.asin(Math.min(1, e.r / d)) };
+    }).filter(q => q.d < HELP_RANGE);
+    const hidden = (q) => live.some(o => o.d < q.d && Math.abs(Math.atan2(Math.sin(o.at - q.at), Math.cos(o.at - q.at))) + q.half <= o.half);
+    const glass = live.filter(q => q.e.mat === 'glass' && !hidden(q)).map(q => q.e);
+    return nearMissHelp(enemies, from, fineAim(glass, from, aim), maxOff);
+}
