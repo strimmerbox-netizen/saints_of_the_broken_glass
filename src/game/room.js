@@ -3,7 +3,7 @@
 // a tint taken from the painted floor under his feet, and dust drifting in the window light.
 // ?room=old goes back to the grey-box arenas, ?room=chapel, nave or chapter picks a room. ?zoom=1 shows the whole room at once.
 // ?mirrors=on puts the test mirrors in the Side Chapel; on or off also shows what they did after each fight there.
-// ?steady=on makes the bend grow with how far off center the beam strikes, and aim help keep the side you aim at.
+// ?steady=off goes back to the full bend wherever the beam strikes, and to aim help that pulls to an enemy's center.
 // ?fine=on turns a thumb's or stick's aim slower while it is on a glass enemy, and never moves an aim that already strikes something.
 // ?start=chapel, nave, chapter, ringers or boss opens straight in that fight, unsaved (src/sim/practice.js). playtest.html links to them all.
 // ?bend=off takes away the double damage after a bend; on or off also shows the share of damage that came after one.
@@ -21,7 +21,7 @@ const ASKED = Number(Q.get('zoom'));
 export const zoomOf = (arena) => Math.max(1, Math.min(2.5, ASKED || arena.zoom || VIEW.zoom));
 export const MIRRORS = Q.get('mirrors');   // 'on', 'off' or null
 export const BEND = Q.get('bend');         // 'on', 'off' or null
-export const STEADY = Q.get('steady') === 'on';
+export const STEADY = Q.get('steady') !== 'off';
 export const FINER = Q.get('fine') === 'on';
 export const PUSH = Q.get('push') === 'on';
 export const START = Object.hasOwn(PRACTICE, Q.get('start')) ? Q.get('start') : null;

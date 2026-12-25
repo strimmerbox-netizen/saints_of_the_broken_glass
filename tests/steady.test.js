@@ -1,4 +1,4 @@
-// The steadier aim experiment, and the practice fights the tester page starts.
+// The steadier aim, and the practice fights the tester page starts.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { traceBeam } from '../src/beam.js';
 import { aimHelp, SIDE } from '../src/aim.js';
@@ -14,34 +14,34 @@ const bend = (share, rules) =>
     const tr = traceBeam({ walls: [], litter: [], pillars: [], enemies: [ { id: 1, x: 300, y: share * 14, r: 14, mat: 'glass' } ] }, 0, 0, 0, rules);
     return tr.bendPts.length ? tr.bendPts[0].a * deg : 0;
 };
-const soft = { ...LIGHT.beam, softBend: LIGHT.softBend };
+const hard = { ...LIGHT.beam, softBend: null };
 
 describe('steadier bend', () =>
 {
-    it('leaves the normal beam all or nothing', () =>
+    it('is all or nothing without it', () =>
     {
-        expect(bend(0.05, LIGHT.beam)).toBeCloseTo(-25, 6);
-        expect(bend(-0.05, LIGHT.beam)).toBeCloseTo(25, 6);
+        expect(bend(0.05, hard)).toBeCloseTo(-25, 6);
+        expect(bend(-0.05, hard)).toBeCloseTo(25, 6);
     });
 
     it('goes straight near the center and reaches the full bend halfway out', () =>
     {
-        expect(bend(0.08, soft)).toBe(0);
-        expect(bend(0.3, soft)).toBeCloseTo(-12.5, 6);
-        expect(bend(-0.3, soft)).toBeCloseTo(12.5, 6);
-        expect(bend(0.5, soft)).toBeCloseTo(-25, 6);
-        expect(bend(0.9, soft)).toBeCloseTo(-25, 6);
+        expect(bend(0.08, LIGHT.beam)).toBe(0);
+        expect(bend(0.3, LIGHT.beam)).toBeCloseTo(-12.5, 6);
+        expect(bend(-0.3, LIGHT.beam)).toBeCloseTo(12.5, 6);
+        expect(bend(0.5, LIGHT.beam)).toBeCloseTo(-25, 6);
+        expect(bend(0.9, LIGHT.beam)).toBeCloseTo(-25, 6);
     });
 
     it('never jumps as the aim crosses the center', () =>
     {
-        for (let s = -0.9; s < 0.9; s += 0.01) { expect(Math.abs(bend(s + 0.01, soft) - bend(s, soft))).toBeLessThan(1); }
+        for (let s = -0.9; s < 0.9; s += 0.01) { expect(Math.abs(bend(s + 0.01, LIGHT.beam) - bend(s, LIGHT.beam))).toBeLessThan(1); }
     });
 
-    it('is off unless a fight asks for it', () =>
+    it('is on unless a fight turns it off', () =>
     {
         expect(new Fight(R.fightOptions(practiceRun('chapel'))).beamRules).toBe(LIGHT.beam);
-        expect(new Fight({ ...R.fightOptions(practiceRun('chapel')), steady: true }).beamRules.softBend).toBe(LIGHT.softBend);
+        expect(new Fight({ ...R.fightOptions(practiceRun('chapel')), steady: false }).beamRules.softBend).toBe(null);
     });
 });
 
@@ -51,25 +51,25 @@ describe('aim help', () =>
     const enemy = (mat = 'glass') => [ { id: 1, x: 300, y: 0, r: 14, mat, spawnT: 0 } ];
     const share = (aim) => Math.sin(aim) * 300 / 14;     // where the shot passes, as a share of the radius
 
-    it('normally closes most of the gap to the center', () =>
+    it('closes most of the gap to the center when turned off', () =>
     {
-        expect(aimHelp(enemy(), from, 0.1, 0.22)).toBeCloseTo(0.02, 6);
+        expect(aimHelp(enemy(), from, 0.1, 0.22, false)).toBeCloseTo(0.02, 6);
     });
 
-    it('keeps the side of a glass enemy you aim at when steady', () =>
+    it('keeps the side of a glass enemy you aim at', () =>
     {
-        expect(share(aimHelp(enemy(), from, 0.1, 0.22, true))).toBeCloseTo(SIDE, 2);
-        expect(share(aimHelp(enemy(), from, -0.1, 0.22, true))).toBeCloseTo(-SIDE, 2);
+        expect(share(aimHelp(enemy(), from, 0.1, 0.22))).toBeCloseTo(SIDE, 2);
+        expect(share(aimHelp(enemy(), from, -0.1, 0.22))).toBeCloseTo(-SIDE, 2);
     });
 
-    it('leaves an aim that already strikes it alone when steady', () =>
+    it('leaves an aim that already strikes it alone', () =>
     {
-        expect(aimHelp(enemy(), from, 0.02, 0.22, true)).toBe(0.02);
+        expect(aimHelp(enemy(), from, 0.02, 0.22)).toBe(0.02);
     });
 
     it('still pulls to the center of what does not bend light', () =>
     {
-        expect(aimHelp(enemy('stone'), from, 0.1, 0.22, true)).toBeCloseTo(0.02, 6);
+        expect(aimHelp(enemy('stone'), from, 0.1, 0.22)).toBeCloseTo(0.02, 6);
     });
 
     it('leaves a wide miss alone', () =>
