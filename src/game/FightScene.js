@@ -14,7 +14,7 @@ import { Foes, preloadFoes, artKeys } from './foes.js';
 import { Deaths } from './shatter.js';
 import { aimHelp, thumbAim, aimPoint, raise, bandOf, splitByBand } from '../aim.js';
 import { liftAim, pushAim, ringAt } from '../thumb.js';
-import { shotSummary } from '../sim/shutter.js';
+import { shotSummary, shotWidth, widen } from '../sim/shutter.js';
 import { depthAt, mirrorLayers } from './depth.js';
 import { RingerTest } from './ringerTest.js';
 import { fullscreen } from './menus.js';
@@ -1112,8 +1112,12 @@ export class FightScene extends Phaser.Scene
             // The Shutter shows the shot's whole path, bends and all, with a mark on everything it would hit.
             // Pale blue, so it isn't taken for the gold beam.
             const k = p.filling ? 0.55 + 0.45 * p.fill : 0.4;
+            const wide = p.filling ? shotWidth(p.fill, p.fillDim) : 0;
             for (const tr of f.beamShape(this.aimDim()))
             {
+                widen(f, tr, wide);
+                // The band is how far to each side the shot reaches. It grows as the lens fills.
+                if (wide > 2) { for (let i = 0; i < tr.points.length - 1; i++) { beamPiece(tr.points, i, 2 * wide, 0xcfe8ff, 0.3); } }
                 for (let i = 0; i < tr.points.length - 1; i++) { beamPiece(tr.points, i, 6, 0x10141c, 0.45 * k); beamPiece(tr.points, i, 3, 0xcfe8ff, k); }
                 for (const h of tr.hits)
                 {
@@ -1150,6 +1154,7 @@ export class FightScene extends Phaser.Scene
             const b0 = f.opts.bendBonus && !f.beamDim && !tr.ray && tr.bendPts.length ? pts.findIndex(q => q.x === tr.bendPts[0].x && q.y === tr.bendPts[0].y) : -1;
             const hot = (i) => b0 >= 0 && i >= b0 ? 1.8 : 1;
             const line = (w, c, a) => { for (let i = 0; i < pts.length - 1; i++) { beamPiece(pts, i, w * hot(i), c, Math.min(1, a * hot(i))); } };
+            if (f.shot && f.shot.wide && !tr.ray) { for (let i = 0; i < pts.length - 1; i++) { beamPiece(pts, i, 2 * f.shot.wide, beamCol, 0.4 * alpha); beamPiece(pts, i, 1.1 * f.shot.wide, C.beamCore, 0.45 * alpha); } }
             line(12 * wide, beamCol, 0.13 * alpha * (0.85 + 0.15 * Math.sin(t * 50)));
             line(5 * wide, beamCol, 0.45 * alpha);
             line(Math.max(1, 2 * wide), C.beamCore, alpha);
