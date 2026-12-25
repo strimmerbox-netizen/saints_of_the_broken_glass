@@ -544,6 +544,13 @@ export function checkpoint (run, health)
     writeSlot(current, d);
 }
 
+// The win is saved the moment it happens. Ardor gathered after it, on the walk to the door, is added here.
+export function keepArdor (run, ardor)
+{
+    run.ardor = ardor;
+    save(run);
+}
+
 // Ends a run that has a result: counts it once and removes it, in a single write.
 export function settle (run)
 {

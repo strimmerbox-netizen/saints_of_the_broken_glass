@@ -216,7 +216,8 @@ export class Fight
         }
     }
 
-    // After a win Carre can still walk (and dash) to the exit door. Nothing else moves.
+    // After a win Carre can still walk (and dash) to the exit door, and gather Ardor from the
+    // light on the way. Nothing else moves.
     stroll (dt, input)
     {
         if (this.over !== 'cleared') { return; }
@@ -225,7 +226,9 @@ export class Fight
         if (input.dash) { this.dashQueued = this.time; }
         // No firing on the way out: the beam only exists during the fight.
         this.inp = { ...input, beam: false, flare: false, tool: false };
+        this.updateShafts(dt);
         this.updatePlayer(dt);
+        this.gather(dt);
     }
 
     end (result)
@@ -438,11 +441,14 @@ export class Fight
 
     // ------------------------------------------------------------------ hazards
 
+    // A doused shaft lights again once its time is up.
+    updateShafts (dt) { for (const s of this.shafts) { s.dousedT = Math.max(0, s.dousedT - dt); } }
+
     updateHazards (dt)
     {
         const hz = this.arena.hazard;
         this.hazardT -= dt;
-        for (const s of this.shafts) { s.dousedT = Math.max(0, s.dousedT - dt); }
+        this.updateShafts(dt);
         if (this.hazardT <= 0)
         {
             if (hz === 'glassfall')
@@ -778,13 +784,20 @@ export class Fight
             this.beamBrim = false;
             this.beamHeat = 0;
             this.fx('hum', { level: 0 });
-            const s = this.inShaft(p.x, p.y);
-            if (s) { p.ardor = Math.min(LIGHT.maxArdor, p.ardor + (s.lens ? LIGHT.lensFill : LIGHT.shaftFill) * dt); }
-            if (this.inFirelight(p.x, p.y))
-            {
-                const trickle = this.temper('banked') ? 8 : TOOLS.embers.trickle;
-                p.ardor = Math.min(LIGHT.maxArdor, p.ardor + trickle * dt);
-            }
+            this.gather(dt);
+        }
+    }
+
+    // Standing in window light or firelight fills his Ardor.
+    gather (dt)
+    {
+        const p = this.player;
+        const s = this.inShaft(p.x, p.y);
+        if (s) { p.ardor = Math.min(LIGHT.maxArdor, p.ardor + (s.lens ? LIGHT.lensFill : LIGHT.shaftFill) * dt); }
+        if (this.inFirelight(p.x, p.y))
+        {
+            const trickle = this.temper('banked') ? 8 : TOOLS.embers.trickle;
+            p.ardor = Math.min(LIGHT.maxArdor, p.ardor + trickle * dt);
         }
     }
 

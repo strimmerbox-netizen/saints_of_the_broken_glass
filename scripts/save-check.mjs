@@ -1,6 +1,6 @@
 // Checks saving in the real game with real page reloads: npm run build && npm run save-check
 //   quit mid-fight, close mid-fight, close in the frame after death, close on the reward screen,
-//   close after a reroll, close after an event.
+//   close after a reroll, close after an event, Ardor gathered after a win.
 // Needs a Chromium: set CHROMIUM to its path if Playwright can't find one.
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
@@ -55,6 +55,26 @@ const hold = (h) => inFight((s, h) => { s.f.hazardT = 1e9; s.f.waveIdx = s.f.sch
 
 await page.goto(url);
 await active('Splash');
+
+// Won, then stood in the window light before leaving: the light fills him, and it is kept.
+const ardor = () => inFight(s => Math.round(s.f.player.ardor));
+const winAndGather = async () =>
+{
+    await begin('fight', { scene: 'Fight' });
+    await inFight(s => { const f = s.f; f.player.ardor = 0; f.waveIdx = f.schedule.length; f.pending.length = 0; f.warnings.length = 0; f.enemies.length = 0; });
+    await page.waitForFunction(() => window.__game.scene.getScene('Fight').exitMode);
+    await inFight(s => { const w = s.f.shafts[0]; s.f.player.x = w.x + w.w / 2; s.f.player.y = w.y + w.h / 2; });
+    await page.waitForFunction(() => window.__game.scene.getScene('Fight').f.player.ardor >= 100, null, { timeout: 60000 });
+};
+await winAndGather();
+same('light fills Ardor after a win', await ardor(), 100);
+await inFight(s => { const e = s.arena.exit; s.f.player.x = e.x; s.f.player.y = e.y; });
+await active('Choice');
+same('leaving by the door keeps it', (await slot()).run.ardor, 100);
+await winAndGather();
+await inFight(s => { s.togglePause(); s.saveAndQuit(); });
+await active('Title');
+same('save and quit after a win keeps it', [ (await slot()).run.ardor, (await slot()).run.pending.scene ], [ 100, 'Choice' ]);
 
 await begin('fight', { scene: 'Fight' });
 const waves = await plan();

@@ -122,6 +122,23 @@ describe('fight simulation', () =>
         expect(f.beamFiring).toBe(false);
     });
 
+    it('still fills Ardor from the light after a win, but not away from it', () =>
+    {
+        const f = new Fight({ arena: 'nave', depth: 1, kind: 'fight', build: build(), carry, clock: 0, seed: 3 });
+        f.end('cleared');
+        const s = f.shafts[0];
+        const p = f.player;
+        const rest = { mx: 0, my: 0, aim: 0, beam: true, dash: false, flare: false };
+        p.ardor = 0;
+        p.x = s.x - 200; p.y = s.y - 200;
+        if (!f.inShaft(p.x, p.y)) { f.stroll(1 / 60, rest); }
+        expect(p.ardor).toBe(0);
+        // Doused in the fight: it comes back on its own, then fills him.
+        s.dousedT = 1;
+        for (let i = 0; i < 240; i++) { p.x = s.x + s.w / 2; p.y = s.y + s.h / 2; f.stroll(1 / 60, rest); }
+        expect(p.ardor).toBeGreaterThan(90);
+    });
+
     it('introduces the newest enemy for the depth', () =>
     {
         const f = new Fight({ arena: 'cloister', depth: 5, kind: 'fight', build: build(), carry, clock: 0, seed: 7 });
