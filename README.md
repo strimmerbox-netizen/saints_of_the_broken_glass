@@ -61,7 +61,7 @@ Before a run, Grisaille may say a few lines in the workshop (`src/game/workshop.
 
 ## Finer aim
 
-`?fine=on` makes a thumb's or stick's aim turn slower while it is on a glass enemy, so its edge is easier to hold, and stops aim help from pulling an aim that already strikes something toward its middle (`thumbAim` in `src/aim.js`). The ringers test always has it. Mouse aim doesn't change.
+A thumb's or stick's aim turns slower while it is on a glass enemy, so its edge is easier to hold, and aim help leaves an aim alone once it strikes something (`thumbAim` in `src/aim.js`). `?fine=off` takes that away, except in the Carillon tests. Mouse aim doesn't change.
 
 ## Floating lens
 
