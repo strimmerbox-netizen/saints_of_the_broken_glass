@@ -1089,7 +1089,7 @@ export class Fight
             const a = p.aim + (i - (T.count - 1) / 2) * T.spread;
             this.shots.push({ x: p.x, y: p.y, dx: Math.cos(a), dy: Math.sin(a), dist: 0, pierce: this.temper('keen') ? 1 : 0, hit: new Set() });
         }
-        this.fx('shot');
+        this.fx('shards');
     }
 
     updateFires (dt)
@@ -1185,7 +1185,7 @@ export class Fight
             const dy = p.y - m.y;
             const d = Math.hypot(dx, dy);
             if (d < LIGHT.motePickupRadius) { m.x += dx / (d || 1) * 520 * dt; m.y += dy / (d || 1) * 520 * dt; }
-            if (d < p.r + 6) { p.ardor = Math.min(LIGHT.maxArdor, p.ardor + m.value); this.fx('mote'); this.motes.splice(i, 1); continue; }
+            if (d < p.r + 6) { p.ardor = Math.min(LIGHT.maxArdor, p.ardor + m.value); this.fx('pickup'); this.motes.splice(i, 1); continue; }
             if (m.life <= 0) { this.motes.splice(i, 1); }
         }
         for (let i = this.pickups.length - 1; i >= 0; i--)
