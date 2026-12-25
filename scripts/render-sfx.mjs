@@ -34,12 +34,11 @@ const SOURCES = {
     window: ESC('2-112213-A-39'), paneA: ESC('2-173559-A-39'), paneB: ESC('2-173607-A-39'), paneC: ESC('2-173618-A-39'),
     burst: ESC('3-203371-A-39'), smallA: ESC('3-203373-A-39'), smallB: ESC('3-203375-A-39'), bottle: ESC('4-212698-A-39'),
     glassA: ESC('5-233605-A-39'), glassB: ESC('5-233607-A-39'), gravel: ESC('4-117627-A-25'), steps: ESC('1-155858-E-25'),
-    creak: ESC('3-103401-A-33'), wind: ESC('1-29532-A-16'), fire: ESC('5-186924-A-12'),
+    wind: ESC('1-29532-A-16'), fire: ESC('5-186924-A-12'),
     plateA: KIT('material-hits/hit-plate-heavy-1'), plateB: KIT('material-hits/hit-plate-heavy-3'), plateC: KIT('material-hits/hit-plate-heavy-5'),
     air: KIT('air-whooshes/whoosh-air-2'), airB: KIT('air-whooshes/whoosh-air-1'),
     drum: VCSL(DR + 'Bass Drum 1/BDrumNew_hit_v7_rr1_Sum.wav'), drumSoft: VCSL(DR + 'Bass Drum 1/BDrumNew_hit_v5_rr1_Sum.wav'),
     skin: VCSL(DR + 'Frame Drum/HDrumL_HitMuted_v3_rr1_Sum.wav'), skinB: VCSL(DR + 'Frame Drum/HDrumS_HitMuted_v3_rr1_Sum.wav'),
-    rub: VCSL(DR + 'Bass Drum 2/bassdrum_rub10.wav'),
     anvil: VCSL(ST + 'Anvil/Anvil_Hit3_v3_rr1_Mid.wav'), brake: VCSL(ST + 'Brake Drum/BrakeDrum1_YarnM_v3_rr1_Mid.wav'),
     chime: VCSL(ST + 'Tubular Bells 1/chimes_D3_ff_rr1.wav'), chimeSoft: VCSL(ST + 'Tubular Bells 2/TB_hit_D4_v2_1.wav'),
     gong: VCSL(ST + 'Gong 1/gong_f.wav'), gongLoud: VCSL(ST + 'Gong 1/gong_fff.wav'),
@@ -298,8 +297,18 @@ const MAKE = {
     shot () { const o = make(0.4); lay(o, 'airB', 0, 0.8, { from: 0.2, hit: false, len: 0.3, rate: 1.4, fadeIn: 0.01, fadeOut: 0.12 }); lay(o, 'smallB', 0, 0.35, { from: 0.6, len: 0.08, rate: 0.7, low: 4500 }); return finish(room(o, 0.08, 0.7)); },
     impact () { const o = make(1); lay(o, 'skin', 0, 0.9, { rate: 0.75 }); lay(o, 'plateB', 0, 0.7, { rate: 0.7, low: 3500 }); lay(o, 'drumSoft', 0, 0.6, { rate: 1.6, len: 0.5, fadeOut: 0.25 }); rubble(o, 0.04, 9, 0.35, 0.4); return finish(room(o, 0.16, 1.2, 2400)); },
     toll () { const o = make(3); lay(o, 'chimeSoft', 0, 0.8, { rate: 0.5, len: 1.5, low: 1800, fadeOut: 2 }); return finish(room(o, 0.3, 2.4), { fade: 0.6 }); },
-    // The Effigy reaching: old wood and iron taking a load.
-    grasp () { const o = make(1.2); lay(o, 'creak', 0, 0.8, { from: 0.4, len: 0.7, rate: 0.6, low: 2200, fadeIn: 0.05, fadeOut: 0.4 }); rubble(o, 0.1, 6, 0.5, 0.25); return finish(room(o, 0.18, 1.4, 2200)); },
+    // A Lapsed reaching for him: its robe drags in air, and the glass strains, cracking faster and
+    // faster until it grabs. No held note anywhere: a creaking door slowed down here came out as a trumpet.
+    grasp ()
+    {
+        const o = make(1.1);
+        lay(o, 'air', 0, 0.55, { from: 0.17, hit: false, len: 0.44, rate: 0.8, low: 3800, fadeIn: 0.04, fadeOut: 0.1, back: true });
+        lay(o, 'wind', 0, 0.3, { from: 1, hit: false, len: 0.5, rate: 0.8, low: 2600, fadeIn: 0.2, fadeOut: 0.3 });
+        [ [ 0, 'glassA', 0.44 ], [ 0.17, 'smallB', 0.43 ], [ 0.3, 'paneB', 1.68 ], [ 0.4, 'glassA', 0.44 ], [ 0.47, 'smallB', 0.6 ], [ 0.52, 'glassB', 0.54 ] ]
+            .forEach(([ t, name, from ], i) => lay(o, name, t, 0.4 + 0.08 * i, { from, len: 0.07, rate: 0.62 + 0.03 * i, low: 5000, high: 350, fadeOut: 0.06 }));
+        rubble(o, 0.05, 8, 0.45, 0.25);
+        return finish(room(o, 0.14, 1, 2600));
+    },
     chime () { const o = make(2); lay(o, 'wine', 0, 0.7, { from: 5, hit: false, len: 1.2, rate: 0.75, fadeIn: 0.12, fadeOut: 1.2 }); settle(o, 0.05, 0.12, { len: 0.6 }); return finish(room(o, 0.4, 2.2), { fade: 0.5 }); },
     spit () { const o = make(0.7); lay(o, 'skinB', 0, 0.8, { rate: 0.75, low: 1400 }); lay(o, 'airB', 0, 0.5, { from: 0.25, hit: false, len: 0.25, rate: 0.7, fadeIn: 0.01, fadeOut: 0.2 }); lay(o, 'fire', 0.03, 0.3, { from: 2, hit: false, len: 0.35, low: 3000, fadeOut: 0.3 }); return finish(room(o, 0.12, 1)); },
     // Menus: a fingertip on wood, and a knuckle on the same wood with the room behind it.
@@ -321,7 +330,17 @@ const MAKE = {
         return finish(room(o, 0.4, 3), { fade: 0.4 });
     },
     hiss () { const o = make(1.1); lay(o, 'wind', 0, 0.8, { from: 1.5, hit: false, len: 1, low: 5000, fadeIn: 0.25, fadeOut: 0.6 }); return finish(room(o, 0.15, 1.2)); },
-    charge () { const o = make(1.1); lay(o, 'rub', 0, 0.9, { from: 0.1, hit: false, len: 1.4, rate: 1.5, fadeIn: 0.1, fadeOut: 0.3 }); lay(o, 'creak', 0, 0.4, { from: 1.2, len: 0.5, rate: 0.55, low: 1800, fadeIn: 0.08, fadeOut: 0.3 }); rubble(o, 0, 10, 0.8, 0.35); return finish(room(o, 0.15, 1.2)); },
+    // The Censer Bearer throws itself forward: a blow, a rush of air and fire, and its iron rattling.
+    charge ()
+    {
+        const o = make(1.1);
+        lay(o, 'skin', 0, 0.6, { rate: 0.8, low: 1500 });
+        lay(o, 'air', 0, 0.9, { from: 0.17, hit: false, len: 0.44, rate: 0.72, fadeIn: 0.05, fadeOut: 0.3 });
+        lay(o, 'fire', 0, 0.45, { from: 1, hit: false, len: 0.7, rate: 0.9, low: 3500, fadeIn: 0.05, fadeOut: 0.4 });
+        [ 0.02, 0.13, 0.22, 0.34, 0.43 ].forEach((t, i) => lay(o, [ 'plateA', 'plateB', 'plateC' ][i % 3], t, 0.35 - 0.04 * i, { len: 0.09, rate: 0.95 + 0.06 * (i % 2), low: 4500, high: 400, fadeOut: 0.06 }));
+        rubble(o, 0, 10, 0.6, 0.3);
+        return finish(room(o, 0.15, 1.2));
+    },
     warp () { const o = make(1.8); lay(o, 'swell', 0, 0.6, { from: 0.6, hit: false, len: 1.1, rate: 0.9, low: 4000, fadeIn: 0.4, fadeOut: 0.25 }); lay(o, 'wine', 0, 0.35, { from: 6, hit: false, len: 0.8, rate: 0.5 * HALF, fadeIn: 0.5, fadeOut: 0.4 }); lay(o, 'air', 0.9, 0.5, { from: 0.16, hit: false, len: 0.45, rate: 0.8, fadeOut: 0.3 }); return finish(room(o, 0.4, 2.2)); },
     slam () { const o = make(2.6); lay(o, 'drum', 0, 1, { rate: 1.3, fadeOut: 0.6 }); lay(o, 'skin', 0, 0.8, { rate: 0.6 }); lay(o, 'plateC', 0, 0.9, { rate: 0.5, low: 3500, fadeOut: 0.3 }); rubble(o, 0.05, 45, 1.3, 0.7, 0.7, 5500); return finish(room(o, 0.28, 2.2, 2200)); },
     // The low bell alone is lost in the organ and on a phone, so the clapper's clang and the air
