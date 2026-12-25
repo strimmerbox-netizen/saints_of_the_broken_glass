@@ -5,7 +5,7 @@ import { SplashScene, TitleScene, NewRunScene, SavesScene, OptionsScene, Credits
 import { WorkshopScene, TALK_PREVIEW } from './workshop.js';
 import { FightScene } from './FightScene.js';
 import { RES } from './res.js';
-import { START, BEND, MIRRORS, STEADY, FINER, PUSH } from './room.js';
+import { START, BEND, MIRRORS, STEADY, FINER, PUSH, TEST_LENS } from './room.js';
 import { practiceRun } from '../sim/practice.js';
 import { loadFonts } from './fonts.js';
 import { claimTester, startTracking, track } from '../track/track.js';
@@ -14,7 +14,7 @@ import { loadSettings } from './settings.js';
 // Only for someone who came in through a tester link. The switches go on every record.
 if (claimTester())
 {
-    startTracking({ version: __VERSION__, build: __BUILD__, switch_bend: BEND || 'default', switch_mirrors: MIRRORS || 'default', switch_steady: STEADY ? 'on' : 'default', switch_fine: FINER ? 'on' : 'default', switch_push: PUSH ? 'on' : 'default' });
+    startTracking({ version: __VERSION__, build: __BUILD__, switch_bend: BEND || 'default', switch_mirrors: MIRRORS || 'default', switch_steady: STEADY ? 'on' : 'default', switch_fine: FINER ? 'on' : 'default', switch_push: PUSH ? 'on' : 'default', switch_lens: TEST_LENS || 'default' });
     const s = loadSettings();
     track('session_started', { start: START || 'title', browser: navigator.userAgent, screen: `${screen.width}x${screen.height}`, pixel_ratio: devicePixelRatio, touch_screen: navigator.maxTouchPoints > 0, aim_help: s.assist, beam_stays_on: s.beamToggle, touch_side: s.touchSide, sound: s.volAll });
 }
@@ -39,7 +39,7 @@ const game = new Phaser.Game({
     // live audio streams at once can crackle on Android.
     audio: { noAudio: true },
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, fullscreenTarget: 'wrap' },
-    callbacks: { preBoot: (g) => { if (START) { g.registry.set('run', practiceRun(START)); } } },
+    callbacks: { preBoot: (g) => { if (START) { g.registry.set('run', practiceRun(START, TEST_LENS || 'clear')); } } },
     scene: scenes
 });
 
