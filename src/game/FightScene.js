@@ -6,13 +6,13 @@ import { W, H, WALL, PLAYER, LIGHT, ENEMIES, ARENAS, SAINTS, PANES, ROUNDELS, TO
 import * as R from '../sim/run.js';
 import { practiceRun } from '../sim/practice.js';
 import { LIT, Lit, preloadLit } from './lit.js';
-import { BEND, MIRRORS, STEADY, PUSH, START, Room, zoomOf, roomFor, preloadRooms } from './room.js';
+import { BEND, MIRRORS, STEADY, FINER, PUSH, START, Room, zoomOf, roomFor, preloadRooms } from './room.js';
 import { fitScene, px, py, askAgain, loadBar } from './res.js';
 import { Menu, glassPane, sfxOf, musicOf, bar, fmtTime, drawShape, FONT, UI_FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
 import { Hud, preloadHud } from './hud.js';
 import { Foes, preloadFoes, artKeys } from './foes.js';
 import { Deaths } from './shatter.js';
-import { aimHelp, fineAim, nearMissHelp, aimPoint, raise, bandOf, splitByBand } from '../aim.js';
+import { aimHelp, thumbAim, aimPoint, raise, bandOf, splitByBand } from '../aim.js';
 import { pushAim, ringAt } from '../thumb.js';
 import { depthAt, mirrorLayers } from './depth.js';
 import { RingerTest } from './ringerTest.js';
@@ -318,7 +318,7 @@ export class FightScene extends Phaser.Scene
         }
 
         // Aim assist for thumbs and sticks: nudge toward an enemy close to the aim line.
-        if (assist && this.settings.assist) { aim = this.ringers ? nearMissHelp(this.f.enemies, p, fineAim(this.ringers.men, p, aim), assist) : aimHelp(this.f.enemies, p, aim, assist, STEADY); }
+        if (assist && this.settings.assist) { aim = this.ringers || FINER ? thumbAim(this.f.enemies, p, aim, assist) : aimHelp(this.f.enemies, p, aim, assist, STEADY); }
 
         const len = Math.hypot(mx, my);
         if (len > 1) { mx /= len; my /= len; }
@@ -529,7 +529,7 @@ export class FightScene extends Phaser.Scene
         const n = (v) => `${Math.round(100 * v / (c.dealt || 1))}%`;
         const on = (v) => v ? 'on' : 'off';
         let text = BEND ? `Bent light ${BEND}. Beam damage after a bend ${n(c.bent)}` : `Mirrors ${MIRRORS}. Beam damage after a mirror ${n(c.mirrored)}, after a bend ${n(c.bent)}`;
-        if (this.run.practice) { text = `Double damage after a bend ${on(BEND !== 'off')}, steadier aim ${on(STEADY)}, push to fire ${on(PUSH)}, mirrors ${on(this.f.mirrors.length)}\nBeam damage after a bend ${n(c.bent)}${c.mirrored ? `, after a mirror ${n(c.mirrored)}` : ''}`; }
+        if (this.run.practice) { text = `Double damage after a bend ${on(BEND !== 'off')}, steadier aim ${on(STEADY)}, finer aim ${on(FINER)}, push to fire ${on(PUSH)}, mirrors ${on(this.f.mirrors.length)}\nBeam damage after a bend ${n(c.bent)}${c.mirrored ? `, after a mirror ${n(c.mirrored)}` : ''}`; }
         if (this.ringers) { text = this.ringers.summary(); }
         this.txtTally = this.add.text(W / 2, H / 2 + 60, text, { fontFamily: UI_FONT, fontSize: '20px', color: '#d8cfbd', align: 'center' })
             .setOrigin(0.5).setShadow(0, 2, '#000000', 4, false, true).setDepth(21);

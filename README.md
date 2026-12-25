@@ -59,6 +59,10 @@ Plays the same seeds with mirrors on and off, and with glass bending the beam or
 
 Before a run, Grisaille may say a few lines in the workshop (`src/game/workshop.js`). The lines and when each one plays are in `src/sim/talks.js`: at most one talk after each finished run, and each talk once per save. `?talk=all` shows all of them in a row without touching any save.
 
+## Finer aim
+
+`?fine=on` makes a thumb's or stick's aim turn slower while it is on a glass enemy, so its edge is easier to hold, and stops aim help from pulling an aim that already strikes something toward its middle (`thumbAim` in `src/aim.js`). The ringers test always has it. Mouse aim doesn't change.
+
 ## Floating lens
 
 `?beam=lens` floats the chosen lens in front of Carré on the side he aims at, and the beam leaves from it instead of from his chest pane. Only the drawing changes, not what the beam hits.
@@ -83,7 +87,7 @@ Plays the same seeds with a straight beam, with bends, and with each bonus liste
 
 ## Tester page
 
-`playtest.html` has a switch for bent light, steadier aim, push to fire, the floating lens and mirrors, and starts one fight in the Side Chapel, the Nave, the Chapter House or against the Carillon (`?start=chapel`, `nave`, `chapter`, `ringers` or `boss`). Each is the same fight every time (`src/sim/practice.js`) and is never saved.
+`playtest.html` has a switch for bent light, steadier aim, finer aim, push to fire, the floating lens and mirrors, and starts one fight in the Side Chapel, the Nave, the Chapter House or against the Carillon (`?start=chapel`, `nave`, `chapter`, `ringers` or `boss`). Each is the same fight every time (`src/sim/practice.js`) and is never saved.
 
 ## Play data from testers
 
