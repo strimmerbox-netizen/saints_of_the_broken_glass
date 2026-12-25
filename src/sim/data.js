@@ -43,7 +43,9 @@ export const LIGHT = {
 export const LENSES = {
     clear: { name: 'Clear Lens', text: 'The plain beam. Bends four times through glass and reaches far.' },
     burning: { name: 'Burning Glass', text: 'A narrow beam that bends twice. It gets hotter the longer it stays on one enemy, up to double damage after 2 seconds.', bends: 2, rampMin: 0.7, rampMax: 2, rampTime: 2 },
-    prism: { name: 'Prism', text: 'Splits into three shorter beams that fan out. Each deals less, so it suits crowds.', count: 3, spreadDeg: 11, dpsMul: 0.45, lenMul: 0.55 }
+    prism: { name: 'Prism', text: 'Splits into three shorter beams that fan out. Each deals less, so it suits crowds.', count: 3, spreadDeg: 11, dpsMul: 0.45, lenMul: 0.55 },
+    // A test, only reached with ?lens=shutter (shutter.js). least: with less than this in the lens when the light runs out, the shot is a dim one.
+    shutter: { name: 'Shutter', text: 'Hold to fill the lens, then let go. All the light leaves in one shot.', damage: 60, fillTime: 1, rest: 0.25, least: 0.25, knock: 60, show: 0.18 }
 };
 
 export const STATUS = {

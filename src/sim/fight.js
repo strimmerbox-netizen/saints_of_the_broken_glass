@@ -3,6 +3,7 @@
 import { makeRng } from '../rng.js';
 import { traceBeam } from '../beam.js';
 import { pushCircleFromCircle, pushCircleFromSegment, pointInPolygon, nearestOnPolygon, containCircleInPolygon, pushCircleFromPolygon } from '../geom.js';
+import { updateShutter } from './shutter.js';
 import { W, H, WALL, VIEW, PLAYER, LIGHT, STATUS, TOOLS, LENSES, ENEMIES, ARENAS, DEPTH_POOL, FIGHT, PANES, LINES, clockLevel } from './data.js';
 
 export const STEP = 1 / 60;
@@ -49,7 +50,8 @@ export class Fight
             speed: PLAYER.speed * (1 + 0.06 * pil),
             dashT: 0, dashCd: 0, dashDx: 1, dashDy: 0, invuln: 0, hurtFlash: 0,
             slowT: 0, pushX: 0, pushY: 0, flareCd: 0, toolT: 0, beamLocked: false, brimT: 0, burnT: 0, burnId: null, aim: -Math.PI / 2,
-            beamHeld: 0, pulseT: 0, haloCd: 0, emberA: 0, trail: []
+            beamHeld: 0, pulseT: 0, haloCd: 0, emberA: 0, trail: [],
+            filling: false, fill: 0, fillDim: false, fillBrim: false, fillFrom: 0, shutT: 0      // the Shutter lens
         };
         if (this.arenaId === 'tower') { this.player.y = this.H - 120; }
 
@@ -75,6 +77,10 @@ export class Fight
         this.beamTrace = null;
         this.beamTraces = [];
         this.beamFiring = false;
+        this.shutter = this.build.lens === 'shutter';
+        this.shot = null;      // the Shutter's shot while it shows
+        this.pealTrace = null;
+        this.shotLog = [];
         this.lastToll = -99;
         this.reflectGate = 0;
         this.contact = new Map();
@@ -148,6 +154,7 @@ export class Fight
     makeSchedule ()
     {
         if (this.kind === 'boss') { return []; }
+        if (this.opts.waves) { return this.opts.waves.map(w => ({ ...w })); }      // a set-up practice fight
         const pool = DEPTH_POOL[Math.min(this.depth, DEPTH_POOL.length - 1)].filter(t => !(this.arena.without || []).includes(t));
         const len = FIGHT.length(this.depth) * (this.arena.tight || 1);
         let budget = FIGHT.budget(this.depth) * this.lvl.count * (this.arena.tight || 1);
@@ -242,6 +249,10 @@ export class Fight
         this.peals.length = 0;
         this.beamDim = false;
         this.beamBrim = false;
+        this.shot = null;
+        this.pealTrace = null;
+        this.player.filling = false;
+        this.player.fill = 0;
         this.player.beamHeld = 0;
         this.player.pulseT = 0;
         this.fx('hum', { level: 0 });
@@ -255,7 +266,7 @@ export class Fight
         while (this.waveIdx < this.schedule.length && this.time >= this.schedule[this.waveIdx].t - FIGHT.spawnWarning)
         {
             const w = this.schedule[this.waveIdx++];
-            const spot = w.type === 'leadspout' ? null : this.spawnSpot();
+            const spot = w.type === 'leadspout' ? null : w.x === undefined ? this.spawnSpot() : w;
             this.warnings.push({ ...w, x: spot ? spot.x : 0, y: spot ? spot.y : 0, t: FIGHT.spawnWarning, total: FIGHT.spawnWarning });
             if (w.type === 'shardling') { this.fx('chime'); }
         }
@@ -268,6 +279,7 @@ export class Fight
             {
                 if (wr.type === 'leadspout') { const s = this.wallSpot(); if (s) { this.pending.push({ type: wr.type, x: s.x, y: s.y }); } continue; }
                 const spread = wr.type === 'shardling' ? 28 : 70;
+                if (wr.exact) { this.pending.push({ type: wr.type, x: wr.x, y: wr.y }); continue; }
                 this.pending.push({ type: wr.type, x: clamp(wr.x + this.rng.range(-spread, spread), 60, this.W - 60), y: clamp(wr.y + this.rng.range(-spread, spread), 60, this.H - 60) });
             }
             this.warnings.splice(i, 1);
@@ -673,6 +685,7 @@ export class Fight
     {
         const p = this.player;
         p.beamLocked = false;
+        if (this.shutter) { updateShutter(this, dt); return; }
         const firing = this.inp.beam && p.dashT <= 0;
         const wasFiring = this.beamFiring;
         this.beamFiring = firing;
@@ -691,24 +704,7 @@ export class Fight
             const tr = traces[0];
             if (!dim) { this.tally.time += dt; }
             // Herald's Gilt: two short gold rays fan out from every bend.
-            if (this.has('heraldsGilt') && !dim)
-            {
-                const G = LIGHT.gildRay;
-                const ro = { ...LIGHT.beam, maxLen: G.len, maxGlassBends: 0, maxTotal: 0 };
-                const world = this.beamWorld();
-                for (const t of traces.slice())
-                {
-                    for (const b of t.bendPts)
-                    {
-                        for (const sg of [ -1, 1 ])
-                        {
-                            const ray = traceBeam(world, b.x, b.y, b.a + sg * G.deg * Math.PI / 180, ro);
-                            ray.ray = true;
-                            traces.push(ray);
-                        }
-                    }
-                }
-            }
+            if (this.has('heraldsGilt') && !dim) { this.gildRays(traces); }
             this.beamTraces = traces;
             this.beamTrace = tr;
             // Burning Glass heats up while the beam stays on the same first enemy.
@@ -751,7 +747,7 @@ export class Fight
                 if (this.reflectGate <= 0)
                 {
                     this.reflectGate = 0.5;
-                    for (const q of reflectPts) { this.glareArea(q.x, q.y, 50); this.rings.push(ring(q.x, q.y, 50, 0.2, 'aurel')); }
+                    for (const q of reflectPts) { this.vanity(q); }
                 }
             }
             if (this.has('bronzePeal'))
@@ -787,6 +783,28 @@ export class Fight
             this.gather(dt);
         }
     }
+
+    gildRays (traces)
+    {
+        const G = LIGHT.gildRay;
+        const ro = { ...LIGHT.beam, maxLen: G.len, maxGlassBends: 0, maxTotal: 0 };
+        const world = this.beamWorld();
+        for (const t of traces.slice())
+        {
+            for (const b of t.bendPts)
+            {
+                for (const sg of [ -1, 1 ])
+                {
+                    const ray = traceBeam(world, b.x, b.y, b.a + sg * G.deg * Math.PI / 180, ro);
+                    ray.ray = true;
+                    traces.push(ray);
+                }
+            }
+        }
+    }
+
+    // Mirror of Vanity: a flash where the beam reflects.
+    vanity (q) { this.glareArea(q.x, q.y, 50); this.rings.push(ring(q.x, q.y, 50, 0.2, 'aurel')); }
 
     // Standing in window light or firelight fills his Ardor.
     gather (dt)

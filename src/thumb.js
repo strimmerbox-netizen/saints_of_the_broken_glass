@@ -26,3 +26,11 @@ export function pushAim (t, was, w, h)
     const aim = Math.atan2(dy, dx);
     return { aim, fire: d > ringAt(t.ox, t.oy, aim, w, h) * (was ? BACK : 1) };
 }
+
+// For a lens that fires when the thumb lifts: where it aimed `back` ms before now, from a log of { t, aim }, oldest first.
+export function liftAim (log, now, back = 80)
+{
+    if (!log.length) { return null; }
+    for (let i = log.length - 1; i >= 0; i--) { if (log[i].t <= now - back) { return log[i].aim; } }
+    return log[0].aim;
+}

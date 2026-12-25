@@ -3,6 +3,7 @@
 // closes on the same picture.
 import Phaser from 'phaser';
 import { W, H, TOOLS, LENSES } from '../sim/data.js';
+import { TEST_LENS } from './room.js';
 import * as R from '../sim/run.js';
 import { Menu, glassPane, sfxOf, musicOf, fmtTime, FONT, TITLE_FONT, CAPS_FONT, INK, DIM } from './ui.js';
 import { fitScene, loadBar } from './res.js';
@@ -440,6 +441,7 @@ export class NewRunScene extends MenuScreen
             track('run_started', runState(this.run));
             this.scene.start('Map');
         };
+        if (TEST_LENS) { go(TEST_LENS); return; }
         const cols = { clear: 0xe8ebf0, burning: 0xffb060, prism: 0xb8a0ff };
         const items = [ 'clear', 'burning', 'prism' ].map((id, i) => ({ x: 115 + i * 360, y: 170, w: 330, h: 300, title: LENSES[id].name, body: LENSES[id].text, color: cols[id], onPick: () => go(id) }));
         items.push({ style: 'list', x: W / 2 - 90, y: 520, w: 180, h: 46, size: 24, title: 'Back', onPick: () => this.scene.restart({}) });
