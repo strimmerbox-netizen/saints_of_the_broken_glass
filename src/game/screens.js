@@ -1,6 +1,6 @@
 // Screens outside the fights: title, map, rewards, shop, rest, events and the run summary.
 import Phaser from 'phaser';
-import { W, H, PANES, ROUNDELS, SAINTS, TOOLS, LENSES, ECONOMY, LINES, ARENAS, clockLevel } from '../sim/data.js';
+import { W, H, PANES, ROUNDELS, SAINTS, TOOLS, LENSES, ECONOMY, ARENAS, clockLevel } from '../sim/data.js';
 import * as R from '../sim/run.js';
 import { ROUTES, routeFor } from '../sim/routes.js';
 import { Menu, drawShape, bar, fmtTime, sfxOf, musicOf, FONT, UI_FONT, TITLE_FONT, INK, DIM } from './ui.js';
@@ -567,7 +567,7 @@ export class ChoiceScene extends Screen
         const run = this.run;
         const S = SAINTS[saint];
         if (!R.meta().saints[saint]) { R.updateMeta(m => { m.saints[saint] = true; }); }
-        const line = R.rngFor(run, 'line', run.row).pick(LINES[saint]);
+        const line = R.saintLine(run, saint);
         this.title(`${S.name}, ${S.title}`, `"${line}"`);
         const items = this.cards(options.map(id =>
         {
