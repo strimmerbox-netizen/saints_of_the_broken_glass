@@ -10,17 +10,26 @@ describe('map rules', () =>
 {
     it('every path can reach a rest or a shop right before the last fight', () =>
     {
+        const stops = new Set();
+        let paths = 0;
+        let weighed = 0;
         for (const map of maps)
         {
             const stop = map.length - 3;
-            expect(map[stop].map(nd => nd.type)).toEqual([ 'rest', 'shop', 'rest' ]);
+            const kinds = map[stop].map(nd => nd.type);
+            expect(new Set(kinds).size).toBe(kinds.length);
+            stops.add(kinds.join());
             for (const nd of map[stop - 1])
             {
-                const next = nd.links.map(j => map[stop][j].type);
-                expect(next).toContain('rest');
-                expect(next).toContain('shop');
+                const next = nd.links.map(j => kinds[j]);
+                expect(next.some(t => t === 'rest' || t === 'shop')).toBe(true);
+                paths++;
+                if (next.some(t => t !== 'rest' && t !== 'shop')) { weighed++; }
             }
         }
+        // It varies between runs, and most paths have to give something up for the rest or shop.
+        expect(stops.size).toBeGreaterThan(10);
+        expect(weighed / paths).toBeGreaterThan(0.7);
     });
 
     it('no elite, shop or rest follows one of its own kind', () =>

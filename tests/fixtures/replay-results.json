@@ -647,14 +647,14 @@
   "1000 shardcast random": {
    "won": true,
    "depth": 9,
-   "time": 428.4,
-   "kills": 404,
-   "taken": 89.167,
-   "held": "proclamation sunburst gildedPride mirrorOfVanity",
+   "time": 423.133,
+   "kills": 399,
+   "taken": 98,
+   "held": "proclamation sunburst gildedPride mirrorOfVanity t:splinter",
    "roundels": {
     "pilgrim": 1,
     "candle": 1,
-    "mason": 2
+    "mason": 1
    }
   },
   "8919 embers greedy": {
@@ -673,24 +673,24 @@
   "16838 shardcast aurel": {
    "won": true,
    "depth": 9,
-   "time": 473.567,
-   "kills": 467,
-   "taken": 52.5,
-   "held": "giltEdge heraldsGilt mirrorOfVanity sunburst t:splinter",
+   "time": 534.6,
+   "kills": 536,
+   "taken": 32.467,
+   "held": "greatBell giltEdge heraldsGilt mirrorOfVanity prismPride",
    "roundels": {
-    "lantern": 1
+    "lantern": 1,
+    "pilgrim": 1
    }
   },
   "24757 embers cendre": {
    "won": true,
    "depth": 9,
-   "time": 444.017,
-   "kills": 424,
-   "taken": 102.267,
-   "held": "greatBell giltEdge heraldsGilt proclamation traceryHalo",
+   "time": 504.15,
+   "kills": 523,
+   "taken": 72.267,
+   "held": "greatBell heraldsGilt proclamation giltEdge",
    "roundels": {
-    "pilgrim": 2,
-    "lantern": 1
+    "pilgrim": 1
    }
   },
   "32676 shardcast defensive": {
@@ -707,9 +707,9 @@
   "40595 embers noUpgrade": {
    "won": true,
    "depth": 9,
-   "time": 464.9,
-   "kills": 411,
-   "taken": 53.467,
+   "time": 511.35,
+   "kills": 516,
+   "taken": 86.6,
    "held": "",
    "roundels": {}
   }

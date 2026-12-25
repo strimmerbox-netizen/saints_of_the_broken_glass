@@ -65,9 +65,7 @@ function makeMap (run)
         // Spread the two saints across the first row so the first door is a real choice.
         if (r === 0) { row.forEach((nd, i) => { nd.reward = SAINT_IDS[i % SAINT_IDS.length]; }); }
         else if (r === depths - 1) { row.forEach(nd => { nd.reward = rollReward(rng); }); }
-        // The stop before the last fight: a shop in the middle and a rest on each side, so every
-        // path can reach one or the other before the boss.
-        else if (r === depths - 2) { row.forEach((nd, i) => { nd.type = i === Math.floor(row.length / 2) && row.length > 1 ? 'shop' : 'rest'; }); }
+        else if (r === depths - 2) { rollStop(row, rng, parents, eventsBefore); }
         else { rollRow(row, r, rng, parents, eventsBefore, r === depths - 3); }
         for (const nd of row)
         {
@@ -140,6 +138,25 @@ function rollRow (row, r, rng, parents, eventsBefore, beforeStop)
     }
     // Fights always fit.
     row.forEach((nd, i) => { nd.reward = [ ...SAINT_IDS, 'roundel' ][i % (SAINT_IDS.length + 1)]; });
+}
+
+// The stop before the last fight. The middle room, which every path can reach, is a rest or a
+// shop. The rooms beside it are rolled, and all of them differ, so safety is always there and
+// often costs a fight, an elite or an event. (rollRow keeps shops and rests out of the row before.)
+function rollStop (row, rng, parents, eventsBefore)
+{
+    const middle = Math.floor(row.length / 2);
+    row[middle].type = rng.pick([ 'rest', 'shop' ]);
+    const used = [ row[middle].type ];
+    row.forEach((nd, i) =>
+    {
+        if (i === middle) { return; }
+        nd.type = rng.pick([ 'fight', 'fight', 'elite', 'event', 'rest', 'shop' ].filter(t => !used.includes(t)
+            && !(t === 'elite' && parents[i].some(p => p.type === 'elite'))
+            && !(t === 'event' && eventsBefore[i] >= EVENTS.length)));
+        if (nd.type === 'fight') { nd.reward = rollReward(rng); }
+        used.push(nd.type);
+    });
 }
 
 export function reachable (run)
