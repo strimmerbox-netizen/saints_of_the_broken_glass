@@ -1862,7 +1862,7 @@ export function shieldSeg (e)
 }
 
 // True when a hit travelling (dx, dy) strikes the shield side.
-function facingHit (e, dx, dy)
+export function facingHit (e, dx, dy)
 {
     return Math.cos(e.facing) * dx + Math.sin(e.facing) * dy < -0.5;
 }

@@ -56,6 +56,30 @@ describe('the Shutter', () =>
         expect(f.shotLog[0].bent).toBe(true);
     });
 
+    it('reaches to the sides only when full, and not behind him', () =>
+    {
+        const foes = [ [ 'hollow', 200, 42 ], [ 'hollow', 300, -44 ], [ 'hollow', 250, 90 ], [ 'hollow', -40, 10 ] ];
+        const { f, out } = stage(80, foes);
+        still(f, hold, 1.1, out);
+        f.step(1 / 60, idle);
+        expect(out.map(e => Math.round(1000 - e.hp))).toEqual([ 60, 60, 0, 0 ]);
+        const half = stage(80, foes);
+        still(half.f, hold, 0.5, half.out);
+        half.f.step(1 / 60, idle);
+        expect(half.out.map(e => Math.round(1000 - e.hp))).toEqual([ 0, 0, 0, 0 ]);
+    });
+
+    it('does not reach round a pillar or through a raised shield', () =>
+    {
+        const { f, p, out } = stage(80, [ [ 'hollow', 200, 45 ], [ 'effigy', 300, -45 ] ]);
+        f.pillars = [ { x: p.x + 200, y: p.y + 20, r: 8 } ];
+        out[1].facing = Math.PI;
+        still(f, hold, 1.1, out);
+        out[1].facing = Math.PI;
+        f.step(1 / 60, idle);
+        expect(out.map(e => e.hp)).toEqual([ 1000, 1000 ]);
+    });
+
     it('fires a weaker shot when let go early', () =>
     {
         const { f, out } = stage(80, [ [ 'hollow', 200, 0 ] ]);

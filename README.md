@@ -87,7 +87,7 @@ Glass bends the beam more the further from its center it is struck: not at all w
 
 ## Shutter lens test
 
-`?lens=shutter` swaps the lens for the Shutter (`src/sim/shutter.js`) in new runs and practice fights. Hold to fill it for up to a second, then let go and all the light leaves in one shot along the beam's usual path: 60 damage when full, double after a bend. Less light in the lens means a weaker shot. Filling costs 20 Ardor a second and stops when the lens is full, and there is a quarter second before it can fill again. A dash keeps what is in it. The aim line shows the whole path with a ring around everything the shot would hit. On a phone the shot uses the aim from just before the thumb lifts. A practice fight ends with the shot numbers.
+`?lens=shutter` swaps the lens for the Shutter (`src/sim/shutter.js`) in new runs and practice fights. Hold to fill it for up to a second, then let go and all the light leaves in one shot along the beam's usual path: 60 damage when full, double after a bend. A full shot is wide: it also hits what stands within 34 units of its path, and a half full one only a quarter of that. Less light in the lens means a weaker shot. Filling costs 20 Ardor a second and stops when the lens is full, and there is a quarter second before it can fill again. A dash keeps what is in it. The aim line shows the whole path with a ring around everything the shot would hit. On a phone the shot uses the aim from just before the thumb lifts. A practice fight ends with the shot numbers.
 
 Three set-up fights compare lenses: `?start=lined`, `scattered` and `guarded` (glass in front of stone).
 
