@@ -1,5 +1,5 @@
 // Plays one fight from the run: reads input, steps the shared simulation and draws it.
-import { FLOAT_LENS, NEAR, along, drawLens, drawShutter, lensSpan } from './focus.js';
+import { FLOAT_LENS, NEAR, along, drawLens, drawShutter, lensDepth, lensSpan } from './focus.js';
 import Phaser from 'phaser';
 import { Fight, STEP, shieldSeg } from '../sim/fight.js';
 import { W, H, WALL, PLAYER, LIGHT, ENEMIES, ARENAS, SAINTS, PANES, ROUNDELS, TOOLS, clockLevel } from '../sim/data.js';
@@ -937,11 +937,11 @@ export class FightScene extends Phaser.Scene
         const traces = f.beamFiring && f.beamTraces && f.beamTraces.length ? f.beamTraces : f.beamShape(this.aimDim());
         const pts = (traces.find(q => !q.ray) || traces[0]).points;
         const len = pts.length > 1 ? Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) : NEAR;
-        const at = lensSpan(len).at;
+        const at = lensSpan(len, p.aim).at;
         const power = f.shutter && !f.shot ? 0.6 * p.fill : !f.beamFiring ? 0 : f.beamDim ? 0.4 : 1;
-        this.lens = { x: p.x + Math.cos(p.aim) * at, y: p.y + Math.sin(p.aim) * at - lift, power };
-        // Between him and the wall when he aims up the room, between him and us otherwise.
-        this.gLens.setDepth(this.lit.sprite.depth + (Math.sin(p.aim) < -0.1 ? -0.0003 : 0.0003));
+        this.lens = { x: p.x + Math.cos(p.aim) * at, y: p.y + Math.sin(p.aim) * at - lift, at, power };
+        // His sprite is only moved after this, so its own depth is still last frame's.
+        this.gLens.setDepth(lensDepth(depthAt(p.y, f.H, p.x, f.arena.layers), p.aim));
         const c = this.lit.chest(p);
         const feed = 0.15 + 0.7 * power;
         this.gLens.lineStyle(7, C.beamGlow, 0.25 * feed).lineBetween(c.x, c.y, this.lens.x, this.lens.y);
@@ -1101,7 +1101,7 @@ export class FightScene extends Phaser.Scene
         {
             if (i || !this.lens) { beamLine(pts[i], pts[i + 1], w, c, alpha); return; }
             const len = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-            const span = lensSpan(len);
+            const span = lensSpan(len, p.aim);
             const cut = along(pts[0], pts[1], span.near);
             const [ u, v ] = raise([ along(pts[0], pts[1], span.at), cut ], lift);
             this.gLens.lineStyle(w, c, alpha).lineBetween(u.x, u.y, v.x, v.y);

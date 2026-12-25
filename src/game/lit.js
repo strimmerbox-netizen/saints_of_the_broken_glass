@@ -312,7 +312,7 @@ export class Lit
                     const y = pts[i].y + (pts[i + 1].y - pts[i].y) * d / len;
                     this.pool(x, y + lift, 110 * Math.sqrt(k), ctx.beamCol, 0.22 * k);
                     // The floating lens has its own glow; this one would wash it out.
-                    if (i || !ctx.lens || d > 68) { this.glow(x, y, 34 * Math.sqrt(k), ctx.beamCol, 0.35 * k); }
+                    if (i || !ctx.lens || d > ctx.lens.at + 20) { this.glow(x, y, 34 * Math.sqrt(k), ctx.beamCol, 0.35 * k); }
                 }
             }
             const end = pts[pts.length - 1];
