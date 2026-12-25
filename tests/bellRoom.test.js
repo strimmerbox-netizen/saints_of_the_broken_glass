@@ -1,4 +1,4 @@
-// Phase 1 of the Carillon on its own (?start=ringers): the arena bellGrey in src/sim/data.js.
+// The Carillon one phase at a time (?start=ringers and ropes): the arenas bellGrey and bellRopes in src/sim/data.js.
 import { describe, it, expect } from 'vitest';
 import { Fight, STEP } from '../src/sim/fight.js';
 import { fightOptions } from '../src/sim/run.js';
@@ -58,7 +58,7 @@ describe('the bell room test', () =>
         expect(f.enemies).toHaveLength(1);
         expect(f.enemies[0].r).toBe(ENEMIES.carillon.radius);
         expect([ f.enemies[0].x, f.enemies[0].y ]).toEqual([ f.W / 2, 150 ]);
-        for (const [ id, a ] of Object.entries(ARENAS)) { if (id !== 'bellGrey') { expect(a.ringers || a.hatch || a.onlyPhase1 || a.boss).toBeFalsy(); } }
+        for (const [ id, a ] of Object.entries(ARENAS)) { if (![ 'bellGrey', 'bellRopes' ].includes(id)) { expect(a.ringers || a.hatch || a.lastPhase || a.boss || a.stair || a.lapsedR || a.startHp || a.ropeReach).toBeFalsy(); } }
     });
 
     it('does twice the damage after a bend, and no more than the ordinary beam without one', () =>
@@ -177,6 +177,88 @@ describe('the bell room test', () =>
         }
         f.damage(bell, 1e6, 'beam', 1, 0, 0);
         for (let i = 0; i < 60 * 5 && !f.over; i++) { f.step(STEP, still); }
+        expect(f.over).toBe('cleared');
+    });
+});
+
+describe('the phase 2 test', () =>
+{
+    const start = (over = {}) => { const o = fightOptions(practiceRun('ropes')); return new Fight({ ...o, bendBonus: LIGHT.bendBonus, ...over }); };
+    const run = (f, s, each = () => {}) => { for (let i = 0; i < 60 * s; i++) { f.player.integrity = f.player.maxIntegrity; f.step(STEP, still); each(f); } };
+    // Straight to phase 2.
+    const lit = () => { const f = start(); const { bell, men } = parts(f); bell.hp = bell.maxHp * 0.65; f.step(STEP, still); return { f, bell, men }; };
+    const glass = (f) => f.enemies.filter(e => !e.boss && !e.dead);
+
+    it('begins in phase 1, just before the ropes catch fire', () =>
+    {
+        const f = start();
+        const { bell, men } = parts(f);
+        expect(men).toHaveLength(3);
+        expect(bell.hp / bell.maxHp).toBeCloseTo(0.7, 5);
+        run(f, 5);
+        expect(bell.phase).toBe(1);
+        expect(bell.ropes).toBe(null);
+    });
+
+    it('lets the ringers go, and then they walk, grab and break like any Lapsed', () =>
+    {
+        const { f, bell, men } = lit();
+        expect(bell.phase).toBe(2);
+        expect(men.every(e => !e.ringer && e.r === 28)).toBe(true);
+        const was = men.map(e => [ e.x, e.y ]);
+        run(f, 2);
+        men.forEach((e, i) => expect(Math.hypot(e.x - was[i][0], e.y - was[i][1])).toBeGreaterThan(40));
+        f.damage(men[0], 1e4, 'beam', 1, 0, 0);
+        expect(men[0].dead).toBe(true);
+    });
+
+    it('sends every later Lapsed up the stair, and at once when no glass is left', () =>
+    {
+        const { f, bell } = lit();
+        const seen = new Set(glass(f).map(e => e.id));
+        const spots = [];
+        run(f, 20, () => { for (const e of glass(f)) { if (!seen.has(e.id)) { seen.add(e.id); spots.push([ e.x, e.y ]); } } });
+        expect(spots.length).toBeGreaterThanOrEqual(8);
+        for (const [ x, y ] of spots) { expect(Math.hypot(x - 485, y - 300)).toBeLessThan(40); }
+        while (f.warnings.length || f.pending.length) { f.step(STEP, still); }
+        for (const e of glass(f)) { f.damage(e, 1e4, 'beam', 1, 0, 0); }
+        bell.crowdT = 8;
+        run(f, 1.2);
+        expect(glass(f).length).toBeGreaterThan(0);
+    });
+
+    it('starts the rope on the far side of the bell, and takes it all the way around', () =>
+    {
+        const { f, bell } = lit();
+        const p = f.player;
+        const away = Math.atan2(bell.y - p.y, bell.x - p.x);
+        expect(Math.cos(bell.ropes[0] - away)).toBeGreaterThan(0.99);
+        const seen = new Set();
+        run(f, 15, () => seen.add(Math.floor(((bell.ropes[0] % 6.2832) + 6.2832) % 6.2832)));
+        expect(seen.size).toBe(7);
+        expect(f.stats.hurtBy['Burning bell rope']).toBeGreaterThan(0);
+    });
+
+    it('brings the Lapsed around the hatch to him, from the stair to every side', () =>
+    {
+        for (const [ x, y ] of [ [ 832, 655 ], [ 1200, 800 ], [ 1060, 540 ], [ 832, 425 ] ])
+        {
+            const { f, bell, men } = lit();
+            for (const m of men) { m.dead = true; }
+            bell.crowdT = 99;
+            const e = f.spawn('hollow', 485, 300); e.r = 28;
+            let least = Infinity;
+            run(f, 24, () => { f.player.x = x; f.player.y = y; bell.crowdT = 99; least = Math.min(least, Math.hypot(e.x - f.player.x, e.y - f.player.y)); });
+            expect(least).toBeLessThan(60);
+        }
+    });
+
+    it('stays in phase 2 until the bell breaks, and then ends as a win', () =>
+    {
+        const { f, bell } = lit();
+        for (const share of [ 0.3, 0.05 ]) { bell.hp = bell.maxHp * share; run(f, 3); expect(bell.phase).toBe(2); expect(bell.ropes).toHaveLength(1); }
+        f.damage(bell, 1e6, 'beam', 1, 0, 0);
+        run(f, 5);
         expect(f.over).toBe('cleared');
     });
 });
