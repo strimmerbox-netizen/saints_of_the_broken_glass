@@ -44,7 +44,9 @@ export const SFX = {
     heal: { n: 1, loud: -25, gap: 0.2 },
     bossfall: { n: 1, loud: -18, gap: 1, duck: 1.6 },
     // The beam itself: one long loop whose volume follows the beam.
-    hum: { n: 1, loud: -30, gap: 0, loop: true }
+    hum: { n: 1, loud: -30, gap: 0, loop: true },
+    // The Shutter lens letting go, about once a second, so well below Flare.
+    shutter: { n: 1, loud: -23, gap: 0.1, duck: 0.2 }
 };
 
 export const SFX_FILES = 'audio/sfx/';

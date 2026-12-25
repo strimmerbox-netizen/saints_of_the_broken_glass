@@ -4,7 +4,8 @@
 //   npm run render-sfx -- /tmp/out   also keeps the wavs there
 //
 // The recordings are all public domain (CC0). They are listed in SOURCES below and credited in
-// public/audio/sfx/CREDITS.md. They are fetched once into node_modules/.cache/grisaille-sfx.
+// public/audio/sfx/CREDITS.md. They are fetched once into node_modules/.cache/grisaille-sfx, except
+// the few that John picked himself, which are kept in scripts/recordings.
 //
 // The rules: nothing beeps. Every sound starts from something that was really hit, broken, rubbed
 // or blown. Slowing a recording makes the thing sound bigger. Everything sits in the same stone room.
@@ -43,6 +44,7 @@ const SOURCES = {
     chime: VCSL(ST + 'Tubular Bells 1/chimes_D3_ff_rr1.wav'), chimeSoft: VCSL(ST + 'Tubular Bells 2/TB_hit_D4_v2_1.wav'),
     gong: VCSL(ST + 'Gong 1/gong_f.wav'), gongLoud: VCSL(ST + 'Gong 1/gong_fff.wav'),
     swell: VCSL(ST + 'Suspended Cymbal 1/susCymb1_cresc_2s.wav'),
+    flashPowder: 'scripts/recordings/flash-powder.flac',
     wine: VCSL(WG + 'Sustains/Fast/glass4_D5_Fast_1_Main.wav'), wineLow: VCSL(WG + 'Sustains/Fast/glass1_D#4_Fast_1_main.wav')
 };
 
@@ -51,8 +53,9 @@ mkdirSync(cache, { recursive: true });
 const S = {};
 async function fetchSource (name)
 {
-    const file = `${cache}/${name}.wav`;
-    if (!existsSync(file))
+    const kept = !SOURCES[name].startsWith('https:');
+    const file = kept ? SOURCES[name] : `${cache}/${name}.wav`;
+    if (!kept && !existsSync(file))
     {
         const r = await fetch(SOURCES[name]).catch(() => null);
         if (r && r.ok) { writeFileSync(`${file}.part`, Buffer.from(await r.arrayBuffer())); }
@@ -292,6 +295,8 @@ const MAKE = {
         return finish(room(o, 0.35, 2.4), { fade: 0.5 });
     },
     flareWeak () { const o = make(1); lay(o, 'drumSoft', 0, 0.9, { rate: 1.5, len: 0.8, fadeOut: 0.4 }); lay(o, 'airB', 0, 0.5, { from: 0.25, hit: false, len: 0.3, rate: 0.7, fadeIn: 0.01, fadeOut: 0.3 }); return finish(room(o, 0.2)); },
+    // An old camera going off: the shutter snaps, then the flash powder catches. The recording starts with half a second of quiet.
+    shutter () { const o = make(1.2); lay(o, 'flashPowder', 0, 1, { from: 0.568, hit: false, len: 1.15, fadeOut: 0.6 }); return finish(room(o, 0.12)); },
     // Light gathered: one splinter touching stone. Meant to be barely there.
     mote (i) { const o = make(0.5); lay(o, 'window', 0, 0.7, { from: [ 3.71, 4.69 ][i], len: 0.14, rate: 0.8, low: 5000, high: 500, fadeOut: 0.12 }); return finish(room(o, 0.3, 1.2)); },
     shot () { const o = make(0.4); lay(o, 'airB', 0, 0.8, { from: 0.2, hit: false, len: 0.3, rate: 1.4, fadeIn: 0.01, fadeOut: 0.12 }); lay(o, 'smallB', 0, 0.35, { from: 0.6, len: 0.08, rate: 0.7, low: 4500 }); return finish(room(o, 0.08, 0.7)); },

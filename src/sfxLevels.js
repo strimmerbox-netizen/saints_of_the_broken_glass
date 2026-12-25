@@ -31,5 +31,6 @@ export const LEVELS = {
     bell: 0.3116,
     heal: 0.0950,
     bossfall: 0.4203,
-    hum: 0.0720
+    hum: 0.0720,
+    shutter: 0.3101
 };
