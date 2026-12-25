@@ -364,9 +364,11 @@ export class FightScene extends Phaser.Scene
         this.scene.start('Title');
     }
 
-    // Writes his health to the save, so closing the page can't undo the damage taken.
+    // Writes his health to the save, so closing the page can't undo the damage taken. Once the
+    // room is won, writes the Ardor he has gathered since.
     checkpoint ()
     {
+        if (this.exitMode && !this.left) { R.keepArdor(this.run, this.f.player.ardor); }
         if (this.f.over) { return; }
         this.savedHealth = this.f.player.integrity;
         this.savedAt = this.time.now;
@@ -602,6 +604,7 @@ export class FightScene extends Phaser.Scene
 
     leave ()
     {
+        this.checkpoint();
         this.left = true;
         const run = this.run;
         if (run.practice) { this.practiceMenu(); return; }

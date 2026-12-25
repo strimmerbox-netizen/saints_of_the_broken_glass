@@ -26,6 +26,22 @@ function enterRoom (health = 80, type = 'fight')
 }
 const finish = (run, over) => { const f = new Fight(R.fightOptions(run)); f.step(STEP, still); f.over = over; f.time = 30; return f; };
 
+describe('after a win', () =>
+{
+    it('keeps Ardor gathered on the walk to the door, and still comes back at the reward', () =>
+    {
+        const run = enterRoom(80);
+        const f = finish(run, 'cleared');
+        const reward = R.finishFight(run, f);
+        R.saveAt(run, { scene: 'Choice', data: { mode: reward.type, reward } });
+        R.keepArdor(run, 88);
+        const back = R.load();
+        expect(back.ardor).toBe(88);
+        expect(back.pending.scene).toBe('Choice');
+        expect(back.integrity).toBe(run.integrity);
+    });
+});
+
 describe('quitting in the middle of a fight', () =>
 {
     it('restarts the room with the health he left with, and the same enemies', () =>
