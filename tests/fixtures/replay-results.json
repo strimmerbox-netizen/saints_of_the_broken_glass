@@ -645,73 +645,71 @@
  },
  "runs": {
   "1000 shardcast random": {
-   "won": false,
+   "won": true,
    "depth": 9,
-   "time": 432.65,
-   "kills": 352,
-   "taken": 141,
-   "held": "proclamation sunburst mirrorOfVanity traceryHalo",
+   "time": 423.133,
+   "kills": 399,
+   "taken": 98,
+   "held": "proclamation sunburst gildedPride mirrorOfVanity t:splinter",
    "roundels": {
     "pilgrim": 1,
-    "candle": 2
-   },
-   "lastHitBy": "Carillon shockwave"
+    "candle": 1,
+    "mason": 1
+   }
   },
   "8919 embers greedy": {
    "won": true,
    "depth": 9,
-   "time": 485.65,
-   "kills": 530,
-   "taken": 64,
-   "held": "giltEdge greatBell",
+   "time": 398.1,
+   "kills": 447,
+   "taken": 44,
+   "held": "greatBell bellRope heraldsGilt",
    "roundels": {
     "pilgrim": 1,
-    "mason": 1,
-    "lantern": 1,
-    "candle": 2
+    "candle": 1,
+    "lantern": 2
    }
   },
   "16838 shardcast aurel": {
    "won": true,
    "depth": 9,
-   "time": 489.333,
-   "kills": 485,
-   "taken": 82,
-   "held": "giltEdge sunburst bronzePeal proclamation t:splinter",
+   "time": 534.6,
+   "kills": 536,
+   "taken": 32.467,
+   "held": "greatBell giltEdge heraldsGilt mirrorOfVanity prismPride",
    "roundels": {
-    "lantern": 1
+    "lantern": 1,
+    "pilgrim": 1
    }
   },
   "24757 embers cendre": {
    "won": true,
    "depth": 9,
-   "time": 549.183,
-   "kills": 491,
-   "taken": 87.8,
-   "held": "greatBell bellClapper carillon proclamation",
+   "time": 504.15,
+   "kills": 523,
+   "taken": 72.267,
+   "held": "greatBell heraldsGilt proclamation giltEdge",
    "roundels": {
-    "mason": 1,
-    "candle": 2
+    "pilgrim": 1
    }
   },
   "32676 shardcast defensive": {
    "won": true,
    "depth": 9,
-   "time": 334.233,
-   "kills": 272,
-   "taken": 16.267,
-   "held": "bronzePeal proclamation sunburst deafEar t:splinter t:keen",
+   "time": 388.517,
+   "kills": 345,
+   "taken": 41.467,
+   "held": "bronzePeal deafEar bellClapper bellRope carillon t:splinter",
    "roundels": {
-    "candle": 1,
-    "lantern": 1
+    "pilgrim": 1
    }
   },
   "40595 embers noUpgrade": {
    "won": true,
    "depth": 9,
-   "time": 534.283,
-   "kills": 509,
-   "taken": 49.467,
+   "time": 511.35,
+   "kills": 516,
+   "taken": 86.6,
    "held": "",
    "roundels": {}
   }
