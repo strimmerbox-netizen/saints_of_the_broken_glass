@@ -57,7 +57,9 @@ describe.each(ROOMS)('where enemies appear: %s', (arena) =>
             const s = f.wallSpot();
             const at = `seed ${seed} at ${Math.round(s.x)}, ${Math.round(s.y)}`;
             expect(f.blocked(s.x, s.y, 0), `${at} is off the floor`).toBe(false);
-            expect(nearestOnPolygon(s.x, s.y, f.floor).d, `${at} is not at a wall`).toBeLessThan(30);
+            // Painted spouts hang above their spot, so it sits out from the wall by their hang height.
+            if (f.arena.spouts) { expect(f.spoutSpots.some(q => q.x === s.x && q.y === s.y), `${at} is not under a painted spout`).toBe(true); }
+            else { expect(nearestOnPolygon(s.x, s.y, f.floor).d, `${at} is not at a wall`).toBeLessThan(30); }
             expect(f.arena.noSpout.some(b => s.x > b.x0 && s.x < b.x1 && s.y > b.y0 && s.y < b.y1), `${at} is in a closed area`).toBe(false);
             expect(canBeHit(f, walk, s), `${at} can't be hit`).toBe(true);
         }
@@ -66,6 +68,7 @@ describe.each(ROOMS)('where enemies appear: %s', (arena) =>
     it('still finds a good spot when the random tries run out', () =>
     {
         const f = make(arena, 7);
+        if (f.arena.spouts) { return; }      // painted spouts: see 'Leadspouts in painted spouts'
         expect(f.spoutSpots.length).toBeGreaterThan(5);
         f.spoutSpotOn = () => null;
         const s = f.wallSpot();
@@ -161,5 +164,39 @@ describe('Leadspouts on painted walls', () =>
             const w = spoutWall(f, s);
             if (s.y < f.H * 0.6) { expect(w.front).toBe(true); }
         }
+    });
+});
+
+describe('Leadspouts in painted spouts', () =>
+{
+    // John (2026-12-22): sprite spouts never fit the painted walls and landed on windows and the
+    // open door. In the Side Chapel they now wake only in the stone spouts painted into its walls.
+    it('wake only in a painted spout, one Leadspout per spout, and none once all are awake', () =>
+    {
+        const f = make('painted', 3);
+        expect(f.spoutSpots.length).toBe(f.arena.spouts.length);
+        const used = new Set();
+        for (let i = 0; i < f.arena.spouts.length; i++)
+        {
+            const s = f.wallSpot();
+            expect(s.spout).toBeGreaterThanOrEqual(0);
+            expect(used.has(s.spout)).toBe(false);
+            used.add(s.spout);
+            f.spawn('leadspout', s.x, s.y).spout = s.spout;
+        }
+        expect(f.wallSpot()).toBe(null);
+    });
+
+    it('stands each one under its spout, about as far down as it hangs, on open floor', () =>
+    {
+        const f = make('painted', 1);
+        f.spoutSpots.forEach((s, i) =>
+        {
+            const m = f.arena.spouts[i].mouth;
+            expect(s.x).toBe(m.x);
+            expect(s.y - m.y).toBeGreaterThanOrEqual(45);
+            expect(s.y - m.y).toBeLessThan(100);
+            expect(f.blocked(s.x, s.y, 14)).toBe(false);
+        });
     });
 });

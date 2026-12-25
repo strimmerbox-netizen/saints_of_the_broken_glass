@@ -165,7 +165,8 @@ function paintedRoom (a)
         door: a.door ? a.door.map(([ x, y ]) => ({ x: x * k, y: y * k })) : null,
         open: a.open ? { x: a.open[0] * k, y: a.open[1] * k } : null,
         mirrors: (a.mirrors || []).map(m => ({ ...m, ax: m.ax * k, ay: m.ay * k, bx: m.bx * k, by: m.by * k })),
-        noSpout: (a.noSpout || []).map(([ x0, y0, x1, y1 ]) => ({ x0: x0 * k, y0: y0 * k, x1: x1 * k, y1: y1 * k }))
+        noSpout: (a.noSpout || []).map(([ x0, y0, x1, y1 ]) => ({ x0: x0 * k, y0: y0 * k, x1: x1 * k, y1: y1 * k })),
+        spouts: a.spouts ? a.spouts.map(sp => ({ key: sp.key, x: sp.x * k, y: sp.y * k, mouth: { x: sp.mouth[0] * k, y: sp.mouth[1] * k } })) : null
     };
 }
 
@@ -226,6 +227,12 @@ export const ARENAS = {
             { key: 'pewsL', x: 0, y: 416, sortY: 9999 }, { key: 'pewsB', x: 282, y: 572, sortY: 9999 } ],
         // The floor's edge runs along the pews here; a Leadspout needs stone to cling to, not a pew back.
         noSpout: [ [ 0, 410, 400, 756 ], [ 275, 565, 730, 756 ] ],
+        // Stone gargoyle spouts painted into the walls (John's Gemini repaint, cut by project files
+        // art/rooms/spouts/cut_spouts.py). Leadspouts wake only in these. x, y: the molten cut-out
+        // laid over the stone one; mouth: where the lead comes out. The fourth painted spout, by the
+        // big pillar, has its head behind the pillar, so it stays stone.
+        spouts: [ { key: 'spout1', x: 300, y: 30, mouth: [ 382, 94 ] }, { key: 'spout2', x: 565, y: 76, mouth: [ 583, 155 ] },
+            { key: 'spout4', x: 1180, y: 294, mouth: [ 1196, 390 ] } ],
         // The mirror experiment (off unless a fight asks for it). Two polished lead memorial plates
         // on the window wall, a panel fallen from the great window and held up by rubble, and one
         // propped against the front pew. The plates sit just inside the wall, so the beam meets them first.

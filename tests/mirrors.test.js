@@ -79,7 +79,7 @@ describe('mirrors', () =>
         const f = make();
         for (const m of f.mirrors) { expect(f.blocked((m.ax + m.bx) / 2, (m.ay + m.by) / 2, 0)).toBe(true); }
         for (const s of f.spoutSpots) { expect(f.nearMirror(s.x, s.y, 40)).toBe(false); }
-        expect(f.spoutSpots.length).toBeGreaterThan(3);
+        expect(f.spoutSpots.length).toBeGreaterThanOrEqual(3);
         for (let i = 0; i < 300; i++)
         {
             const s = f.spawnSpot(); expect(f.nearMirror(s.x, s.y, 30)).toBe(false);

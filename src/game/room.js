@@ -62,6 +62,7 @@ function preloadRoom (scene, arena)
     const a = arena.art;
     if (!scene.textures.exists(`${a}_bg`)) { scene.load.image(`${a}_bg`, `art/rooms/${a}_bg.jpg`); }
     if (arena.open && !scene.textures.exists(`${a}_open`)) { scene.load.image(`${a}_open`, `art/rooms/${a}_open.png`); }
+    for (const sp of arena.spouts || []) { const k = `${a}_${sp.key}`; if (!scene.textures.exists(k)) { scene.load.image(k, `art/rooms/${k}.png`); } }
     for (const l of arena.layers) { const k = `${a}_${l.key}`; if (!scene.textures.exists(k)) { scene.load.image(k, `art/rooms/${k}.png`); } }
 }
 
