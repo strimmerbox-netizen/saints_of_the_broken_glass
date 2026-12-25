@@ -24,6 +24,12 @@ Single clips, taken from the ESC-50 collection (https://github.com/karolpiczak/E
 Picked by John and kept in `scripts/recordings`, CC0 on its own page.
 
 - Vintage Camera Flash Powder and Shutter by werra: https://freesound.org/people/werra/sounds/232130/
+- Amplified Slam by joeffl: https://freesound.org/people/joeffl/sounds/886198/
+- Jump/Dash by avaol: https://freesound.org/people/avaol/sounds/864774/
+- Hard Glass Break 2 by ElevatorFan2020: https://freesound.org/people/elevatorfan2020/sounds/861043/
+- Game Pick Up by IENBA: https://freesound.org/people/ienba/sounds/762911/
+- Ice Magic Arrow_type 01 by lotteria001: https://freesound.org/people/lotteria001/sounds/709888/
+- Drone Loop, Ambient Background Texture by kkenny101, in the map music: https://freesound.org/people/kkenny101/sounds/860432/
 
 ## Versilian Community Sample Library
 

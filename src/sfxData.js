@@ -46,7 +46,9 @@ export const SFX = {
     // The beam itself: one long loop whose volume follows the beam.
     hum: { n: 1, loud: -30, gap: 0, loop: true },
     // The Shutter lens letting go, about once a second, so well below Flare.
-    shutter: { n: 1, loud: -23, gap: 0.1, duck: 0.2 }
+    shutter: { n: 1, loud: -23, gap: 0.1, duck: 0.2 },
+    shards: { n: 1, loud: -30, gap: 0.06 },
+    pickup: { n: 5, loud: -36, gap: 0.12 }
 };
 
 export const SFX_FILES = 'audio/sfx/';

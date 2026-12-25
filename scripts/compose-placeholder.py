@@ -192,8 +192,20 @@ for k, a in stems.items():
     out[k] = s
 peak = max(np.abs(out['bed'] + out['pulse'] + out['edge']).max(), 1e-9)
 for k in out: out[k] = (out[k] * 0.85 / peak).astype(np.float32)
+# Under the map and menus only: a drone John picked (scripts/recordings/drone.flac, CC0). It hums near
+# E, so it is brought down to the D the music rests on, with a quiet copy an octave up for phones.
+def drone(semis, gain):
+    a = load('scripts/recordings/drone.flac'); r = 2 ** (semis / 12)
+    a = np.interp(np.arange(0, len(a) - 1, r), np.arange(len(a)), a)
+    k = len(a) - L
+    if k <= 0: a = np.concatenate([a, a[::-1]]); k = int(3 * SR)
+    k = min(k, int(3 * SR)); s = a[:L].copy(); u = np.linspace(0, np.pi / 2, k)
+    s[:k] = s[:k] * np.sin(u) + a[L:L + k] * np.cos(u)
+    return gain * s / np.sqrt((s ** 2).mean())
+bedrms = np.sqrt((out['bed'] ** 2).mean())
+out['drone'] = (bedrms * (drone(-1.95, 0.8) + drone(10.05, 0.4))).astype(np.float32)
 # One file per layer mix, two loops long (see src/game/musicElement.js).
-MIXES = {'bed': ['bed'], 'pulse': ['bed', 'pulse'], 'full': ['bed', 'pulse', 'edge']}
+MIXES = {'bed': ['bed', 'drone'], 'pulse': ['bed', 'pulse'], 'full': ['bed', 'pulse', 'edge']}
 for name, parts in MIXES.items():
     a = np.tile(sum(out[p] for p in parts), 2).astype(np.float32)
     raw = f'/tmp/act1_{name}.f32'; a.tofile(raw)

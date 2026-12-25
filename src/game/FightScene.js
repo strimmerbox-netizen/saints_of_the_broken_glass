@@ -645,7 +645,9 @@ export class FightScene extends Phaser.Scene
             case 'dash': s.play('dash'); break;
             case 'shot': s.play('shot'); break;
             case 'lens-shot': this.onLensShot(d); break;
+            case 'shards': s.play('shards'); break;
             case 'mote': s.play('mote'); break;
+            case 'pickup': s.play('pickup'); break;
             case 'chime': s.play('chime'); break;
             case 'grasp': s.play('grasp'); break;
             case 'hurt': this.onHurt(p); break;
