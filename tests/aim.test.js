@@ -218,7 +218,7 @@ describe('where the beam is drawn', () =>
     });
 });
 
-describe('finer aim in a crowd (?fine=on)', () =>
+describe('finer aim in a crowd (?fine=off removes it)', () =>
 {
     const from = { x: 0, y: 0 };
     const at = (deg, d, r = 16, mat = 'glass') => ({ x: Math.cos(deg * Math.PI / 180) * d, y: Math.sin(deg * Math.PI / 180) * d, r, mat, spawnT: 0 });

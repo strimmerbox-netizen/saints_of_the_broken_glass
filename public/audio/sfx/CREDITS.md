@@ -18,7 +18,6 @@ Single clips, taken from the ESC-50 collection (https://github.com/karolpiczak/E
 - Breaking Glass #1.wav by Agaxly: https://freesound.org/people/Agaxly/sounds/233607/
 - footsteps - gravel pavement.wav by soundmary: https://freesound.org/people/soundmary/sounds/117627/
 - Footsteps in Factory Hall on Wood and Concrete.wav by RutgerMuller: https://freesound.org/people/RutgerMuller/sounds/155858/
-- kast_extreem_kraken.mp3 by stijnjobse: https://freesound.org/people/stijnjobse/sounds/103401/
 - wind3.wav by eliasheuninck: https://freesound.org/people/eliasheuninck/sounds/29532/
 - Fire_Loop.wav by ReadeOnly: https://freesound.org/people/ReadeOnly/sounds/186924/
 

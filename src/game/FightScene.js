@@ -102,7 +102,7 @@ export class FightScene extends Phaser.Scene
         this.bossPhase = 1;
         this.txtTally = null;
         this.toolArt = new ToolArt(this);
-        this.ringers = this.f.arena.ringers ? new RingerTest(this) : null;   // the phase 1 playtest only
+        this.ringers = this.f.arena.ringers ? new RingerTest(this) : null;   // the Carillon's one-phase playtests only
         this.litDt = 0;
 
         const font = { fontFamily: UI_FONT, fontSize: '15px', color: '#d8cfbd' };
@@ -1375,7 +1375,7 @@ export class FightScene extends Phaser.Scene
             }
             case 'carillon':
             {
-                if (e.ropes)
+                if (e.ropes && !this.ringers)
                 {
                     for (const a of e.ropes)
                     {

@@ -14,7 +14,7 @@ import { loadSettings } from './settings.js';
 // Only for someone who came in through a tester link. The switches go on every record.
 if (claimTester())
 {
-    startTracking({ version: __VERSION__, build: __BUILD__, switch_bend: BEND || 'default', switch_mirrors: MIRRORS || 'default', switch_steady: STEADY ? 'default' : 'off', switch_fine: FINER ? 'on' : 'default', switch_push: PUSH ? 'on' : 'default', switch_lens: TEST_LENS || 'default' });
+    startTracking({ version: __VERSION__, build: __BUILD__, switch_bend: BEND || 'default', switch_mirrors: MIRRORS || 'default', switch_steady: STEADY ? 'default' : 'off', switch_fine: FINER ? 'default' : 'off', switch_push: PUSH ? 'on' : 'default', switch_lens: TEST_LENS || 'default' });
     const s = loadSettings();
     track('session_started', { start: START || 'title', browser: navigator.userAgent, screen: `${screen.width}x${screen.height}`, pixel_ratio: devicePixelRatio, touch_screen: navigator.maxTouchPoints > 0, aim_help: s.assist, beam_stays_on: s.beamToggle, touch_side: s.touchSide, sound: s.volAll });
 }

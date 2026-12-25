@@ -32,6 +32,8 @@ export const PRACTICE = {
     guarded: { arena: 'painted', type: 'fight', depth: 3, clock: 225, seed: 9, waves: GUARDED },
     // Phase 1 of the Carillon alone, with no upgrades, at the boss's usual depth and clock.
     ringers: { arena: 'bellGrey', type: 'boss', depth: 9, clock: 480, seed: 9 },
+    // Phase 2 alone, the same way.
+    ropes: { arena: 'bellRopes', type: 'boss', depth: 9, clock: 480, seed: 9 },
     // About what the bots carry when they reach the boss, with one beam Pane so the bends matter.
     boss: { arena: 'tower', type: 'boss', depth: 9, clock: 480, seed: 9,
         panes: [ 'heraldsGilt', 'proclamation', 'greatBell', 'gildedPride' ], roundels: [ 'pilgrim', 'candle', 'mason' ] }

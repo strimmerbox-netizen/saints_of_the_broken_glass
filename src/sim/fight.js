@@ -2,7 +2,7 @@
 // The scene feeds input and draws the state; fx() calls tell it about sounds and effects.
 import { makeRng } from '../rng.js';
 import { traceBeam } from '../beam.js';
-import { pushCircleFromCircle, pushCircleFromSegment, pointInPolygon, nearestOnPolygon, containCircleInPolygon, pushCircleFromPolygon } from '../geom.js';
+import { pushCircleFromCircle, pushCircleFromSegment, pointInPolygon, nearestOnPolygon, containCircleInPolygon, pushCircleFromPolygon, segmentHitsBox } from '../geom.js';
 import { updateShutter } from './shutter.js';
 import { W, H, WALL, VIEW, PLAYER, LIGHT, STATUS, TOOLS, LENSES, ENEMIES, ARENAS, DEPTH_POOL, FIGHT, PANES, LINES, clockLevel } from './data.js';
 
@@ -291,6 +291,7 @@ export class Fight
             const s = this.pending.shift();
             const e = this.spawn(s.type, s.x, s.y);
             if (s.spout !== undefined) { e.spout = s.spout; }
+            if (this.arena.lapsedR && s.type === 'hollow') { e.r = this.arena.lapsedR; }
         }
     }
 
@@ -454,6 +455,7 @@ export class Fight
         const at = this.arena.boss;        // rooms built around the bell say where it hangs and how big a target it is
         const b = this.spawn('carillon', at ? at.x : this.W / 2, at ? at.y : 150);
         if (at) { b.r = at.r; }
+        if (this.arena.startHp) { b.hp = b.maxHp * this.arena.startHp; }
         b.phase = 1;
         b.ringT = 2.5;
         b.ropeA = 0;
@@ -1203,6 +1205,31 @@ export class Fight
 
     // ------------------------------------------------------------------ enemies
 
+    // Where an enemy should walk to reach a spot: straight there, or first to the corner of the hatch
+    // that makes the shortest way around it.
+    aroundHatch (e, x, y)
+    {
+        const xs = this.hatch.map(q => q.x); const ys = this.hatch.map(q => q.y);
+        const box = (m) => ({ x0: Math.min(...xs) - m, y0: Math.min(...ys) - m, x1: Math.max(...xs) + m, y1: Math.max(...ys) + m });
+        const near = box(Math.min(e.r, this.player.r) - 2);
+        const to = { x, y };
+        const open = (a, b) => !segmentHitsBox(a.x, a.y, b.x, b.y, near);
+        if (open(e, to)) { return to; }
+        const c = box(e.r + 8);
+        const corners = [ { x: c.x0, y: c.y0 }, { x: c.x1, y: c.y0 }, { x: c.x1, y: c.y1 }, { x: c.x0, y: c.y1 } ];
+        const len = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+        let best = to; let least = Infinity;
+        for (let i = 0; i < 4; i++)
+        {
+            const a = corners[i];
+            if (!open(e, a)) { continue; }
+            const rest = open(a, to) ? len(a, to) : Math.min(...[ corners[(i + 1) % 4], corners[(i + 3) % 4] ].map(b => open(b, to) ? len(a, b) + len(b, to) : Infinity));
+            const d = len(e, a) + rest;
+            if (d < least) { least = d; best = len(e, a) > 12 ? a : corners.find(b => b !== a && open(a, b) && open(b, to)) || to; }
+        }
+        return best;
+    }
+
     updateEnemies (dt)
     {
         const p = this.player;
@@ -1240,8 +1267,9 @@ export class Fight
             const glared = e.glareT > 0 && !e.boss;
             const gx = glared ? e.seenX : p.x;
             const gy = glared ? e.seenY : p.y;
-            const toX = gx - e.x;
-            const toY = gy - e.y;
+            const way = this.hatch && !e.boss ? this.aroundHatch(e, gx, gy) : { x: gx, y: gy };
+            const toX = way.x - e.x;
+            const toY = way.y - e.y;
             const dist = Math.hypot(toX, toY) || 1;
             const pdist = Math.hypot(p.x - e.x, p.y - e.y) || 1;
             const speed = d.speed * spd * buff * (e.staggerT > 0 ? 0.3 : 1) * this.zoneSlow(e);
@@ -1634,9 +1662,17 @@ export class Fight
         const at = this.arena.boss || { x: this.W / 2, y: 150, swing: 150 };
         e.x = at.x + Math.sin(e.t * 0.6) * at.swing;
         e.y = at.y + Math.abs(Math.cos(e.t * 0.6)) * 20;
-        const k = this.arena.onlyPhase1 ? 1 : e.hp / e.maxHp;
-        if (e.phase === 1 && k < 0.66) { e.phase = 2; this.say('cendre', LINES.carillon[1]); }
-        if (e.phase === 2 && k < 0.33) { e.phase = 3; this.say('cendre', LINES.carillon[2]); }
+        const A = this.arena;
+        const k = e.hp / e.maxHp;
+        const last = A.lastPhase || 3;
+        if (e.phase === 1 && k < 0.66 && last > 1)
+        {
+            e.phase = 2; this.say('cendre', LINES.carillon[1]);
+            for (const m of this.enemies) { if (m.ringer) { m.ringer = false; m.r = A.lapsedR; } }
+            // A rope that goes all the way around starts on the far side of the bell from Carré.
+            if (A.ropeReach) { e.ropeA = Math.atan2(e.y - p.y, e.x - p.x); }
+        }
+        if (e.phase === 2 && k < 0.33 && last > 2) { e.phase = 3; this.say('cendre', LINES.carillon[2]); }
         const ringEvery = e.phase === 1 ? 2.6 : e.phase === 2 ? 3 : 1.8;
         e.ringT -= dt;
         if (e.state === 'windup')
@@ -1655,7 +1691,8 @@ export class Fight
         {
             // Burning ropes sweep the floor from the bell.
             e.ropeA += dt * 0.45;
-            e.ropes = [ Math.PI / 2 + Math.sin(e.ropeA) * 1.1 ];
+            const reach = A.ropeReach || 620;
+            e.ropes = [ A.ropeReach ? e.ropeA : Math.PI / 2 + Math.sin(e.ropeA) * 1.1 ];
             if (e.phase === 3) { e.ropes.push(Math.PI / 2 - Math.sin(e.ropeA * 0.8 + 1) * 1.1); }
             for (const a of e.ropes)
             {
@@ -1663,10 +1700,18 @@ export class Fight
                 const ey = Math.sin(a);
                 const along = (p.x - e.x) * ex + (p.y - e.y) * ey;
                 const off = Math.abs((p.x - e.x) * ey - (p.y - e.y) * ex);
-                if (along > 0 && along < 620 && off < 8 + p.r) { this.hurt(6, 'Burning bell rope', null); }
+                if (along > 0 && along < reach && off < 8 + p.r) { this.hurt(6, 'Burning bell rope', null); }
             }
             e.crowdT -= dt;
-            if (e.crowdT <= 0)
+            // Up the stair one behind the other. With no glass left to bend through, the next group comes at once.
+            if (A.stair && !this.warnings.length && !this.pending.length && !this.enemies.some(q => q !== e && !q.dead)) { e.crowdT = 0; }
+            if (e.crowdT <= 0 && A.stair)
+            {
+                e.crowdT = 8;
+                const n = Math.round(3 * this.lvl.count);
+                for (let i = 0; i < n; i++) { this.warnings.push({ type: 'hollow', n: 1, x: A.stair.x + (i % 2 ? 24 : -24), y: A.stair.y, exact: true, t: 0.9 + i * 0.6, total: 0.9 }); }
+            }
+            else if (e.crowdT <= 0)
             {
                 e.crowdT = 8;
                 const spot = this.spawnSpot();

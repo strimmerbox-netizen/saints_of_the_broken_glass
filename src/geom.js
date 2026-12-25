@@ -168,3 +168,16 @@ export function containCircleInPolygon (obj, r, poly)
     }
     return moved;
 }
+
+// Does a segment pass through the inside of an upright box { x0, y0, x1, y1 }?
+export function segmentHitsBox (ax, ay, bx, by, b)
+{
+    let t0 = 0; let t1 = 1;
+    for (const [ a, d, lo, hi ] of [ [ ax, bx - ax, b.x0, b.x1 ], [ ay, by - ay, b.y0, b.y1 ] ])
+    {
+        if (Math.abs(d) < EPS) { if (a <= lo || a >= hi) { return false; } continue; }
+        const u = (lo - a) / d; const v = (hi - a) / d;
+        t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v));
+    }
+    return t1 - t0 > EPS;
+}

@@ -1,7 +1,7 @@
-// The phase 1 playtest (?start=ringers): everything it adds to the picture, kept in one place.
+// The Carillon's one-phase playtests (?start=ringers and ropes): everything they add to the picture, kept in one place.
 // The rules are the ordinary fight's (src/sim). This file only shows what the beam is doing:
 // ropes, a glint on the side of a ringer the beam strikes, gold light on the bell when bent
-// light hits it, a restart button, and a summary at the end. It never moves the aim.
+// light hits it, the burning rope, a restart button, and a summary at the end. It never moves the aim.
 import { W } from '../sim/data.js';
 import { pointInPolygon } from '../geom.js';
 import { CAPS_FONT } from './ui.js';
@@ -18,7 +18,6 @@ export class RingerTest
         const f = scene.f;
         this.bell = f.enemies.find(e => e.boss);
         this.men = f.enemies.filter(e => e.ringer);
-        this.ids = new Set(this.men.map(e => e.id));
         this.now = null;         // this frame's result
         this.heat = 0;           // how strongly the bell glows with bent light
         this.pulseT = 0;
@@ -45,7 +44,7 @@ export class RingerTest
     {
         const s = this.scene; const f = s.f;
         const tr = (f.beamFiring && f.beamTraces[0]) || null;      // the Shutter has no beam while it fills
-        this.now = beamResult(tr, this.bell.id, this.ids, f.beamDim);
+        this.now = beamResult(tr, this.bell.id, new Set(f.enemies.filter(e => !e.boss).map(e => e.id)), f.beamDim);
         if (this.now) { this.time[this.now] += dt; }
         if (this.now === 'bent')
         {
@@ -97,8 +96,10 @@ export class RingerTest
         // Where the beam, or the aim line when it isn't firing, strikes each ringer.
         const traces = f.over ? [] : f.beamFiring && f.beamTraces.length ? f.beamTraces : f.beamShape(f.player.ardor <= 0);
         const p = f.player;
+        if (e.ropes && !e.dead) { for (const a of e.ropes) { this.drawRope(under, e, a, t); } }
         for (const m of this.men)
         {
+            if (!m.ringer) { continue; }      // in phase 2 they have let go
             if (!e.dead)
             {
                 const sag = 14 + 5 * Math.sin(t * 2 + m.x);
@@ -138,6 +139,32 @@ export class RingerTest
             g.lineStyle(5 * (1 - k) + 1, 0xffe08a, 1 - k); g.strokeCircle(r.x, r.y, 14 + 60 * k);
         }
         this.drawScreen();
+    }
+
+    // The burning rope: down from the bell to the edge of the hatch, then along the boards to the end of
+    // the floor. The dark line is as wide as the part that burns him.
+    drawRope (g, e, a, t)
+    {
+        const f = this.scene.f;
+        const at = (d) => ({ x: e.x + Math.cos(a) * d, y: e.y + Math.sin(a) * d });
+        let from = 0; let to = 0;
+        for (let d = 0; d < f.arena.ropeReach; d += 6)
+        {
+            const q = at(d);
+            if (pointInPolygon(q.x, q.y, f.hatch)) { from = d; }
+            else if (pointInPolygon(q.x, q.y, f.floor)) { to = d; }
+        }
+        const mouth = { x: e.x, y: e.y - 24 }; const rim = at(from); const end = at(to);
+        for (const [ w, color, alpha ] of [ [ 34, 0xff7a20, 0.16 ], [ 16, 0x5a2410, 1 ], [ 8, 0xe8701c, 1 ], [ 3, 0xffd27a, 0.9 ] ])
+        {
+            g.lineStyle(w, color, alpha); g.lineBetween(mouth.x, mouth.y, rim.x, rim.y); g.lineBetween(rim.x, rim.y, end.x, end.y);
+        }
+        for (let d = from + 14, i = 0; d < to; d += 26, i++)
+        {
+            const q = at(d); const h = 13 + 7 * Math.sin(t * 11 + i * 2.4);
+            g.fillStyle(0xff8a28, 0.75); g.fillTriangle(q.x - 6, q.y + 2, q.x + 6, q.y + 2, q.x + 3 * Math.sin(t * 7 + i), q.y - h);
+            g.fillStyle(0xffe08a, 0.85); g.fillTriangle(q.x - 3, q.y + 2, q.x + 3, q.y + 2, q.x, q.y - h * 0.55);
+        }
     }
 
     drawScreen ()
