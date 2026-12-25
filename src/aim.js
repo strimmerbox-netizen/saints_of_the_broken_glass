@@ -148,7 +148,7 @@ export function splitByBand (a, b, cuts)
     return out;
 }
 
-// All of the finer aim (?fine=on, and always in the ringers test): the thumb's direction in, the
+// All of the finer aim (?fine=off removes it, except in the Carillon tests): the thumb's direction in, the
 // aim out. Shardlings are too small and quick to choose a side of, so they take no room from the
 // others, and glass that stands wholly behind something else gets none either.
 const SMALL = 10;

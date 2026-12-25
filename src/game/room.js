@@ -4,8 +4,8 @@
 // ?room=old goes back to the grey-box arenas, ?room=chapel, nave or chapter picks a room. ?zoom=1 shows the whole room at once.
 // ?mirrors=on puts the test mirrors in the Side Chapel; on or off also shows what they did after each fight there.
 // ?steady=off goes back to the full bend wherever the beam strikes, and to aim help that pulls to an enemy's center.
-// ?fine=on turns a thumb's or stick's aim slower while it is on a glass enemy, and never moves an aim that already strikes something.
-// ?start=chapel, nave, chapter, lined, scattered, guarded, ringers or boss opens straight in that fight, unsaved (src/sim/practice.js). playtest.html links to them all.
+// ?fine=off goes back to a thumb's or stick's aim that turns at one speed everywhere, and to aim help that moves an aim already on an enemy.
+// ?start=chapel, nave, chapter, lined, scattered, guarded, ringers, ropes or boss opens straight in that fight, unsaved (src/sim/practice.js). playtest.html links to them all.
 // ?bend=off takes away the double damage after a bend; on or off also shows the share of damage that came after one.
 import Phaser from 'phaser';
 import { RES } from './res.js';
@@ -22,7 +22,7 @@ export const zoomOf = (arena) => Math.max(1, Math.min(2.5, ASKED || arena.zoom |
 export const MIRRORS = Q.get('mirrors');   // 'on', 'off' or null
 export const BEND = Q.get('bend');         // 'on', 'off' or null
 export const STEADY = Q.get('steady') !== 'off';
-export const FINER = Q.get('fine') === 'on';
+export const FINER = Q.get('fine') !== 'off';
 export const PUSH = Q.get('push') === 'on';
 // ?lens=shutter: the Shutter lens in every fight started from this address, and in new runs. Not in the lens menu yet.
 export const TEST_LENS = Q.get('lens') === 'shutter' ? 'shutter' : null;
@@ -55,7 +55,7 @@ export function preloadRooms (scene)
     if (!PAINTED) { return; }
     for (const id of PAINTED_ROOMS) { preloadRoom(scene, ARENAS[id]); }
     if (Q.get('room') === 'chapter' || START === 'chapter') { preloadRoom(scene, ARENAS.chapterHouse); }
-    if (START === 'ringers') { preloadRoom(scene, ARENAS.bellGrey); }
+    if (START === 'ringers' || START === 'ropes') { preloadRoom(scene, ARENAS.bellGrey); }   // both use its picture
 }
 
 function preloadRoom (scene, arena)
