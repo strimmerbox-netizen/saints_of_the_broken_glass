@@ -1,5 +1,6 @@
 // Plays one fight from the run: reads input, steps the shared simulation and draws it.
-import { FLOAT_LENS, NEAR, along, drawLens, drawShutter, lensDepth, lensSpan } from './focus.js';
+import { FLOAT_LENS, NEAR, along, leavesOpen, lensDepth, lensSpan, ringRound } from './focus.js';
+import { LensArt, preloadLenses } from './lensArt.js';
 import Phaser from 'phaser';
 import { Fight, STEP, shieldSeg } from '../sim/fight.js';
 import { W, H, WALL, PLAYER, LIGHT, ENEMIES, ARENAS, SAINTS, PANES, ROUNDELS, TOOLS, clockLevel } from '../sim/data.js';
@@ -36,7 +37,7 @@ export class FightScene extends Phaser.Scene
 {
     constructor () { super('Fight'); }
 
-    preload () { loadBar(this); preloadHud(this); preloadLit(this); preloadFoes(this); preloadTools(this); preloadRooms(this); }
+    preload () { loadBar(this); preloadHud(this); preloadLit(this); preloadFoes(this); preloadTools(this); preloadRooms(this); if (FLOAT_LENS) { preloadLenses(this); } }
 
     create ()
     {
@@ -85,6 +86,7 @@ export class FightScene extends Phaser.Scene
         this.beamCuts = (this.f.arena.layers || []).map(l => l.sortY).filter(y => y < this.f.H).sort((a, b) => a - b);
         this.gBeam = [ 2.01, ...this.beamCuts.map(y => depthAt(y, this.f.H) + 0.0006) ].map(d => this.add.graphics().setDepth(d));
         this.gLens = FLOAT_LENS ? this.add.graphics() : null;
+        this.lensArt = FLOAT_LENS ? new LensArt(this, this.run.lens || 'clear') : null;
         this.gHud = this.add.graphics().setDepth(10);
         this.room = this.arena.art ? new Room(this, this.arena) : null;
         if (!this.room) { this.drawStatic(); }
@@ -931,6 +933,7 @@ export class FightScene extends Phaser.Scene
         this.lens = null;
         if (!this.gLens) { return; }
         this.gLens.clear();
+        this.lensArt.hide();
         const f = this.f;
         const p = f.player;
         if (!this.lit || f.over === 'shattered') { return; }
@@ -1198,8 +1201,14 @@ export class FightScene extends Phaser.Scene
             }
         }
 
-        if (this.lens && f.shutter) { drawShutter(this.gLens, this.lens, p.aim, p.filling ? p.fill : 0, f.shot ? f.shot.t / f.shot.total : 0, beamCol); }
-        else if (this.lens) { drawLens(this.gLens, this.run.lens || 'clear', this.lens, p.aim, this.lens.power, f.beamHeat || 0, beamCol); }
+        if (this.lens)
+        {
+            const fill = p.filling ? p.fill : 0;
+            const heat = f.beamHeat || 0;
+            this.lensArt.draw(this.lens, p.aim, this.gLens.depth + 0.0001, { power: this.lens.power, heat, fill, open: f.shot ? leavesOpen(f.shot.t / f.shot.total) : 0 });
+            // A bright ring marks the Shutter full.
+            if (fill >= 1) { this.gLens.lineStyle(3, 0xfff1c1, 0.95).strokePoints(ringRound(this.lens, p.aim, 33), true); }
+        }
 
         // Bronze Peal: heavy bronze rings rolling down the beam.
         for (const pl of (f.peals || []))

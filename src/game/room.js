@@ -11,7 +11,7 @@ import Phaser from 'phaser';
 import { RES } from './res.js';
 import * as R from '../sim/run.js';
 import { depthAt, FLOOR_HI } from './depth.js';
-import { ARENAS, VIEW } from '../sim/data.js';
+import { ARENAS, LENSES, VIEW } from '../sim/data.js';
 import { PRACTICE } from '../sim/practice.js';
 
 const Q = new URLSearchParams(location.search);
@@ -24,8 +24,8 @@ export const BEND = Q.get('bend');         // 'on', 'off' or null
 export const STEADY = Q.get('steady') !== 'off';
 export const FINER = Q.get('fine') === 'on';
 export const PUSH = Q.get('push') === 'on';
-// ?lens=shutter: the Shutter lens in every fight started from this address, and in new runs. Not in the lens menu yet.
-export const TEST_LENS = Q.get('lens') === 'shutter' ? 'shutter' : null;
+// ?lens=clear, burning, prism or shutter: that lens in every fight started from this address, and in new runs. The Shutter isn't in the lens menu yet.
+export const TEST_LENS = Object.hasOwn(LENSES, Q.get('lens')) ? Q.get('lens') : null;
 export const START = Object.hasOwn(PRACTICE, Q.get('start')) ? Q.get('start') : null;
 const DEBUG = Q.get('debug') === 'room';
 const UI_DEPTH = 9;        // objects at or above this depth are screen space (HUD, menus)

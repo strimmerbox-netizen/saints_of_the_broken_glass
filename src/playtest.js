@@ -5,12 +5,18 @@ import { claimTester, noticeShown } from './track/track.js';
 // Read before write() below takes the code out of the address.
 if (claimTester()) { document.getElementById('told').hidden = false; noticeShown(); }
 
-const boxes = [ ...document.querySelectorAll('input[type=checkbox]') ];
+const boxes = [ ...document.querySelectorAll('input[type=checkbox], select') ];
 const asked = new URLSearchParams(location.search);
 const usual = (b) => b.dataset.default || 'off';     // how the game is without the switch
 const yes = (b) => b.dataset.on || 'on';              // what the address says when it is on
-const state = (b) => b.checked ? yes(b) : 'off';
-for (const b of boxes) { b.checked = (asked.get(b.name) || usual(b)) === yes(b); b.addEventListener('change', write); }
+const state = (b) => b.type !== 'checkbox' ? b.value : b.checked ? yes(b) : 'off';
+for (const b of boxes)
+{
+    const want = asked.get(b.name) || usual(b);
+    if (b.type === 'checkbox') { b.checked = want === yes(b); }
+    else if ([ ...b.options ].some(o => o.value === want)) { b.value = want; }
+    b.addEventListener('change', write);
+}
 
 function write ()
 {

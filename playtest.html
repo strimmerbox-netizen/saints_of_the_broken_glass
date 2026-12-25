@@ -14,6 +14,7 @@
   small { display: block; color: #a39a8a; font-size: 15px; }
   label { display: flex; gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid #2c2f37; cursor: pointer; }
   label span { flex: 1; }
+  select { max-width: 190px; padding: 8px; font: inherit; font-size: 16px; color: #f1dfb6; background: #1b1c22; border: 1px solid #6b5a38; border-radius: 6px; }
   input { width: 26px; height: 26px; flex: none; accent-color: #e8c27a; }
   a { display: block; margin: 10px 0; padding: 14px 18px; border: 1px solid #6b5a38; border-radius: 6px; background: #1b1c22; color: #f1dfb6; text-decoration: none; }
   a:active { background: #2a2620; }
@@ -32,8 +33,7 @@
   <label><span>Steadier aim<small>The beam bends less near an enemy's center, and aim help keeps the side you aim at.</small></span><input type="checkbox" name="steady" data-default="on"></label>
   <label><span>Finer aim<small>Your aim turns slower while it is on a glass enemy, so its edge is easier to hold.</small></span><input type="checkbox" name="fine"></label>
   <label><span>Push to fire<small>On a phone: drag a little to aim, then push past the ring to fire. Off, any drag fires.</small></span><input type="checkbox" name="push"></label>
-  <label><span>Floating lens<small>The lens floats in front of Carré and the beam leaves from it.</small></span><input type="checkbox" name="beam" data-on="lens"></label>
-  <label><span>Shutter lens<small>Hold to fill the lens, then let go to fire one shot. Always floats. Off, you play with the Clear Lens.</small></span><input type="checkbox" name="lens" data-on="shutter"></label>
+  <label><span>Lens<small>A floating lens hangs in front of Carré and the beam leaves from it. With the Shutter, hold to fill it, then let go to fire one shot.</small></span><select name="lens"><option value="off">Clear Lens, not floating</option><option value="clear">Clear Lens</option><option value="burning">Burning Glass</option><option value="prism">Prism</option><option value="shutter">Shutter</option></select></label>
   <label><span>Mirrors<small>Four fixed mirrors in the Side Chapel.</small></span><input type="checkbox" name="mirrors"></label>
 
   <h2>Fights</h2>
