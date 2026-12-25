@@ -5,96 +5,96 @@
    "time": 38.7,
    "player": [
     1235.563,
-    510.516
+    518.437
    ],
-   "integrity": 4793,
-   "ardor": 72,
-   "enemies": 10,
-   "kills": 43,
-   "damage": 493.2,
-   "taken": 207,
+   "integrity": 4774,
+   "ardor": 71.667,
+   "enemies": 11,
+   "kills": 42,
+   "damage": 460.16,
+   "taken": 226,
    "nextRandom": 0.5624468380119652,
-   "trace": "685b807a5e840c91"
+   "trace": "4df8376577c228db"
   },
   "02 paintedNave fight": {
    "over": null,
    "time": 45.1,
    "player": [
-    881.562,
-    885.642
+    838.438,
+    886.348
    ],
-   "integrity": 4860,
-   "ardor": 92,
-   "enemies": 17,
-   "kills": 24,
-   "damage": 620.503,
-   "taken": 140,
+   "integrity": 4851,
+   "ardor": 42,
+   "enemies": 18,
+   "kills": 23,
+   "damage": 552.977,
+   "taken": 149,
    "nextRandom": 0.035113401245325804,
-   "trace": "4f6267f1cb3c87e1"
+   "trace": "05cb02f223fef288"
   },
   "03 painted fight": {
    "over": null,
    "time": 45.1,
    "player": [
-    430.122,
-    192.061
+    429.086,
+    191.58
    ],
-   "integrity": 4939,
-   "ardor": 81.667,
+   "integrity": 4946,
+   "ardor": 82.333,
    "enemies": 5,
    "kills": 43,
-   "damage": 1304.272,
-   "taken": 61,
+   "damage": 1302.04,
+   "taken": 54,
    "nextRandom": 0.3411147315055132,
-   "trace": "4278ceb2abc0074d"
+   "trace": "1138a0777dd365a7"
   },
   "04 paintedNave fight": {
    "over": null,
    "time": 45.1,
    "player": [
-    1443.956,
-    676.336
+    1313.292,
+    510.913
    ],
-   "integrity": 4819,
-   "ardor": 49.667,
-   "enemies": 7,
-   "kills": 48,
-   "damage": 976.1,
-   "taken": 181,
+   "integrity": 4838,
+   "ardor": 42,
+   "enemies": 6,
+   "kills": 49,
+   "damage": 1027.175,
+   "taken": 162,
    "nextRandom": 0.7580956921447068,
-   "trace": "aaa0de93b0ae587b"
+   "trace": "4ae877969c5c0d82"
   },
   "05 painted fight": {
    "over": null,
    "time": 45.1,
    "player": [
-    915.584,
-    307.695
+    877.698,
+    295.268
    ],
-   "integrity": 4829,
-   "ardor": 73,
-   "enemies": 21,
-   "kills": 55,
-   "damage": 1479.782,
-   "taken": 171,
+   "integrity": 4843,
+   "ardor": 82,
+   "enemies": 22,
+   "kills": 54,
+   "damage": 1406.46,
+   "taken": 157,
    "nextRandom": 0.19004662288352847,
-   "trace": "aacf3aa5bdc65412"
+   "trace": "7a0e1f76a56d2425"
   },
   "06 paintedNave fight": {
    "over": null,
    "time": 45.1,
    "player": [
-    1235.429,
-    568.013
+    1246.265,
+    545.455
    ],
-   "integrity": 4836,
-   "ardor": 94,
-   "enemies": 20,
-   "kills": 33,
-   "damage": 767.155,
-   "taken": 164,
+   "integrity": 4846,
+   "ardor": 88,
+   "enemies": 23,
+   "kills": 30,
+   "damage": 666.065,
+   "taken": 154,
    "nextRandom": 0.2791607081890106,
-   "trace": "874f655c6bab044d"
+   "trace": "781dddd283567cd0"
   },
   "07 nave fight": {
    "over": null,
@@ -103,94 +103,94 @@
     632.686,
     361.7
    ],
-   "integrity": 5000,
-   "ardor": 85.333,
-   "enemies": 10,
-   "kills": 49,
-   "damage": 1212.099,
-   "taken": 0,
+   "integrity": 4945,
+   "ardor": 82.333,
+   "enemies": 11,
+   "kills": 48,
+   "damage": 1195.122,
+   "taken": 55,
    "nextRandom": 0.6407306636683643,
-   "trace": "e2bcd5000b6d5945"
+   "trace": "c01d67e0af99a16d"
   },
   "08 chapel fight": {
    "over": null,
    "time": 45.1,
    "player": [
-    803.101,
+    819.499,
     408.244
    ],
-   "integrity": 5000,
-   "ardor": 59.333,
-   "enemies": 8,
-   "kills": 43,
-   "damage": 2237.31,
-   "taken": 0,
+   "integrity": 4988,
+   "ardor": 62.333,
+   "enemies": 11,
+   "kills": 40,
+   "damage": 2184.888,
+   "taken": 12,
    "nextRandom": 0.9072223196271807,
-   "trace": "158a730d2f54e885"
+   "trace": "fe417d110545b2fc"
   },
   "09 cloister fight": {
-   "over": "cleared",
+   "over": null,
    "time": 43.3,
    "player": [
-    584.376,
-    340.33
+    612.26,
+    412.072
    ],
-   "integrity": 5000,
-   "ardor": 20.333,
-   "enemies": 0,
-   "kills": 68,
-   "damage": 1081.2,
-   "taken": 0,
+   "integrity": 4848,
+   "ardor": 44,
+   "enemies": 2,
+   "kills": 66,
+   "damage": 1045.76,
+   "taken": 152,
    "nextRandom": 0.6322650115471333,
-   "trace": "f94c4eaf1acf13df"
+   "trace": "6b25d2681036b08f"
   },
   "10 belfry fight": {
    "over": null,
    "time": 45.1,
    "player": [
-    637.7,
-    227.02
+    637.764,
+    227.019
    ],
-   "integrity": 5000,
-   "ardor": 42.667,
-   "enemies": 5,
-   "kills": 75,
-   "damage": 1240.616,
-   "taken": 0,
+   "integrity": 4823,
+   "ardor": 57.667,
+   "enemies": 13,
+   "kills": 67,
+   "damage": 1143.785,
+   "taken": 177,
    "nextRandom": 0.6211273095104843,
-   "trace": "b3733e0ff2a693bc"
+   "trace": "75482148eb137b9a"
   },
   "11 gallery fight": {
-   "over": "cleared",
-   "time": 43.667,
+   "over": null,
+   "time": 43.7,
    "player": [
-    280.022,
-    422.963
+    315.017,
+    424.17
    ],
-   "integrity": 4960.4,
-   "ardor": 0,
-   "enemies": 0,
-   "kills": 50,
-   "damage": 2211.25,
-   "taken": 39.6,
+   "integrity": 4823.467,
+   "ardor": 0.667,
+   "enemies": 2,
+   "kills": 48,
+   "damage": 2146.83,
+   "taken": 176.533,
    "nextRandom": 0.44300037482753396,
-   "trace": "2354775e6ae9ac81"
+   "trace": "0e391a17ce07b5e8"
   },
   "12 painted fight": {
    "over": null,
    "time": 45.1,
    "player": [
-    291.999,
-    217.814
+    282.29,
+    211.931
    ],
-   "integrity": 4832.933,
-   "ardor": 23.083,
+   "integrity": 4839.933,
+   "ardor": 6.417,
    "enemies": 12,
    "kills": 57,
-   "damage": 1106.777,
-   "taken": 167.067,
+   "damage": 1109.629,
+   "taken": 160.067,
    "nextRandom": 0.247552627697587,
-   "trace": "25ef2923106e2b62"
+   "trace": "615e87678eb8d9cd"
   },
   "13 paintedNave fight": {
    "over": null,
@@ -199,46 +199,46 @@
     1259.234,
     550.045
    ],
-   "integrity": 4909,
-   "ardor": 42.667,
-   "enemies": 34,
-   "kills": 27,
-   "damage": 927.97,
-   "taken": 91,
+   "integrity": 4924,
+   "ardor": 36.667,
+   "enemies": 33,
+   "kills": 28,
+   "damage": 944.236,
+   "taken": 76,
    "nextRandom": 0.5334497867152095,
-   "trace": "a7cfe590548e6f7c"
+   "trace": "445f8729d0305d7a"
   },
   "14 painted fight": {
    "over": null,
    "time": 45.1,
    "player": [
-    769.937,
-    643.881
+    786.555,
+    619.714
    ],
-   "integrity": 4750.733,
+   "integrity": 4729.733,
    "ardor": 0,
-   "enemies": 25,
-   "kills": 42,
-   "damage": 1066.05,
-   "taken": 249.267,
-   "nextRandom": 0.8273770748637617,
-   "trace": "74562a8fbca10a4d"
+   "enemies": 26,
+   "kills": 41,
+   "damage": 1126.271,
+   "taken": 270.267,
+   "nextRandom": 0.7592697767540812,
+   "trace": "3093dc7c72d1b1f7"
   },
   "15 painted elite": {
    "over": null,
    "time": 45.1,
    "player": [
-    777.845,
-    311.165
+    777.846,
+    311.166
    ],
-   "integrity": 4671,
-   "ardor": 0,
-   "enemies": 17,
-   "kills": 35,
-   "damage": 1502.704,
-   "taken": 329,
+   "integrity": 4646,
+   "ardor": 3,
+   "enemies": 16,
+   "kills": 36,
+   "damage": 1504.482,
+   "taken": 354,
    "nextRandom": 0.5203279028646648,
-   "trace": "2fc5865587691795"
+   "trace": "66ba0ac50cd71800"
   },
   "16 paintedNave elite": {
    "over": null,
@@ -263,30 +263,30 @@
     775.478,
     347.953
    ],
-   "integrity": 4855,
+   "integrity": 4818,
    "ardor": 98,
    "enemies": 7,
    "kills": 30,
-   "damage": 659.421,
-   "taken": 145,
+   "damage": 634.599,
+   "taken": 182,
    "nextRandom": 0.06769544817507267,
-   "trace": "20cfcaff33a12a0d"
+   "trace": "9948352182d7bf53"
   },
   "18 paintedNave elite": {
    "over": null,
    "time": 45.1,
    "player": [
-    1453.101,
-    556.948
+    1483.174,
+    577.271
    ],
-   "integrity": 4937,
-   "ardor": 23.583,
+   "integrity": 4929,
+   "ardor": 35.25,
    "enemies": 8,
    "kills": 36,
-   "damage": 894.78,
-   "taken": 63,
+   "damage": 882.54,
+   "taken": 71,
    "nextRandom": 0.6174137946218252,
-   "trace": "3cc859d63cedb289"
+   "trace": "789c97bbf2e185e2"
   },
   "19 tower boss": {
    "over": null,
@@ -296,13 +296,13 @@
     356.464
    ],
    "integrity": 4958,
-   "ardor": 41.333,
+   "ardor": 40,
    "enemies": 11,
    "kills": 5,
-   "damage": 1826.44,
+   "damage": 1818.44,
    "taken": 42,
    "nextRandom": 0.8383500415366143,
-   "trace": "db5d0e971ef06263"
+   "trace": "62abb2c0d8c3cb6c"
   },
   "20 tower boss": {
    "over": null,
@@ -315,341 +315,341 @@
    "ardor": 15.667,
    "enemies": 9,
    "kills": 7,
-   "damage": 2554.227,
+   "damage": 2591.587,
    "taken": 36,
    "nextRandom": 0.2168296540621668,
-   "trace": "73f839b7e780c949"
+   "trace": "17f04b3aa4ccdc77"
   }
  },
  "bot": {
   "01 painted fight": {
-   "over": "cleared",
-   "time": 42.5,
+   "over": null,
+   "time": 45.017,
    "player": [
-    760.326,
-    434.61
+    784.53,
+    348.001
    ],
    "integrity": 5000,
-   "ardor": 52,
-   "enemies": 0,
-   "kills": 53,
-   "damage": 825,
+   "ardor": 76.667,
+   "enemies": 1,
+   "kills": 52,
+   "damage": 822.4,
    "taken": 0,
    "nextRandom": 0.36272766860201955,
-   "trace": "9db8b3b0605cc0c6"
+   "trace": "6efa06ba391bba94"
   },
   "02 paintedNave fight": {
    "over": "cleared",
-   "time": 43.05,
+   "time": 40.983,
    "player": [
-    1332.829,
-    786.842
+    998.106,
+    823.236
    ],
-   "integrity": 5000,
-   "ardor": 99,
+   "integrity": 4988,
+   "ardor": 15.667,
    "enemies": 0,
    "kills": 41,
    "damage": 1180.85,
-   "taken": 0,
-   "nextRandom": 0.035113401245325804,
-   "trace": "8ed540dc57e3856e"
+   "taken": 12,
+   "nextRandom": 0.7929265021812171,
+   "trace": "c359b617aad1e827"
   },
   "03 painted fight": {
    "over": null,
    "time": 45.017,
    "player": [
-    691.936,
-    281.919
+    619.702,
+    256.415
    ],
    "integrity": 4998.267,
-   "ardor": 84.667,
-   "enemies": 4,
-   "kills": 44,
-   "damage": 1427.32,
+   "ardor": 99.667,
+   "enemies": 1,
+   "kills": 47,
+   "damage": 1462.15,
    "taken": 1.733,
-   "nextRandom": 0.6620798495132476,
-   "trace": "1133e2f28bdbdca9"
+   "nextRandom": 0.3411147315055132,
+   "trace": "8ad50fb84d3c8efe"
   },
   "04 paintedNave fight": {
    "over": null,
    "time": 45.017,
    "player": [
-    1180.672,
-    695.718
+    1195.64,
+    688.43
    ],
    "integrity": 5000,
-   "ardor": 43,
-   "enemies": 11,
-   "kills": 44,
-   "damage": 800.175,
+   "ardor": 94.667,
+   "enemies": 12,
+   "kills": 43,
+   "damage": 757.975,
    "taken": 0,
    "nextRandom": 0.7580956921447068,
-   "trace": "714ae63c1516e82e"
+   "trace": "53166001521d0869"
   },
   "05 painted fight": {
    "over": null,
    "time": 45.017,
    "player": [
-    692.602,
-    283.716
+    804.292,
+    345.35
    ],
-   "integrity": 4998.4,
-   "ardor": 32.667,
-   "enemies": 11,
-   "kills": 65,
-   "damage": 1714.912,
-   "taken": 1.6,
-   "nextRandom": 0.9854590436443686,
-   "trace": "e880f3233f170519"
+   "integrity": 5000,
+   "ardor": 29.333,
+   "enemies": 7,
+   "kills": 69,
+   "damage": 1734.6,
+   "taken": 0,
+   "nextRandom": 0.0527339915279299,
+   "trace": "e59d2600442e6c4c"
   },
   "06 paintedNave fight": {
    "over": null,
    "time": 45.017,
    "player": [
-    1178.227,
-    561.792
+    1459.686,
+    576.293
    ],
    "integrity": 5000,
-   "ardor": 65.333,
+   "ardor": 87,
    "enemies": 5,
    "kills": 48,
-   "damage": 1121.675,
+   "damage": 1161.515,
    "taken": 0,
    "nextRandom": 0.3178439559414983,
-   "trace": "ba316cc478f03e5c"
+   "trace": "df8d623a81442b5f"
   },
   "07 nave fight": {
    "over": null,
    "time": 45.017,
    "player": [
-    337.964,
-    296.743
+    654.68,
+    266
    ],
-   "integrity": 5000,
-   "ardor": 24,
-   "enemies": 4,
-   "kills": 55,
-   "damage": 1184.076,
-   "taken": 0,
-   "nextRandom": 0.8120950905140489,
-   "trace": "86df08af5eb45ade"
+   "integrity": 4970,
+   "ardor": 1.333,
+   "enemies": 12,
+   "kills": 47,
+   "damage": 1134.63,
+   "taken": 30,
+   "nextRandom": 0.6407306636683643,
+   "trace": "7a64bf0f48c0a90d"
   },
   "08 chapel fight": {
    "over": null,
    "time": 45.017,
    "player": [
-    780.853,
-    384.015
+    355.114,
+    249.414
    ],
-   "integrity": 5000,
-   "ardor": 49.333,
-   "enemies": 8,
-   "kills": 43,
-   "damage": 2073.8,
-   "taken": 0,
-   "nextRandom": 0.9072223196271807,
-   "trace": "a86f1177dce8fe61"
+   "integrity": 4990,
+   "ardor": 69.333,
+   "enemies": 9,
+   "kills": 42,
+   "damage": 2097.8,
+   "taken": 10,
+   "nextRandom": 0.4051705659367144,
+   "trace": "c16c2a10f785429b"
   },
   "09 cloister fight": {
    "over": "cleared",
-   "time": 42.8,
+   "time": 43.2,
    "player": [
-    640,
-    285.347
+    698.976,
+    361.692
    ],
    "integrity": 5000,
-   "ardor": 51.667,
+   "ardor": 49.333,
    "enemies": 0,
    "kills": 68,
    "damage": 1081.2,
    "taken": 0,
-   "nextRandom": 0.7752996645867825,
-   "trace": "b1474b6cac8c5252"
+   "nextRandom": 0.6322650115471333,
+   "trace": "0bae91518152ce1c"
   },
   "10 belfry fight": {
    "over": null,
    "time": 45.017,
    "player": [
-    685.409,
-    491.313
+    640,
+    125.059
    ],
-   "integrity": 5000,
-   "ardor": 14,
-   "enemies": 4,
-   "kills": 76,
-   "damage": 1263.259,
-   "taken": 0,
-   "nextRandom": 0.0614679679274559,
-   "trace": "059cc5662e079298"
+   "integrity": 4997.333,
+   "ardor": 50.667,
+   "enemies": 7,
+   "kills": 73,
+   "damage": 1129.428,
+   "taken": 2.667,
+   "nextRandom": 0.08368040062487125,
+   "trace": "dd5cde77192cfd12"
   },
   "11 gallery fight": {
-   "over": null,
-   "time": 45.017,
+   "over": "cleared",
+   "time": 43.167,
    "player": [
-    703.457,
-    433.131
+    198.953,
+    469.342
    ],
-   "integrity": 4965.067,
-   "ardor": 100,
-   "enemies": 1,
-   "kills": 49,
-   "damage": 2197.36,
-   "taken": 34.933,
+   "integrity": 4975.467,
+   "ardor": 60.667,
+   "enemies": 0,
+   "kills": 50,
+   "damage": 2211.25,
+   "taken": 24.533,
    "nextRandom": 0.44300037482753396,
-   "trace": "f5832143012135d4"
+   "trace": "e567d1e53ddb2c9e"
   },
   "12 painted fight": {
    "over": null,
    "time": 45.017,
    "player": [
-    768.154,
-    497.298
+    693.779,
+    281.749
    ],
-   "integrity": 4995,
-   "ardor": 30,
-   "enemies": 5,
-   "kills": 64,
-   "damage": 1326.608,
-   "taken": 5,
+   "integrity": 5000,
+   "ardor": 53.083,
+   "enemies": 10,
+   "kills": 59,
+   "damage": 1335.484,
+   "taken": 0,
    "nextRandom": 0.247552627697587,
-   "trace": "2e4e073906b2e965"
+   "trace": "3d28129d89cb0bb9"
   },
   "13 paintedNave fight": {
    "over": null,
    "time": 45.017,
    "player": [
-    1185.433,
-    586.496
+    1175.565,
+    592.163
    ],
-   "integrity": 4985,
-   "ardor": 82.333,
-   "enemies": 25,
-   "kills": 37,
-   "damage": 1180.12,
-   "taken": 15,
+   "integrity": 4980,
+   "ardor": 22.333,
+   "enemies": 24,
+   "kills": 38,
+   "damage": 1286.72,
+   "taken": 20,
    "nextRandom": 0.5334497867152095,
-   "trace": "d228d8b63f0fc466"
+   "trace": "649946385ae3fe51"
   },
   "14 painted fight": {
    "over": null,
    "time": 45.017,
    "player": [
-    684.042,
-    304.201
+    375.186,
+    206.856
    ],
    "integrity": 5000,
-   "ardor": 70.583,
-   "enemies": 6,
-   "kills": 61,
-   "damage": 2095.308,
+   "ardor": 62.667,
+   "enemies": 5,
+   "kills": 62,
+   "damage": 2044.65,
    "taken": 0,
    "nextRandom": 0.5881645861081779,
-   "trace": "0d923c7e0702d90f"
+   "trace": "547aa1053ebb033f"
   },
   "15 painted elite": {
    "over": null,
    "time": 45.017,
    "player": [
-    730.591,
-    279.662
+    588.239,
+    368.937
    ],
-   "integrity": 4874,
-   "ardor": 57.333,
-   "enemies": 4,
-   "kills": 48,
-   "damage": 3053.076,
-   "taken": 126,
-   "nextRandom": 0.20744071854278445,
-   "trace": "36a5fb051cafc399"
+   "integrity": 4948,
+   "ardor": 39.667,
+   "enemies": 6,
+   "kills": 46,
+   "damage": 2791.629,
+   "taken": 52,
+   "nextRandom": 0.3466585027053952,
+   "trace": "80c88f86156c19b3"
   },
   "16 paintedNave elite": {
    "over": null,
    "time": 45.017,
    "player": [
-    1161.825,
-    562.735
+    1073.101,
+    572.095
    ],
-   "integrity": 4961,
+   "integrity": 4949,
    "ardor": 79,
-   "enemies": 12,
-   "kills": 29,
-   "damage": 2314.41,
-   "taken": 39,
+   "enemies": 15,
+   "kills": 26,
+   "damage": 2123.56,
+   "taken": 51,
    "nextRandom": 0.9902147217653692,
-   "trace": "ede286602e87011a"
+   "trace": "4a99670082447eaa"
   },
   "17 painted elite": {
    "over": "cleared",
-   "time": 40.683,
+   "time": 44.433,
    "player": [
-    693.658,
-    389.937
+    855.747,
+    553.563
    ],
    "integrity": 5000,
-   "ardor": 63,
+   "ardor": 17.333,
    "enemies": 0,
    "kills": 37,
    "damage": 1573.8,
    "taken": 0,
-   "nextRandom": 0.9657523804344237,
-   "trace": "cfa828c51fb0c3d1"
+   "nextRandom": 0.6213665292598307,
+   "trace": "9783d0cf43a71467"
   },
   "18 paintedNave elite": {
    "over": null,
    "time": 45.017,
    "player": [
-    1478.407,
-    560.151
+    1309.047,
+    677.566
    ],
-   "integrity": 5000,
-   "ardor": 90.667,
+   "integrity": 4995,
+   "ardor": 79,
    "enemies": 7,
    "kills": 37,
-   "damage": 1107.966,
-   "taken": 0,
-   "nextRandom": 0.5134401195682585,
-   "trace": "668fc83b977501be"
+   "damage": 966.398,
+   "taken": 5,
+   "nextRandom": 0.7241047881543636,
+   "trace": "e176ac29bed0915e"
   },
   "19 tower boss": {
    "over": null,
    "time": 45.017,
    "player": [
-    973.882,
-    418.549
+    974.144,
+    418.83
    ],
    "integrity": 5000,
    "ardor": 0,
-   "enemies": 16,
-   "kills": 0,
-   "damage": 1647.4,
+   "enemies": 15,
+   "kills": 1,
+   "damage": 1684.56,
    "taken": 0,
    "nextRandom": 0.5983292437158525,
-   "trace": "6a97d4229ed881cf"
+   "trace": "63194441fa893c7e"
   },
   "20 tower boss": {
    "over": null,
    "time": 45.017,
    "player": [
-    622.823,
-    455.544
+    1046.239,
+    528.001
    ],
-   "integrity": 4976,
-   "ardor": 89.333,
-   "enemies": 2,
-   "kills": 14,
-   "damage": 2750.885,
-   "taken": 24,
+   "integrity": 4994,
+   "ardor": 18.583,
+   "enemies": 6,
+   "kills": 10,
+   "damage": 2478.187,
+   "taken": 6,
    "nextRandom": 0.8776524281129241,
-   "trace": "a3010b58498ad667"
+   "trace": "bf9796899ec5a02e"
   }
  },
  "runs": {
   "1000 shardcast random": {
    "won": true,
    "depth": 9,
-   "time": 445.6,
-   "kills": 402,
-   "taken": 63.833,
+   "time": 443.5,
+   "kills": 404,
+   "taken": 82,
    "held": "proclamation sunburst gildedPride mirrorOfVanity t:splinter",
    "roundels": {
     "pilgrim": 1,
@@ -660,9 +660,9 @@
   "8919 embers greedy": {
    "won": true,
    "depth": 9,
-   "time": 401.75,
-   "kills": 452,
-   "taken": 31.467,
+   "time": 413.217,
+   "kills": 451,
+   "taken": 57.533,
    "held": "greatBell bellRope heraldsGilt",
    "roundels": {
     "pilgrim": 1,
@@ -673,9 +673,9 @@
   "16838 shardcast aurel": {
    "won": true,
    "depth": 9,
-   "time": 530.283,
-   "kills": 534,
-   "taken": 54,
+   "time": 560.8,
+   "kills": 545,
+   "taken": 75.4,
    "held": "greatBell giltEdge heraldsGilt mirrorOfVanity prismPride",
    "roundels": {
     "lantern": 1,
@@ -683,35 +683,37 @@
    }
   },
   "24757 embers cendre": {
-   "won": true,
+   "won": false,
    "depth": 9,
-   "time": 520.567,
-   "kills": 513,
-   "taken": 92.467,
+   "time": 532.583,
+   "kills": 517,
+   "taken": 104.933,
    "held": "greatBell heraldsGilt proclamation giltEdge",
    "roundels": {
     "pilgrim": 1
-   }
+   },
+   "lastHitBy": "Carillon shockwave"
   },
   "32676 shardcast defensive": {
    "won": true,
    "depth": 9,
-   "time": 391.583,
+   "time": 406.783,
    "kills": 346,
-   "taken": 48.933,
+   "taken": 10.4,
    "held": "bronzePeal deafEar bellClapper bellRope carillon t:splinter",
    "roundels": {
     "pilgrim": 1
    }
   },
   "40595 embers noUpgrade": {
-   "won": true,
+   "won": false,
    "depth": 9,
-   "time": 530.467,
-   "kills": 520,
-   "taken": 68.533,
+   "time": 490.433,
+   "kills": 508,
+   "taken": 98,
    "held": "",
-   "roundels": {}
+   "roundels": {},
+   "lastHitBy": "Carillon shockwave"
   }
  }
 }

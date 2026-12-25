@@ -56,13 +56,14 @@ export function aimPoint (bodies, x, y, lift, currentId = null)
 }
 
 // Aim help for thumbs and sticks: turns the aim toward the enemy nearest the aim line, if one is
-// within maxOff radians of it. Normally it closes most of the gap to the enemy's center. With
-// `steady`, a glass enemy keeps the side you aim at, because the side is what picks the bend: an
-// aim that already strikes it is left alone, and a near miss is brought just inside that edge.
+// within maxOff radians of it. It closes most of the gap to the center of stone and bronze. A glass
+// enemy keeps the side you aim at, because the side is what picks the bend: an aim that already
+// strikes it is left alone, and a near miss is brought just inside that edge. steady = false pulls
+// to the center of glass too.
 const HELP_RANGE = 750;
 const HELP_PULL = 0.8;
 export const SIDE = 0.7;    // where a near miss lands, as a share of the enemy's radius
-export function aimHelp (enemies, from, aim, maxOff, steady = false)
+export function aimHelp (enemies, from, aim, maxOff, steady = true)
 {
     let best = null;
     let bo = maxOff;
