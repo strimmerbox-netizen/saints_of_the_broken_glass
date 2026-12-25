@@ -7,6 +7,7 @@ const Q = new URLSearchParams(typeof location === 'undefined' ? '' : location.se
 export const FLOAT_LENS = Q.get('beam') === 'lens' || Q.get('lens') === 'shutter';
 
 const REACH = 48;           // how far from his middle it floats
+const OVER_HEAD = 42;       // and how much farther when he aims straight up the room, to clear his head
 export const NEAR = 150;    // this much of the beam is drawn with the lens, so his body can't cover it
 
 const GOLD = 0xe8b04a;
@@ -17,10 +18,16 @@ const LEAVES = [ 0x59616b, 0x4b525c, 0x656d78, 0x525a64 ];
 
 // Where the lens floats and where its stretch of the beam ends, measured along the first piece
 // of the beam. Something right in front of him pulls both in, so the lens is never past it.
-export function lensSpan (firstLen)
+export function lensSpan (firstLen, aim)
 {
-    return { at: Math.min(REACH, firstLen * 0.6), near: Math.min(NEAR, firstLen) };
+    const up = Math.max(0, -Math.sin(aim));
+    return { at: Math.min(REACH + OVER_HEAD * up * up, firstLen * 0.6), near: Math.min(NEAR, firstLen) };
 }
+
+// Above or below him in the drawing order: between him and the wall when he aims up the room,
+// between him and us otherwise. ownDepth has to be this frame's: running up or down the room
+// changes it by more than this in a single frame.
+export function lensDepth (ownDepth, aim) { return ownDepth + (Math.sin(aim) < -0.1 ? -0.0003 : 0.0003); }
 
 export function along (a, b, d)
 {
