@@ -151,6 +151,22 @@ export class Foes
                 // Faces away from the wall it hangs on: a back wall gets the front view, with the
                 // plaque flat on the wall; a side wall gets the side view, plaque on the wall and
                 // the spout reaching into the room.
+                const sp = e.spout !== undefined && f.arena.spouts ? f.arena.spouts[e.spout] : null;
+                if (sp)
+                {
+                    // A spout painted into the wall: the molten version of it fades in over the
+                    // stone one, and stays put on the wall.
+                    const key = `${f.arena.art}_${sp.key}`;
+                    if (im.texture.key !== key) { im.setTexture(key); }
+                    im.setOrigin(0, 0).setScale(f.arena.imgScale).setDepth(0.6);
+                    x = sp.x; y = sp.y; o.fixed = true;
+                    if (o.glow)
+                    {
+                        const g = e.state === 'windup' ? Math.min(1, 1 - e.stateT / 0.8) : 0;
+                        o.glow.setPosition(sp.mouth.x, sp.mouth.y).setScale(0.12 + 0.22 * g).setAlpha((0.1 + 0.9 * g) * a0).setTint(0xff8a3a).setDepth(0.61);
+                    }
+                    break;
+                }
                 if (!o.wall) { o.wall = spoutWall(f, e); }
                 const front = o.wall.front;
                 const key = front ? 'foe_leadspout_front' : 'foe_leadspout_side';
@@ -257,8 +273,8 @@ export class Foes
         o.heat = Math.max(0, Math.min(1, (o.heat || 0) + (hit ? 5 : -6) * dt));
         const heavy = e.boss || e.elite;
         if (o.pop > 0.45) { im.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL); } else { im.clearTint().setTintMode(Phaser.TintModes.MULTIPLY); }
-        if (o.pop > 0 && !heavy) { im.setScale(im.scaleX * (1 + 0.07 * o.pop), im.scaleY * (1 - 0.05 * o.pop)); }
-        if (hit && dt > 0) { const j = (heavy ? 1.1 : 1.8) * (0.5 + 0.5 * o.heat); x += (Math.random() - 0.5) * 2 * j; y += (Math.random() - 0.5) * j; }
+        if (o.pop > 0 && !heavy && !o.fixed) { im.setScale(im.scaleX * (1 + 0.07 * o.pop), im.scaleY * (1 - 0.05 * o.pop)); }
+        if (hit && dt > 0 && !o.fixed) { const j = (heavy ? 1.1 : 1.8) * (0.5 + 0.5 * o.heat); x += (Math.random() - 0.5) * 2 * j; y += (Math.random() - 0.5) * j; }
         im.setPosition(x, y);
         if (o.heat > 0.02)
         {

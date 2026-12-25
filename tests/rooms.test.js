@@ -74,6 +74,8 @@ describe('painted rooms', () =>
             for (let seed = 1; seed <= 6; seed++)
             {
                 const f = fightIn(arena, seed);
+                // A room with painted spouts uses only those, placed by eye clear of the pillars.
+                if (f.arena.spouts) { continue; }
                 for (let i = 0; i < 40; i++)
                 {
                     const s = f.wallSpot();

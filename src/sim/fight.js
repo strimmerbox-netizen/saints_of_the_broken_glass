@@ -127,7 +127,9 @@ export class Fight
         this.pillars = A.pillars.map(p => ({ ...p }));
         this.hatch = A.hatch || null;      // a hole in the floor: it stops feet, and the beam passes over it
         this.shafts = A.shafts.map(s => ({ ...s, dousedT: 0 }));
-        this.spoutSpots = this.floor ? this.findSpoutSpots() : [];
+        // A room with spouts painted into its walls: Leadspouts wake only there, one per spout. Each
+        // one's floor spot is under its mouth, as far down as it hangs, so the chest-high beam meets the mouth.
+        this.spoutSpots = A.spouts ? A.spouts.map((sp, i) => this.spoutHome(sp, i)) : this.floor ? this.findSpoutSpots() : [];
     }
 
     setupHazard ()
@@ -266,7 +268,7 @@ export class Fight
             if (wr.t > 0) { continue; }
             for (let n = 0; n < wr.n; n++)
             {
-                if (wr.type === 'leadspout') { const s = this.wallSpot(); if (s) { this.pending.push({ type: wr.type, x: s.x, y: s.y }); } continue; }
+                if (wr.type === 'leadspout') { const s = this.wallSpot(); if (s) { this.pending.push({ type: wr.type, x: s.x, y: s.y, spout: s.spout }); } continue; }
                 const spread = wr.type === 'shardling' ? 28 : 70;
                 this.pending.push({ type: wr.type, x: clamp(wr.x + this.rng.range(-spread, spread), 60, this.W - 60), y: clamp(wr.y + this.rng.range(-spread, spread), 60, this.H - 60) });
             }
@@ -275,7 +277,8 @@ export class Fight
         while (this.pending.length && this.enemies.length < FIGHT.maxAlive)
         {
             const s = this.pending.shift();
-            this.spawn(s.type, s.x, s.y);
+            const e = this.spawn(s.type, s.x, s.y);
+            if (s.spout !== undefined) { e.spout = s.spout; }
         }
     }
 
@@ -312,6 +315,15 @@ export class Fight
         // Each Leadspout gets its own stretch of wall: two side by side read as one lump of stone.
         const others = [ ...this.enemies.filter(e => e.type === 'leadspout' && !e.dead), ...this.pending.filter(q => q.type === 'leadspout') ];
         const free = (s) => !others.some(o => Math.hypot(o.x - s.x, o.y - s.y) < SPOUT_GAP);
+        if (this.arena.spouts)
+        {
+            // Painted spouts: a free one away from him, or the farthest free one. All awake: none comes.
+            const open = this.spoutSpots.filter(s => !others.some(o => o.spout === s.spout));
+            if (!open.length) { return null; }
+            const far = open.filter(s => away(s) > 200);
+            const s = far.length ? this.rng.pick(far) : open.reduce((a, b) => away(b) > away(a) ? b : a);
+            return { x: s.x, y: s.y, spout: s.spout };
+        }
         if (this.floor)
         {
             // Painted room: a spot just inside a random stretch of the floor's outline.
@@ -337,6 +349,19 @@ export class Fight
             if (free({ x, y }) && Math.hypot(x - p.x, y - p.y) > 200) { return { x, y }; }
         }
         return { x: this.W / 2, y: WALL + 16 };
+    }
+
+    // Where a painted spout's Leadspout stands: under the mouth by its hang height, or the nearest
+    // open floor straight up or down from there if a wall or pillar base is in the way.
+    spoutHome (sp, i)
+    {
+        const x = sp.mouth.x;
+        const y0 = sp.mouth.y + ENEMIES.leadspout.hang;
+        for (let d = 0; d < 200; d += 4)
+        {
+            for (const y of [ y0 + d, y0 - d ]) { if (y > sp.mouth.y && !this.blocked(x, y, 16)) { return { x, y, spout: i }; } }
+        }
+        return { x, y: y0, spout: i };
     }
 
     // The Leadspout spot on stretch i of a painted floor's outline, u of the way along it, or null
