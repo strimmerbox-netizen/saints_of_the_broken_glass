@@ -67,7 +67,7 @@ Before a run, Grisaille may say a few lines in the workshop (`src/game/workshop.
 
 `?beam=lens` floats the chosen lens in front of Carré on the side he aims at, and the beam leaves from it instead of from his chest pane. Only the drawing changes, not what the beam hits. `?lens=clear`, `burning`, `prism` or `shutter` floats that lens and uses it in practice fights and new runs.
 
-The lenses are painted sprites in `public/art/lenses.webp`, drawn by `src/game/lensArt.js`: a dark picture of each lens and a lit one that fades in with the light.
+The lenses are sprites in `public/art/lenses.webp`, rendered from 3D models, drawn by `src/game/lensArt.js`: a dark picture of each lens and a lit one that fades in with the light.
 
 ## Bent light
 
