@@ -44,7 +44,7 @@ export class RingerTest
     step (dt)
     {
         const s = this.scene; const f = s.f;
-        const tr = f.beamFiring ? f.beamTraces[0] : null;
+        const tr = (f.beamFiring && f.beamTraces[0]) || null;      // the Shutter has no beam while it fills
         this.now = beamResult(tr, this.bell.id, this.ids, f.beamDim);
         if (this.now) { this.time[this.now] += dt; }
         if (this.now === 'bent')
@@ -95,7 +95,7 @@ export class RingerTest
         }
         const lift = s.beamLift();
         // Where the beam, or the aim line when it isn't firing, strikes each ringer.
-        const traces = f.over ? [] : f.beamFiring ? f.beamTraces : f.beamShape(f.player.ardor <= 0);
+        const traces = f.over ? [] : f.beamFiring && f.beamTraces.length ? f.beamTraces : f.beamShape(f.player.ardor <= 0);
         const p = f.player;
         for (const m of this.men)
         {

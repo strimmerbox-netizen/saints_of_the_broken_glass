@@ -1,5 +1,7 @@
 // What each record says, worked out from the run and the fight. No browser code here, so tests can read it.
 
+import { shotSummary } from '../sim/shutter.js';
+
 const round = (o) => Object.fromEntries(Object.entries(o || {}).filter(([ , v ]) => v).map(([ k, v ]) => [ k, Math.round(v) ]));
 
 // Where the player is in a run and what they carry.
@@ -22,7 +24,7 @@ export function fightRecord (run, fight, result, extra = {})
         integrity_end: Math.max(0, Math.round(fight.player.integrity)), damage_taken: Math.round(s.damageTaken), hits_taken: s.hitsTaken,
         hurt_by: round(s.hurtBy), last_hit_by: s.lastHitBy, damage_by: round(s.damageBy), kills: s.kills, dashes: s.dashes, flares: s.flares,
         beam_seconds: Math.round(c.time), beam_bent_pct: share(c.bent), beam_mirrored_pct: share(c.mirrored), mirrors: fight.mirrors.length,
-        seconds_without_light: Math.round(s.emptyTime), ...extra
+        seconds_without_light: Math.round(s.emptyTime), ...(fight.shotLog && fight.shotLog.length ? { shots: shotSummary(fight.shotLog) } : {}), ...extra
     };
 }
 

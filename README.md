@@ -85,9 +85,15 @@ Glass bends the beam more the further from its center it is struck: not at all w
 
 `?push=on` changes the aiming thumb on a phone (`src/thumb.js`). A short drag aims and shows the aim line without firing, so light can be gathered while lining up a shot. Pushing on past the ring fires, and coming back inside it stops. Near the edge of the screen the ring comes in, so it can always be passed. Mouse and gamepad are unchanged. Add `&beam=lens` to see the floating lens turn with the thumb.
 
+## Shutter lens test
+
+`?lens=shutter` swaps the lens for the Shutter (`src/sim/shutter.js`) in new runs and practice fights. Hold to fill it for up to a second, then let go and all the light leaves in one shot along the beam's usual path: 60 damage when full, double after a bend. Less light in the lens means a weaker shot. Filling costs 20 Ardor a second and stops when the lens is full, and there is a quarter second before it can fill again. A dash keeps what is in it. The aim line shows the whole path with a ring around everything the shot would hit. On a phone the shot uses the aim from just before the thumb lifts. A practice fight ends with the shot numbers.
+
+Three set-up fights compare lenses: `?start=lined`, `scattered` and `guarded` (glass in front of stone).
+
 ## Tester page
 
-`playtest.html` has a switch for bent light, steadier aim, finer aim, push to fire, the floating lens and mirrors, and starts one fight in the Side Chapel, the Nave, the Chapter House or against the Carillon (`?start=chapel`, `nave`, `chapter`, `ringers` or `boss`). Each is the same fight every time (`src/sim/practice.js`) and is never saved.
+`playtest.html` has a switch for bent light, steadier aim, finer aim, push to fire, the floating lens, the Shutter and mirrors, and starts one fight in the Side Chapel, the Nave, the Chapter House or against the Carillon (`?start=chapel`, `nave`, `chapter`, `ringers` or `boss`), or one of the three set-up fights above. Each is the same fight every time (`src/sim/practice.js`) and is never saved.
 
 ## Play data from testers
 

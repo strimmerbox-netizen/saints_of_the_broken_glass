@@ -203,6 +203,8 @@ export function botInput (f, mem, style = 'nearest')
     }
     // With an empty gauge the beam is dim but still worth holding while walking to the light.
     if (needLight && seen && Math.hypot(seen.x - p.x, seen.y - p.y) < 400 && !f.inShaft(p.x, p.y)) { beam = true; }
+    // The Shutter: hold until it is full (or the light runs out) and something is lined up, then let go.
+    if (f.shutter && p.filling) { const ready = p.fill >= 1 || (p.ardor <= 0 && !p.fillDim); beam = !ready || (!seen && p.beamHeld < 2); }
     if (S.error) { aim = shaky(f, mem, aim, S); }
     return { mx, my, aim, beam, dash, flare, tool };
 }

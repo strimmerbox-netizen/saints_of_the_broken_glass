@@ -1,9 +1,10 @@
-// Test version (?beam=lens): the lens picked at the bench floats in front of Carré on the side he
+// Test version (?beam=lens, and always with ?lens=shutter): the lens picked at the bench floats in front of Carré on the side he
 // aims at. Light runs from his chest pane into it, and the beam leaves from there. Only the
 // drawing changes: the beam is still traced from his middle, and the lens hangs on that same
 // line, so what is hit stays the same.
 
-export const FLOAT_LENS = typeof location !== 'undefined' && new URLSearchParams(location.search).get('beam') === 'lens';
+const Q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
+export const FLOAT_LENS = Q.get('beam') === 'lens' || Q.get('lens') === 'shutter';
 
 const REACH = 48;           // how far from his middle it floats
 export const NEAR = 150;    // this much of the beam is drawn with the lens, so his body can't cover it
@@ -11,6 +12,8 @@ export const NEAR = 150;    // this much of the beam is drawn with the lens, so 
 const GOLD = 0xe8b04a;
 const LEAD = 0x1b1d22;
 const GLASS = 0xeef4f6;
+const BLUE = 0x8ccbe4;
+const LEAVES = [ 0x59616b, 0x4b525c, 0x656d78, 0x525a64 ];
 
 // Where the lens floats and where its stretch of the beam ends, measured along the first piece
 // of the beam. Something right in front of him pulls both in, so the lens is never past it.
@@ -35,6 +38,48 @@ function onLens (c, aim, r)
 }
 
 const disc = (at, k = 1) => Array.from({ length: 24 }, (_, i) => at(Math.cos(i * Math.PI / 12) * k, Math.sin(i * Math.PI / 12) * k));
+
+// The Shutter: seven lead leaves over the glass. Light shows in the seams as it fills, a ring marks it full,
+// and the leaves snap open for the shot. fill and open run from 0 to 1.
+export function drawShutter (g, c, aim, fill, open, color)
+{
+    const r = 26, n = 7, rim = 0.86;
+    const at = onLens(c, aim, r);
+    g.fillStyle(BLUE, 1).fillPoints(disc(at), true);
+    g.fillStyle(open > 0 ? 0xfff6d8 : LEAD, 1).fillPoints(disc(at, rim), true);
+    const hole = 0.06 + 0.5 * open;
+    const P = Array.from({ length: n }, (_, i) => { const a = i * 2 * Math.PI / n + 0.5; return [ hole * Math.cos(a), hole * Math.sin(a) ]; });
+    // Each leaf's edge runs from one corner of the opening through the next one to the rim.
+    const E = P.map((a, i) =>
+    {
+        const b = P[(i + 1) % n];
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
+        const q = b[0] * ux + b[1] * uy;
+        const t = -q + Math.sqrt(q * q - (hole * hole - rim * rim));
+        return [ b[0] + ux * t, b[1] + uy * t ];
+    });
+    for (let i = 0; i < n; i++)
+    {
+        const a = E[i], b = E[(i + 1) % n];
+        const from = Math.atan2(a[1], a[0]);
+        let to = Math.atan2(b[1], b[0]); if (to < from) { to += Math.PI * 2; }
+        const pts = [ at(...P[(i + 1) % n]) ];
+        for (let k = 0; k <= 6; k++) { const t = from + (to - from) * k / 6; pts.push(at(rim * Math.cos(t), rim * Math.sin(t))); }
+        g.fillStyle(LEAVES[i % 4], 1).fillPoints(pts, true);
+    }
+    const lit = Math.max(fill, open);
+    for (let i = 0; i < n; i++)
+    {
+        const a = at(...P[i]), b = at(...E[i]);
+        g.lineStyle(1.5, LEAD, 1).lineBetween(a.x, a.y, b.x, b.y);
+        if (lit > 0) { g.lineStyle(1 + 2.5 * lit, color, 0.25 + 0.75 * lit).lineBetween(a.x, a.y, b.x, b.y); }
+    }
+    if (lit > 0) { g.fillStyle(0xfff6d8, 0.4 + 0.6 * lit).fillPoints(disc(at, Math.max(hole, 0.16 * lit)), true); }
+    g.lineStyle(5, LEAD, 1).strokePoints(disc(at), true);
+    g.lineStyle(2.5, 0x868e99, 1).strokePoints(disc(at), true);
+    if (fill >= 1) { g.lineStyle(3, 0xfff1c1, 0.95).strokePoints(disc(at, 1.22), true); }
+}
 
 // kind: clear, burning or prism. power: 0 at rest, 1 while the beam fires. heat: Burning Glass, 0 to 1.
 export function drawLens (g, kind, c, aim, power, heat, color)

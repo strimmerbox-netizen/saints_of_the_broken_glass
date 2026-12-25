@@ -1,5 +1,5 @@
 // Plays one fight from the run: reads input, steps the shared simulation and draws it.
-import { FLOAT_LENS, NEAR, along, drawLens, lensSpan } from './focus.js';
+import { FLOAT_LENS, NEAR, along, drawLens, drawShutter, lensSpan } from './focus.js';
 import Phaser from 'phaser';
 import { Fight, STEP, shieldSeg } from '../sim/fight.js';
 import { W, H, WALL, PLAYER, LIGHT, ENEMIES, ARENAS, SAINTS, PANES, ROUNDELS, TOOLS, clockLevel } from '../sim/data.js';
@@ -13,7 +13,8 @@ import { Hud, preloadHud } from './hud.js';
 import { Foes, preloadFoes, artKeys } from './foes.js';
 import { Deaths } from './shatter.js';
 import { aimHelp, thumbAim, aimPoint, raise, bandOf, splitByBand } from '../aim.js';
-import { pushAim, ringAt } from '../thumb.js';
+import { liftAim, pushAim, ringAt } from '../thumb.js';
+import { shotSummary } from '../sim/shutter.js';
 import { depthAt, mirrorLayers } from './depth.js';
 import { RingerTest } from './ringerTest.js';
 import { fullscreen } from './menus.js';
@@ -121,7 +122,7 @@ export class FightScene extends Phaser.Scene
         this.input.keyboard.addCapture('SPACE,UP,DOWN,LEFT,RIGHT,F1');
         this.input.mouse.disableContextMenu();
         this.input.addPointer(3);
-        this.touch = { stick: null, aim: null, lastAim: -Math.PI / 2, pushed: false };
+        this.touch = { stick: null, aim: null, lastAim: -Math.PI / 2, pushed: false, log: [] };
         this.input.on('pointerdown', (p) =>
         {
             this.sfx.unlock();
@@ -218,7 +219,9 @@ export class FightScene extends Phaser.Scene
         if (T.aim && T.aim.id === p.id)
         {
             // Beam set to stay on: a drag leaves it firing, a tap turns it off.
-            T.beamOn = !!this.settings.beamToggle && (PUSH ? T.aim.firing : T.aim.moved);
+            T.beamOn = !!this.settings.beamToggle && !this.f.shutter && (PUSH ? T.aim.firing : T.aim.moved);
+            // Lifting a thumb drags it a little, so the Shutter fires where it aimed just before.
+            if (this.f.shutter) { T.lastAim = liftAim(T.log, this.time.now) ?? T.lastAim; T.log = []; }
             T.aim = null;
         }
     }
@@ -236,8 +239,8 @@ export class FightScene extends Phaser.Scene
                 : 'WASD move · hold left mouse: beam · right mouse: tool · Space dash · E Flare · Esc pause';
         }
         // The push to fire test says how it works until he has fired once.
-        const how = PUSH && this.isTouch() && !this.touch.pushed;
-        if (how) { text = 'Drag a little to aim. Push past the ring to fire.'; }
+        const how = (PUSH && this.isTouch() && !this.touch.pushed) || (this.f.shutter && !this.f.shotLog.length);
+        if (how) { text = this.f.shutter && !PUSH ? 'Hold to fill the lens. Let go to fire.' : this.f.shutter ? 'Drag a little to aim. Push past the ring to fill the lens, then let go.' : 'Drag a little to aim. Push past the ring to fire.'; }
         this.txtHelp.setPosition(how ? W / 2 : 16, how ? H - 30 : H - 10).setOrigin(how ? 0.5 : 0, 1).setFontSize(how ? 24 : 14).setColor(how ? '#f1dfb6' : '#9a9284');
         this.txtHelp.setText(text);
     }
@@ -319,6 +322,8 @@ export class FightScene extends Phaser.Scene
 
         // Aim assist for thumbs and sticks: nudge toward an enemy close to the aim line.
         if (assist && this.settings.assist) { aim = this.ringers || FINER ? thumbAim(this.f.enemies, p, aim, assist) : aimHelp(this.f.enemies, p, aim, assist, STEADY); }
+
+        if (this.f.shutter && this.isTouch() && T.aim && beam) { T.log.push({ t: this.time.now, aim }); if (T.log.length > 30) { T.log.shift(); } }
 
         const len = Math.hypot(mx, my);
         if (len > 1) { mx /= len; my /= len; }
@@ -530,6 +535,8 @@ export class FightScene extends Phaser.Scene
         const on = (v) => v ? 'on' : 'off';
         let text = BEND ? `Bent light ${BEND}. Beam damage after a bend ${n(c.bent)}` : `Mirrors ${MIRRORS}. Beam damage after a mirror ${n(c.mirrored)}, after a bend ${n(c.bent)}`;
         if (this.run.practice) { text = `Double damage after a bend ${on(BEND !== 'off')}, steadier aim ${on(STEADY)}, finer aim ${on(FINER)}, push to fire ${on(PUSH)}, mirrors ${on(this.f.mirrors.length)}\nBeam damage after a bend ${n(c.bent)}${c.mirrored ? `, after a mirror ${n(c.mirrored)}` : ''}`; }
+        const s = this.run.practice ? shotSummary(this.f.shotLog) : null;
+        if (s) { text = `${s.shots} shots, ${s.full_pct}% full, ${s.missed_pct}% missed, ${s.bent_pct}% bent. ${s.enemies} enemies hit per shot, ${s.kills} broken\nHeld ${s.held} s on average. Lost ${s.hurt} health while holding. Beam damage after a bend ${n(c.bent)}`; }
         if (this.ringers) { text = this.ringers.summary(); }
         this.txtTally = this.add.text(W / 2, H / 2 + 60, text, { fontFamily: UI_FONT, fontSize: '20px', color: '#d8cfbd', align: 'center' })
             .setOrigin(0.5).setShadow(0, 2, '#000000', 4, false, true).setDepth(21);
@@ -637,6 +644,7 @@ export class FightScene extends Phaser.Scene
         {
             case 'dash': s.play('dash'); break;
             case 'shot': s.play('shot'); break;
+            case 'lens-shot': this.onLensShot(d); break;
             case 'mote': s.play('mote'); break;
             case 'chime': s.play('chime'); break;
             case 'grasp': s.play('grasp'); break;
@@ -680,6 +688,17 @@ export class FightScene extends Phaser.Scene
         if (this.lit) { this.lit.flash(p.x, y, 120, 0xff5a4a, 0.22, 0.55, 0.3); }
     }
 
+    // The Shutter lets go: louder and heavier the fuller it was.
+    onLensShot (d)
+    {
+        const k = d.dim ? 0.2 : d.k;
+        this.updateHelp();
+        this.sfx.play('beamOn', 0.5 + 1.1 * k);
+        if (d.hits) { this.hitStop = Math.max(this.hitStop, 0.05 * k); }
+        this.shake(90 + 60 * k, 0.001 + 0.0025 * k);
+        if (this.lit && this.lens) { this.lit.flash(this.lens.x, this.lens.y, 90 + 110 * k, C.beamGlow, 0.18); }
+    }
+
     onFlare (p, d)
     {
         const k = d.power / 100;
@@ -721,7 +740,14 @@ export class FightScene extends Phaser.Scene
     {
         const f = this.f;
         if (this.paused || f.over) { this.contact.clear(); return; }
-        if (f.beamFiring && !this.wasBeam)
+        if (f.shutter)
+        {
+            // A small chime when the lens is full.
+            const full = f.player.filling && f.player.fill >= 1;
+            if (full && !this.wasFull) { this.sfx.play('mote'); }
+            this.wasFull = full;
+        }
+        else if (f.beamFiring && !this.wasBeam)
         {
             this.sfx.play('beamOn', f.beamDim ? 0.4 : f.beamBrim ? 1.5 : 1);
             if (this.lit && !f.beamDim) { const c = this.lens || this.lit.chest(f.player); this.lit.flash(c.x, c.y, f.beamBrim ? 170 : 110, C.beamGlow, 0.14); }
@@ -896,6 +922,9 @@ export class FightScene extends Phaser.Scene
     // above the floor it is traced on, all the way along.
     beamLift () { return this.lit ? this.lit.lift(this.f.player) : 0; }
 
+    // Will what he fires now be dim? The Shutter's light is already in the lens.
+    aimDim () { const p = this.f.player; return p.filling ? p.fillDim : p.ardor <= 0; }
+
     // Floats the lens in front of him for this frame, with the light that feeds it from his chest.
     placeLens (lift)
     {
@@ -905,11 +934,11 @@ export class FightScene extends Phaser.Scene
         const f = this.f;
         const p = f.player;
         if (!this.lit || f.over === 'shattered') { return; }
-        const traces = f.beamFiring && f.beamTraces && f.beamTraces.length ? f.beamTraces : f.beamShape(p.ardor <= 0);
+        const traces = f.beamFiring && f.beamTraces && f.beamTraces.length ? f.beamTraces : f.beamShape(this.aimDim());
         const pts = (traces.find(q => !q.ray) || traces[0]).points;
         const len = pts.length > 1 ? Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) : NEAR;
         const at = lensSpan(len).at;
-        const power = !f.beamFiring ? 0 : f.beamDim ? 0.4 : 1;
+        const power = f.shutter && !f.shot ? 0.6 * p.fill : !f.beamFiring ? 0 : f.beamDim ? 0.4 : 1;
         this.lens = { x: p.x + Math.cos(p.aim) * at, y: p.y + Math.sin(p.aim) * at - lift, power };
         // Between him and the wall when he aims up the room, between him and us otherwise.
         this.gLens.setDepth(this.lit.sprite.depth + (Math.sin(p.aim) < -0.1 ? -0.0003 : 0.0003));
@@ -1078,7 +1107,22 @@ export class FightScene extends Phaser.Scene
             this.gLens.lineStyle(w, c, alpha).lineBetween(u.x, u.y, v.x, v.y);
             if (len > span.near) { beamLine(cut, pts[1], w, c, alpha); }
         };
-        if (!f.beamFiring && !f.over)
+        if (f.shutter && !f.shot && !f.over)
+        {
+            // The Shutter shows the shot's whole path, bends and all, with a mark on everything it would hit.
+            // Pale blue, so it isn't taken for the gold beam.
+            const k = p.filling ? 0.55 + 0.45 * p.fill : 0.4;
+            for (const tr of f.beamShape(this.aimDim()))
+            {
+                for (let i = 0; i < tr.points.length - 1; i++) { beamPiece(tr.points, i, 6, 0x10141c, 0.45 * k); beamPiece(tr.points, i, 3, 0xcfe8ff, k); }
+                for (const h of tr.hits)
+                {
+                    const e = f.enemies.find(q => q.id === h.id);
+                    if (e) { beamG(e.y).lineStyle(2.5, h.bendsBefore ? 0xffe7a8 : 0xcfe8ff, k).strokeCircle(e.x, e.y - lift, e.r + 7); }
+                }
+            }
+        }
+        else if (!f.beamFiring && !f.over)
         {
             // Aim preview up to the first bend, in the shape the beam will take (lens, dim or full).
             // Easier to see while a thumb lines up a shot.
@@ -1095,8 +1139,8 @@ export class FightScene extends Phaser.Scene
             const pulse = beamPane === 'bronzePeal' ? 1 + 0.6 * Math.max(0, 1 - p.pulseT * 4) : 1;
             // Dim beam: thin and pale. Brimming: wide. Burning Glass: narrow, whiter as it heats.
             const lens = this.run.lens || 'clear';
-            const wide = (f.beamDim ? 0.4 : f.beamBrim ? 2 : lens === 'burning' ? 0.6 : lens === 'prism' ? 0.7 : 1) * pulse * (tr.ray ? 0.45 : 1);
-            const alpha = f.beamDim ? 0.45 : 1;
+            const wide = (f.beamDim ? 0.4 : f.shot ? 0.8 + 1.4 * f.shot.power * (f.beamBrim ? 1.4 : 1) : f.beamBrim ? 2 : lens === 'burning' ? 0.6 : lens === 'prism' ? 0.7 : 1) * pulse * (tr.ray ? 0.45 : 1);
+            const alpha = (f.beamDim ? 0.45 : 1) * (f.shot ? Math.min(1, 1.6 * f.shot.t / f.shot.total) : 1);
             // Mirrors stand on the floor: a glint runs up from each one to the beam it turns.
             if (lift && !tr.ray)
             {
@@ -1149,7 +1193,8 @@ export class FightScene extends Phaser.Scene
             }
         }
 
-        if (this.lens) { drawLens(this.gLens, this.run.lens || 'clear', this.lens, p.aim, this.lens.power, f.beamHeat || 0, beamCol); }
+        if (this.lens && f.shutter) { drawShutter(this.gLens, this.lens, p.aim, p.filling ? p.fill : 0, f.shot ? f.shot.t / f.shot.total : 0, beamCol); }
+        else if (this.lens) { drawLens(this.gLens, this.run.lens || 'clear', this.lens, p.aim, this.lens.power, f.beamHeat || 0, beamCol); }
 
         // Bronze Peal: heavy bronze rings rolling down the beam.
         for (const pl of (f.peals || []))
@@ -1422,7 +1467,7 @@ export class FightScene extends Phaser.Scene
         if (run.roundels.candle) { pips.push(`Candle ${c.kills || 0}/${Math.max(6, 15 - 3 * (run.roundels.candle - 1))}`); }
         if (run.slots.tool === 'bellClapper') { pips.push(`Clapper ${(c.toolHits || 0) % 4}/4`); }
         if (run.panes.includes('traceryHalo')) { pips.push(`Halo ${p.haloCd > 0 ? Math.ceil(p.haloCd) + 's' : 'ready'}`); }
-        if (run.panes.includes('tollingPulse') && f.beamFiring) { pips.push(`Release ${p.beamHeld >= 1 ? 'now' : '...'}`); }
+        if (run.panes.includes('tollingPulse') && f.beamFiring) { pips.push(`Release ${(f.shutter ? p.fill >= 1 : p.beamHeld >= 1) ? 'now' : '...'}`); }
         this.txtPips.setText(pips.join('   '));
 
         const tt = f.endTime ?? f.time;

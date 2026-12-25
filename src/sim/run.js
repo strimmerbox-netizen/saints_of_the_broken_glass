@@ -187,7 +187,7 @@ export function fightOptions (run, fx)
     return {
         arena: nd.arena, depth: run.row + 1, kind: nd.type, build: buildOf(run),
         carry: { integrity: startHealth(run), maxIntegrity: run.maxIntegrity, ardor: run.ardor },
-        clock: run.clock, seed: rngFor(run, 'fight', run.row, run.col).int(1, 2 ** 30), fx
+        clock: run.clock, seed: rngFor(run, 'fight', run.row, run.col).int(1, 2 ** 30), fx, waves: run.waves
     };
 }
 
