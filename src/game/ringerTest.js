@@ -8,6 +8,9 @@ import { CAPS_FONT } from './ui.js';
 import { depthAt, FLOOR_HI } from './depth.js';
 import { beamResult } from './ringerResult.js';
 
+// Where the tops of the three chains are across carillon.png, and where each hangs from above the room.
+const CHAINS = [ [ 28, -86 ], [ 120, -34 ], [ 363, 86 ] ];
+
 export class RingerTest
 {
     static BUTTON = { id: 'again', x: W - 126, y: 46, r: 32, label: 'Again' };
@@ -87,10 +90,20 @@ export class RingerTest
         g.clear();
         const e = this.bell;
         const o = s.foes.list.get(e.id);
-        const top = o ? o.im.y + 8 : e.y - 220;
         if (!e.dead)
         {
-            for (const [ dx, up ] of [ [ -52, -86 ], [ -22, -34 ], [ 52, 86 ] ]) { under.lineStyle(5, 0x24201f, 1); under.lineBetween(e.x + dx, top, f.arena.boss.x + up, 0); }
+            for (const [ cx, up ] of CHAINS)
+            {
+                // The chain's top link in the picture, which leans as the bell swings.
+                let x = e.x + up * 0.6; let y = e.y - 220;
+                if (o)
+                {
+                    const im = o.im; const c = Math.cos(im.rotation); const n = Math.sin(im.rotation);
+                    const dx = (cx - im.width * im.originX) * im.scaleX; const dy = (6 - im.height * im.originY) * im.scaleY;
+                    x = im.x + dx * c - dy * n; y = im.y + dx * n + dy * c;
+                }
+                under.lineStyle(5, 0x24201f, 1); under.lineBetween(x, y, f.arena.boss.x + up, 0);
+            }
         }
         const lift = s.beamLift();
         // Where the beam, or the aim line when it isn't firing, strikes each ringer.
@@ -99,7 +112,7 @@ export class RingerTest
         if (e.ropes && !e.dead) { for (const a of e.ropes) { this.drawRope(under, e, a, t); } }
         for (const m of this.men)
         {
-            if (!m.ringer) { continue; }      // in phase 2 they have let go
+            if (!m.ringer) { continue; }      // he has let go
             if (!e.dead)
             {
                 const sag = 14 + 5 * Math.sin(t * 2 + m.x);
@@ -154,10 +167,13 @@ export class RingerTest
             if (pointInPolygon(q.x, q.y, f.hatch)) { from = d; }
             else if (pointInPolygon(q.x, q.y, f.floor)) { to = d; }
         }
-        const mouth = { x: e.x, y: e.y - 24 }; const rim = at(from); const end = at(to);
+        // It leaves the bell a little above the floor and comes down in one curve by the hatch's edge.
+        const line = [];
+        for (let i = 0; i <= 10; i++) { const q = at(from * i / 10); line.push({ x: q.x, y: q.y - 24 * (1 - i / 10) ** 2 }); }
+        line.push(at(to));
         for (const [ w, color, alpha ] of [ [ 34, 0xff7a20, 0.16 ], [ 16, 0x5a2410, 1 ], [ 8, 0xe8701c, 1 ], [ 3, 0xffd27a, 0.9 ] ])
         {
-            g.lineStyle(w, color, alpha); g.lineBetween(mouth.x, mouth.y, rim.x, rim.y); g.lineBetween(rim.x, rim.y, end.x, end.y);
+            g.lineStyle(w, color, alpha); g.strokePoints(line);
         }
         for (let d = from + 14, i = 0; d < to; d += 26, i++)
         {

@@ -58,7 +58,7 @@ describe('the bell room test', () =>
         expect(f.enemies).toHaveLength(1);
         expect(f.enemies[0].r).toBe(ENEMIES.carillon.radius);
         expect([ f.enemies[0].x, f.enemies[0].y ]).toEqual([ f.W / 2, 150 ]);
-        for (const [ id, a ] of Object.entries(ARENAS)) { if (![ 'bellGrey', 'bellRopes' ].includes(id)) { expect(a.ringers || a.hatch || a.lastPhase || a.boss || a.stair || a.lapsedR || a.startHp || a.ropeReach).toBeFalsy(); } }
+        for (const [ id, a ] of Object.entries(ARENAS)) { if (![ 'bellGrey', 'bellRopes' ].includes(id)) { expect(a.ringers || a.hatch || a.lastPhase || a.boss || a.stair || a.holds || a.lapsedR || a.startHp || a.ropeReach).toBeFalsy(); } }
     });
 
     it('does twice the damage after a bend, and no more than the ordinary beam without one', () =>
@@ -187,7 +187,7 @@ describe('the phase 2 test', () =>
     const run = (f, s, each = () => {}) => { for (let i = 0; i < 60 * s; i++) { f.player.integrity = f.player.maxIntegrity; f.step(STEP, still); each(f); } };
     // Straight to phase 2.
     const lit = () => { const f = start(); const { bell, men } = parts(f); bell.hp = bell.maxHp * 0.65; f.step(STEP, still); return { f, bell, men }; };
-    const glass = (f) => f.enemies.filter(e => !e.boss && !e.dead);
+    const glass = (f) => f.enemies.filter(e => !e.boss && !e.ringer && !e.dead);
 
     it('begins in phase 1, just before the ropes catch fire', () =>
     {
@@ -200,19 +200,22 @@ describe('the phase 2 test', () =>
         expect(bell.ropes).toBe(null);
     });
 
-    it('lets the ringers go, and then they walk, grab and break like any Lapsed', () =>
+    it('lets two ringers go to walk and break like any Lapsed, and the front one holds on', () =>
     {
-        const { f, bell, men } = lit();
+        const { f, bell, men: all } = lit();
         expect(bell.phase).toBe(2);
+        const front = all[2]; const men = all.slice(0, 2);
         expect(men.every(e => !e.ringer && e.r === 28)).toBe(true);
         const was = men.map(e => [ e.x, e.y ]);
         run(f, 2);
         men.forEach((e, i) => expect(Math.hypot(e.x - was[i][0], e.y - was[i][1])).toBeGreaterThan(40));
         f.damage(men[0], 1e4, 'beam', 1, 0, 0);
         expect(men[0].dead).toBe(true);
+        f.damage(front, 1e4, 'beam', 1, 0, 0);
+        expect([ front.ringer, front.dead, front.x, front.y ]).toEqual([ true, false, 832, 712 ]);
     });
 
-    it('sends every later Lapsed up the stair, and at once when no glass is left', () =>
+    it('sends every later Lapsed up the stair, and at once when none are left walking', () =>
     {
         const { f, bell } = lit();
         const seen = new Set(glass(f).map(e => e.id));
@@ -244,7 +247,7 @@ describe('the phase 2 test', () =>
         for (const [ x, y ] of [ [ 832, 655 ], [ 1200, 800 ], [ 1060, 540 ], [ 832, 425 ] ])
         {
             const { f, bell, men } = lit();
-            for (const m of men) { m.dead = true; }
+            for (const m of men) { if (!m.ringer) { m.dead = true; } }
             bell.crowdT = 99;
             const e = f.spawn('hollow', 485, 300); e.r = 28;
             let least = Infinity;

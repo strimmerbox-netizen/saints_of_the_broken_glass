@@ -1669,7 +1669,7 @@ export class Fight
         if (e.phase === 1 && k < 0.66 && last > 1)
         {
             e.phase = 2; this.say('cendre', LINES.carillon[1]);
-            for (const m of this.enemies) { if (m.ringer) { m.ringer = false; m.r = A.lapsedR; } }
+            this.enemies.filter(m => m.ringer).forEach((m, i) => { if (i !== A.holds) { m.ringer = false; m.r = A.lapsedR; } });
             // A rope that goes all the way around starts on the far side of the bell from Carré.
             if (A.ropeReach) { e.ropeA = Math.atan2(e.y - p.y, e.x - p.x); }
         }
@@ -1704,8 +1704,8 @@ export class Fight
                 if (along > 0 && along < reach && off < 8 + p.r) { this.hurt(6, 'Burning bell rope', null); }
             }
             e.crowdT -= dt;
-            // Up the stair one behind the other. With no glass left to bend through, the next group comes at once.
-            if (A.stair && !this.warnings.length && !this.pending.length && !this.enemies.some(q => q !== e && !q.dead)) { e.crowdT = 0; }
+            // Up the stair one behind the other. With none of them left walking, the next group comes at once.
+            if (A.stair && !this.warnings.length && !this.pending.length && !this.enemies.some(q => q !== e && !q.ringer && !q.dead)) { e.crowdT = 0; }
             if (e.crowdT <= 0 && A.stair)
             {
                 e.crowdT = 8;
