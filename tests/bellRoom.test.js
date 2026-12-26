@@ -58,7 +58,7 @@ describe('the bell room test', () =>
         expect(f.enemies).toHaveLength(1);
         expect(f.enemies[0].r).toBe(ENEMIES.carillon.radius);
         expect([ f.enemies[0].x, f.enemies[0].y ]).toEqual([ f.W / 2, 150 ]);
-        for (const [ id, a ] of Object.entries(ARENAS)) { if (![ 'bellGrey', 'bellRopes' ].includes(id)) { expect(a.ringers || a.hatch || a.lastPhase || a.boss || a.stair || a.holds || a.lapsedR || a.startHp || a.ropeReach).toBeFalsy(); } }
+        for (const [ id, a ] of Object.entries(ARENAS)) { if (![ 'bellGrey', 'bellRopes' ].includes(id)) { expect(a.ringers || a.hatch || a.lastPhase || a.boss || a.stair || a.holds || a.dragY || a.lapsedR || a.startHp || a.ropeReach).toBeFalsy(); } }
     });
 
     it('does twice the damage after a bend, and no more than the ordinary beam without one', () =>
@@ -200,7 +200,7 @@ describe('the phase 2 test', () =>
         expect(bell.ropes).toBe(null);
     });
 
-    it('lets two ringers go to walk and break like any Lapsed, and the front one holds on', () =>
+    it('lets two ringers go to walk and break like any Lapsed, and the bell drags the front one along', () =>
     {
         const { f, bell, men: all } = lit();
         expect(bell.phase).toBe(2);
@@ -212,7 +212,10 @@ describe('the phase 2 test', () =>
         f.damage(men[0], 1e4, 'beam', 1, 0, 0);
         expect(men[0].dead).toBe(true);
         f.damage(front, 1e4, 'beam', 1, 0, 0);
-        expect([ front.ringer, front.dead, front.x, front.y ]).toEqual([ true, false, 832, 712 ]);
+        expect([ front.ringer, front.dead ]).toEqual([ true, false ]);
+        const xs = [];
+        run(f, 11, () => { xs.push(front.x); expect(Math.abs(front.x - bell.x)).toBeLessThan(5); expect(front.y).toBeCloseTo(680, 3); });
+        expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(200);
     });
 
     it('sends every later Lapsed up the stair, and at once when none are left walking', () =>

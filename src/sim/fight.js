@@ -1664,6 +1664,16 @@ export class Fight
         e.x = at.x + Math.sin(e.t * 0.6) * at.swing;
         e.y = at.y + Math.abs(Math.cos(e.t * 0.6)) * 20;
         const A = this.arena;
+        // The ringer who holds on in phase 2 is dragged along the hatch by the rope as the bell swings.
+        const m = e.phase === 2 && this.enemies.find(q => q.ringer);
+        if (m)
+        {
+            const to = { x: e.x, y: A.dragY };
+            const d = Math.hypot(to.x - m.x, to.y - m.y);
+            const go = Math.min(d, 110 * dt);
+            m.vx = d > 0 ? (to.x - m.x) / d * go / dt : 0; m.vy = d > 0 ? (to.y - m.y) / d * go / dt : 0;
+            m.x += m.vx * dt; m.y += m.vy * dt;
+        }
         const k = e.hp / e.maxHp;
         const last = A.lastPhase || 3;
         if (e.phase === 1 && k < 0.66 && last > 1)
