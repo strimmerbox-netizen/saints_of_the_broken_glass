@@ -961,25 +961,11 @@ export class FightScene extends Phaser.Scene
         const t = f.time;
         g.clear();
 
-        for (const s of f.shafts)
+        // Grey-box arenas only: a painted room lights its own shafts (windowLight.js).
+        for (const s of this.room ? [] : f.shafts)
         {
             const lit = s.dousedT <= 0;
             const col = s.lens ? 0xfff3c0 : C.shaft;
-            // The painting already shows the window light; a doused shaft just goes dark.
-            if (this.room)
-            {
-                const cx = s.x + s.w / 2; const cy = s.y + s.h / 2;
-                if (!lit) { g.fillStyle(0x05050a, 0.55); g.fillEllipse(cx, cy, s.w * 1.3, s.h * 1.5); continue; }
-                // The painting has more window light than real shafts, so the ones that fill
-                // Ardor shimmer softly, and brighten while Carré stands in them gathering.
-                const inside = f.inShaft(p.x, p.y) === s && !f.beamFiring;
-                const k = 0.5 + 0.5 * Math.sin(t * 2.2 + s.x * 0.01);
-                g.fillStyle(col, (inside ? 0.16 : 0.07) + 0.05 * k);
-                g.fillEllipse(cx, cy, s.w * 1.05, s.h * 1.05);
-                g.lineStyle(2, col, (inside ? 0.55 : 0.22) + 0.15 * k);
-                g.strokeEllipse(cx, cy, s.w * 1.05, s.h * 1.05);
-                continue;
-            }
             g.fillStyle(col, lit ? (s.lens ? 0.16 : 0.1) : 0.02);
             g.fillRect(s.x, s.y, s.w, s.h);
             g.lineStyle(1, col, lit ? 0.4 : 0.12);

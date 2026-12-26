@@ -664,7 +664,8 @@ export class Fight
     {
         for (const s of this.shafts)
         {
-            if (s.dousedT <= 0 && x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h) { return s; }
+            if (s.dousedT > 0 || x < s.x || x > s.x + s.w || y < s.y || y > s.y + s.h) { continue; }
+            if (!s.shape || pointInPolygon(x, y, s.shape)) { return s; }
         }
         return null;
     }

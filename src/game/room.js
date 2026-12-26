@@ -13,6 +13,7 @@ import * as R from '../sim/run.js';
 import { depthAt, FLOOR_HI } from './depth.js';
 import { ARENAS, LENSES, VIEW } from '../sim/data.js';
 import { PRACTICE } from '../sim/practice.js';
+import { WindowLight, preloadLight } from './windowLight.js';
 
 const Q = new URLSearchParams(location.search);
 export const PAINTED = Q.get('room') !== 'old';
@@ -63,6 +64,7 @@ function preloadRoom (scene, arena)
     if (!arena.art) { return; }
     const a = arena.art;
     if (!scene.textures.exists(`${a}_bg`)) { scene.load.image(`${a}_bg`, `art/rooms/${a}_bg.jpg`); }
+    preloadLight(scene, a);
     if (arena.open && !scene.textures.exists(`${a}_open`)) { scene.load.image(`${a}_open`, `art/rooms/${a}_open.png`); }
     for (const sp of arena.spouts || []) { const k = `${a}_${sp.key}`; if (!scene.textures.exists(k)) { scene.load.image(k, `art/rooms/${k}.png`); } }
     for (const l of arena.layers) { const k = `${a}_${l.key}`; if (!scene.textures.exists(k)) { scene.load.image(k, `art/rooms/${k}.png`); } }
@@ -85,6 +87,7 @@ export class Room
         this.ghost = null;
         this.buildTintMap();
         this.buildDust();
+        this.light = new WindowLight(scene, arena);
         this.buildCameras();
         if (DEBUG) { this.drawDebug(); }
     }
@@ -286,6 +289,7 @@ export class Room
             const s = f.shafts.find(q => Math.abs(q.x - d.sh.x) < 1 && Math.abs(q.y - d.sh.y) < 1);
             d.e.emitting = !s || s.dousedT <= 0;
         }
+        this.light.update(f, dt, this.scene.lit ? this.scene.lit.chest(p) : { x: p.x, y: p.y - 60 });
         this.assignCameras();
     }
 
@@ -336,6 +340,6 @@ export class Room
         g.lineStyle(2, 0xff4060, 0.9);
         for (const c of this.arena.pillars) { g.strokeCircle(c.x, c.y, c.r); }
         g.lineStyle(1, 0xffe070, 0.9);
-        for (const s of this.arena.shafts) { g.strokeRect(s.x, s.y, s.w, s.h); }
+        for (const s of this.arena.shafts) { g.strokePoints(s.shape, true, true); }
     }
 }
