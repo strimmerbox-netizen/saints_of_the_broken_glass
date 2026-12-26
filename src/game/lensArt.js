@@ -1,4 +1,4 @@
-// The floating lenses as sprites rendered from 3D models (public/art/lenses.webp, 256 px cells, six to a row, 300 units
+// The floating lenses as sprites cut from a Gemini painting (public/art/lenses.webp, 256 px cells, six to a row, 300 units
 // across with the lens about 100 in radius). Each lens has a dark cell and a lit one. The lit one fades in
 // with the light, so the glass is only gold while there is light in it.
 import Phaser from 'phaser';
@@ -31,8 +31,8 @@ export class LensArt
         this.edge = [ 0x15171b, 0x2b3037, 0x434a54 ].map(c => image().setTintMode(Phaser.TintModes.FILL).setTint(c));
         // Toned down, because the camera's bloom turns pale glass into a white blob.
         this.dark = image().setTint(0xd4dadf);
-        this.lit = image().setTint(this.art.open ? 0xfff4e0 : 0x94744a);
-        this.hot = image().setTint(0x9c8058);
+        this.lit = image().setTint(this.art.open ? 0xfff4e0 : 0xd6c4aa);
+        this.hot = image().setTint(0xd6c4aa);
         this.layers = [ ...this.edge, this.dark, this.lit, this.hot ].map(im => scene.add.container(0, 0, [ im ]));
         this.root = scene.add.container(0, 0, this.layers).setVisible(false);
     }
