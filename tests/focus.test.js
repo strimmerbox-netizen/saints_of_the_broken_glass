@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { depthAt } from '../src/game/depth.js';
-import { NEAR, along, lensDepth, lensSpan } from '../src/game/focus.js';
+import { NEAR, along, leavesOpen, lensDepth, lensSpan, ringRound, turned } from '../src/game/focus.js';
 
 describe('floating lens', () =>
 {
@@ -13,6 +13,31 @@ describe('floating lens', () =>
             expect(s.at).toBeLessThan(s.near);
             expect(s.near).toBeLessThanOrEqual(Math.min(len, NEAR));
         }
+    });
+
+    it('leans the lens picture the same way as the ring drawn round it', () =>
+    {
+        const rot = (q, a) => ({ x: q.x * Math.cos(a) - q.y * Math.sin(a), y: q.x * Math.sin(a) + q.y * Math.cos(a) });
+        for (const aim of [ 0, 0.4, 0.8, 1.57, 2.5, 3.14, -0.6, -1.57, -2.2 ])
+        {
+            const m = turned(aim);
+            expect(m.sx).toBeGreaterThan(0);
+            expect(m.sy).toBeGreaterThan(0);
+            ringRound({ x: 0, y: 0 }, aim, 10).forEach((want, i) =>
+            {
+                const q = rot({ x: 10 * Math.cos(i * Math.PI / 14), y: 10 * Math.sin(i * Math.PI / 14) }, m.before);
+                const got = rot({ x: q.x * m.sx, y: q.y * m.sy }, m.after);
+                expect(got.x).toBeCloseTo(want.x, 6);
+                expect(got.y).toBeCloseTo(want.y, 6);
+            });
+        }
+    });
+
+    it('opens the leaves at once and shuts them after the shot', () =>
+    {
+        expect(leavesOpen(1)).toBe(1);
+        expect(leavesOpen(0.2)).toBeLessThan(0.5);
+        expect(leavesOpen(0)).toBe(0);
     });
 
     it('clears his head when he aims up the room', () =>

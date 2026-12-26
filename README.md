@@ -65,7 +65,9 @@ A thumb's or stick's aim turns slower while it is on a glass enemy, so its edge 
 
 ## Floating lens
 
-`?beam=lens` floats the chosen lens in front of Carré on the side he aims at, and the beam leaves from it instead of from his chest pane. Only the drawing changes, not what the beam hits.
+`?beam=lens` floats the chosen lens in front of Carré on the side he aims at, and the beam leaves from it instead of from his chest pane. Only the drawing changes, not what the beam hits. `?lens=clear`, `burning`, `prism` or `shutter` floats that lens and uses it in practice fights and new runs.
+
+The lenses are sprites in `public/art/lenses.webp`, cut from a Gemini painting, drawn by `src/game/lensArt.js`: a dark picture of each lens and a lit one that fades in with the light.
 
 ## Bent light
 
@@ -93,7 +95,7 @@ Three set-up fights compare lenses: `?start=lined`, `scattered` and `guarded` (g
 
 ## Tester page
 
-`playtest.html` has a switch for bent light, steadier aim, finer aim, push to fire, the floating lens, the Shutter and mirrors, and starts one fight in the Side Chapel, the Nave, the Chapter House or against the Carillon (`?start=chapel`, `nave`, `chapter`, `ringers`, `ropes` or `boss`), or one of the three set-up fights above. Each is the same fight every time (`src/sim/practice.js`) and is never saved.
+`playtest.html` has a switch for bent light, steadier aim, finer aim, push to fire and mirrors, and a choice of floating lens, and starts one fight in the Side Chapel, the Nave, the Chapter House or against the Carillon (`?start=chapel`, `nave`, `chapter`, `ringers`, `ropes` or `boss`), or one of the three set-up fights above. Each is the same fight every time (`src/sim/practice.js`) and is never saved.
 
 ## Play data from testers
 
