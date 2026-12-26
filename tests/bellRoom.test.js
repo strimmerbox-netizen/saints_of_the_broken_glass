@@ -58,7 +58,7 @@ describe('the bell room test', () =>
         expect(f.enemies).toHaveLength(1);
         expect(f.enemies[0].r).toBe(ENEMIES.carillon.radius);
         expect([ f.enemies[0].x, f.enemies[0].y ]).toEqual([ f.W / 2, 150 ]);
-        for (const [ id, a ] of Object.entries(ARENAS)) { if (![ 'bellGrey', 'bellRopes' ].includes(id)) { expect(a.ringers || a.hatch || a.lastPhase || a.boss || a.stair || a.holds || a.dragY || a.lapsedR || a.startHp || a.ropeReach).toBeFalsy(); } }
+        for (const [ id, a ] of Object.entries(ARENAS)) { if (![ 'bellGrey', 'bellRopes' ].includes(id)) { expect(a.ringers || a.hatch || a.lastPhase || a.boss || a.stair || a.holds || a.lapsedR || a.startHp || a.ropeReach).toBeFalsy(); } }
     });
 
     it('does twice the damage after a bend, and no more than the ordinary beam without one', () =>
@@ -200,22 +200,41 @@ describe('the phase 2 test', () =>
         expect(bell.ropes).toBe(null);
     });
 
-    it('lets two ringers go to walk and break like any Lapsed, and the bell drags the front one along', () =>
+    it('lets the front ringer go to walk and break like any Lapsed, while the two at the sides hold on', () =>
     {
-        const { f, bell, men: all } = lit();
+        const { f, bell, men } = lit();
         expect(bell.phase).toBe(2);
-        const front = all[2]; const men = all.slice(0, 2);
-        expect(men.every(e => !e.ringer && e.r === 28)).toBe(true);
-        const was = men.map(e => [ e.x, e.y ]);
+        expect(men.map(e => !!e.ringer)).toEqual([ true, true, false ]);
+        expect(men.map(e => e.r)).toEqual([ 34, 34, 28 ]);
+        const was = { x: men[2].x, y: men[2].y };
         run(f, 2);
-        men.forEach((e, i) => expect(Math.hypot(e.x - was[i][0], e.y - was[i][1])).toBeGreaterThan(40));
-        f.damage(men[0], 1e4, 'beam', 1, 0, 0);
-        expect(men[0].dead).toBe(true);
-        f.damage(front, 1e4, 'beam', 1, 0, 0);
-        expect([ front.ringer, front.dead ]).toEqual([ true, false ]);
+        expect(Math.hypot(men[2].x - was.x, men[2].y - was.y)).toBeGreaterThan(40);
+        for (const e of men) { f.damage(e, 1e4, 'beam', 1, 0, 0); }
+        expect(men.map(e => !!e.dead)).toEqual([ false, false, true ]);
+        // The swinging bell tugs both of them the same way, and never far.
         const xs = [];
-        run(f, 11, () => { xs.push(front.x); expect(Math.abs(front.x - bell.x)).toBeLessThan(5); expect(front.y).toBeCloseTo(680, 3); });
-        expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(200);
+        run(f, 11, () => { xs.push(men[0].x); expect(men[1].x - men[0].x).toBeCloseTo(580, 3); expect(men[0].y).toBeCloseTo(640, 3); });
+        expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(50);
+        expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(70);
+    });
+
+    it('leaves a bent shot open from both front pools of light through the whole swing', () =>
+    {
+        const { f, bell, men } = lit();
+        run(f, 2);
+        f.enemies.splice(0, 99, bell, men[0], men[1]);
+        const p = f.player;
+        for (const x of [ 405, 1259 ])
+        {
+            for (let i = 0; i < 11; i++)
+            {
+                run(f, 1);
+                Object.assign(p, { x, y: 800, ardor: 60 });
+                let open = 0;
+                for (let a = -Math.PI; a < 0; a += 0.02) { p.aim = a; const h = f.beamShape(false)[0].hits.find(q => q.id === bell.id); if (h && h.bendsBefore) { open++; } }
+                expect(open).toBeGreaterThan(2);
+            }
+        }
     });
 
     it('sends every later Lapsed up the stair, and at once when none are left walking', () =>

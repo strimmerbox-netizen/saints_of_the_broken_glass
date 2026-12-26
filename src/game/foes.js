@@ -135,8 +135,15 @@ export class Foes
                 // A stiff glass walk: a little rise and a side-to-side roll with each step.
                 const step = moving ? Math.abs(Math.sin(t * 5.5)) : 0;
                 y -= step * 4;
-                // A bell ringer who won't let go is pulled along by the rope, shoulders first.
-                im.setRotation((moving ? Math.sin(t * 5.5) * 0.045 : 0) + (e.ringer ? e.vx * 0.002 : 0)).setFlipX(e.vx > 0);
+                im.setRotation(moving ? Math.sin(t * 5.5) * 0.045 : 0).setFlipX(e.vx > 0);
+                if (e.ringer && e.post)
+                {
+                    // Hauling on a bell rope: he faces the bell and leans back, farther when it swings away from him.
+                    const bell = f.enemies.find(q => q.boss);
+                    const side = Math.sign(bell.x - e.x) || 1;
+                    const pull = Math.max(0, Math.min(1, (Math.abs(bell.x - e.x) - 180) / 220));
+                    im.setRotation(-side * (0.03 + 0.15 * pull)).setFlipX(side > 0);
+                }
                 if (e.state === 'windup') { im.setScale(sc * 1.04, sc * 0.98); }
                 if (o.glow)
                 {

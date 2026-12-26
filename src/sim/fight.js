@@ -1664,22 +1664,30 @@ export class Fight
         e.x = at.x + Math.sin(e.t * 0.6) * at.swing;
         e.y = at.y + Math.abs(Math.cos(e.t * 0.6)) * 20;
         const A = this.arena;
-        // The ringer who holds on in phase 2 is dragged along the hatch by the rope as the bell swings.
-        const m = e.phase === 2 && this.enemies.find(q => q.ringer);
-        if (m)
+        // The ringers who hold on in phase 2 brace a step lower down, and the swinging bell tugs them back and forth.
+        if (e.phase === 2 && A.holds)
         {
-            const to = { x: e.x, y: A.dragY };
-            const d = Math.hypot(to.x - m.x, to.y - m.y);
-            const go = Math.min(d, 110 * dt);
-            m.vx = d > 0 ? (to.x - m.x) / d * go / dt : 0; m.vy = d > 0 ? (to.y - m.y) / d * go / dt : 0;
-            m.x += m.vx * dt; m.y += m.vy * dt;
+            for (const m of this.enemies)
+            {
+                if (!m.ringer) { continue; }
+                const dx = m.post.x + (e.x - at.x) * A.holds.tug - m.x;
+                const dy = m.post.y - m.y;
+                const d = Math.hypot(dx, dy);
+                const go = d > 0 ? Math.min(1, 60 * dt / d) : 0;
+                m.vx = dx * go / dt; m.vy = dy * go / dt;
+                m.x += dx * go; m.y += dy * go;
+            }
         }
         const k = e.hp / e.maxHp;
         const last = A.lastPhase || 3;
         if (e.phase === 1 && k < 0.66 && last > 1)
         {
             e.phase = 2; this.say('cendre', LINES.carillon[1]);
-            this.enemies.filter(m => m.ringer).forEach((m, i) => { if (i !== A.holds) { m.ringer = false; m.r = A.lapsedR; } });
+            this.enemies.filter(m => m.ringer).forEach((m, i) =>
+            {
+                if (A.holds.at[i]) { m.post = { x: A.holds.at[i][0], y: A.holds.at[i][1] }; }
+                else { m.ringer = false; m.r = A.lapsedR; }
+            });
             // A rope that goes all the way around starts on the far side of the bell from Carré.
             if (A.ropeReach) { e.ropeA = Math.atan2(e.y - p.y, e.x - p.x); }
         }
