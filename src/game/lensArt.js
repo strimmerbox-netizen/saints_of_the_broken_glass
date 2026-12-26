@@ -6,7 +6,7 @@ import { turned } from './focus.js';
 
 const KEY = 'lenses';
 const CELL = 256;
-const R = 26;                        // the lens's radius on screen, in game units
+const R = 21;                        // the lens's radius on screen, in game units
 const SCALE = (R / 100) * (300 / CELL);
 const ART = {
     clear: { dark: 0, lit: 1 },

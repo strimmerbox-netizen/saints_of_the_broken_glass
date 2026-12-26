@@ -1209,7 +1209,7 @@ export class FightScene extends Phaser.Scene
             const heat = f.beamHeat || 0;
             this.lensArt.draw(this.lens, p.aim, this.gLens.depth + 0.0001, { power: this.lens.power, heat, fill, open: f.shot ? leavesOpen(f.shot.t / f.shot.total) : 0 });
             // A bright ring marks the Shutter full.
-            if (fill >= 1) { this.gLens.lineStyle(3, 0xfff1c1, 0.95).strokePoints(ringRound(this.lens, p.aim, 33), true); }
+            if (fill >= 1) { this.gLens.lineStyle(3, 0xfff1c1, 0.95).strokePoints(ringRound(this.lens, p.aim, 27), true); }
         }
 
         // Bronze Peal: heavy bronze rings rolling down the beam.
