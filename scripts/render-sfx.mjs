@@ -4,7 +4,8 @@
 //   npm run render-sfx -- /tmp/out   also keeps the wavs there
 //
 // The recordings are all public domain (CC0). They are listed in SOURCES below and credited in
-// public/audio/sfx/CREDITS.md. They are fetched once into node_modules/.cache/grisaille-sfx.
+// public/audio/sfx/CREDITS.md. They are fetched once into node_modules/.cache/grisaille-sfx, except
+// the few that John picked himself, which are kept in scripts/recordings.
 //
 // The rules: nothing beeps. Every sound starts from something that was really hit, broken, rubbed
 // or blown. Slowing a recording makes the thing sound bigger. Everything sits in the same stone room.
@@ -43,6 +44,9 @@ const SOURCES = {
     chime: VCSL(ST + 'Tubular Bells 1/chimes_D3_ff_rr1.wav'), chimeSoft: VCSL(ST + 'Tubular Bells 2/TB_hit_D4_v2_1.wav'),
     gong: VCSL(ST + 'Gong 1/gong_f.wav'), gongLoud: VCSL(ST + 'Gong 1/gong_fff.wav'),
     swell: VCSL(ST + 'Suspended Cymbal 1/susCymb1_cresc_2s.wav'),
+    flashPowder: 'scripts/recordings/flash-powder.flac',
+    ampSlam: 'scripts/recordings/amplified-slam.flac', jumpDash: 'scripts/recordings/jump-dash.flac', hardGlass: 'scripts/recordings/hard-glass-break.flac',
+    pickUps: 'scripts/recordings/game-pick-up.flac', iceArrow: 'scripts/recordings/ice-arrow.flac',
     wine: VCSL(WG + 'Sustains/Fast/glass4_D5_Fast_1_Main.wav'), wineLow: VCSL(WG + 'Sustains/Fast/glass1_D#4_Fast_1_main.wav')
 };
 
@@ -51,8 +55,9 @@ mkdirSync(cache, { recursive: true });
 const S = {};
 async function fetchSource (name)
 {
-    const file = `${cache}/${name}.wav`;
-    if (!existsSync(file))
+    const kept = !SOURCES[name].startsWith('https:');
+    const file = kept ? SOURCES[name] : `${cache}/${name}.wav`;
+    if (!kept && !existsSync(file))
     {
         const r = await fetch(SOURCES[name]).catch(() => null);
         if (r && r.ok) { writeFileSync(`${file}.part`, Buffer.from(await r.arrayBuffer())); }
@@ -253,11 +258,10 @@ const MAKE = {
     break (i)
     {
         const o = make(2.2);
-        if (i === 0) { lay(o, 'bottle', 0, 0.9, { from: 0.51, len: 0.6, rate: 0.72, low: 7000, fadeOut: 0.2 }); lay(o, 'paneB', 0.02, 0.8, { from: 0.03, len: 0.8, rate: 0.7, low: 6500, fadeOut: 0.4 }); }
-        else { lay(o, 'paneA', 0, 1, { from: 0.13, len: 1, rate: 0.75, low: 6500, fadeOut: 0.5 }); lay(o, 'burst', 0, 0.6, { from: 0.02, len: 0.6, rate: 0.7, low: 6000, fadeOut: 0.3 }); }
-        lay(o, 'skin', 0, 0.5, { rate: 0.85, low: 1500 });
-        settle(o, 0.35, 0.28);
-        return finish(room(o, 0.22, 1.8));
+        lay(o, 'hardGlass', 0, 1, { from: 0.066, hit: false, len: 0.95, rate: [ 1, 0.86 ][i], fadeOut: 0.3 });
+        lay(o, 'skin', 0, 0.3, { rate: 0.85, low: 1500 });
+        settle(o, 0.35, 0.12);
+        return finish(room(o, 0.2, 1.8));
     },
     // Stone giving way: a crack, the weight of it, then blocks and grit.
     stone (i)
@@ -276,7 +280,8 @@ const MAKE = {
     cloth () { const o = make(1.9); lay(o, 'air', 0, 0.8, { from: 0.16, hit: false, len: 0.5, rate: 0.55, fadeIn: 0.05, fadeOut: 0.4 }); lay(o, 'wind', 0, 0.35, { from: 1, hit: false, len: 0.9, rate: 0.7, low: 2500, fadeIn: 0.12, fadeOut: 0.9 }); lay(o, 'skinB', 0.42, 0.25, { rate: 0.7, low: 900 }); settle(o, 0.4, 0.1, { len: 0.7 }); return finish(room(o, 0.35, 2)); },
     // Carré is hit: a blow to the body, and his glass cracks.
     hurt () { const o = make(1.1); lay(o, 'skin', 0, 1, { rate: 0.95 }); lay(o, 'drumSoft', 0, 0.7, { rate: 1.7, len: 0.6, fadeOut: 0.25 }); lay(o, 'glassB', 0, 0.75, { from: 0.54, len: 0.3, rate: 0.6, low: 4500, fadeOut: 0.25 }); lay(o, 'bottle', 0, 0.5, { from: 0.51, len: 0.12, rate: 0.7, low: 2500 }); return finish(room(o, 0.14, 1)); },
-    dash () { const o = make(0.6); lay(o, 'air', 0, 0.9, { from: 0.17, hit: false, len: 0.44, rate: 1.05, fadeIn: 0.03, fadeOut: 0.2 }); lay(o, 'wind', 0, 0.25, { from: 2, hit: false, len: 0.35, low: 3000, fadeIn: 0.05, fadeOut: 0.25 }); return finish(room(o, 0.1, 0.8)); },
+    // The dash John picked is short and low, so the rush of air stays behind it for small speakers.
+    dash () { const o = make(0.6); lay(o, 'jumpDash', 0, 1, { from: 0.05, hit: false, len: 0.12, fadeOut: 0.04 }); lay(o, 'air', 0, 0.5, { from: 0.17, hit: false, len: 0.44, rate: 1.05, fadeIn: 0.03, fadeOut: 0.2 }); return finish(room(o, 0.1, 0.8)); },
     step (i) { const o = make(0.35); lay(o, 'steps', 0, 0.8, { from: [ 0.39, 0.93, 1.48, 2.01 ][i], len: 0.16, rate: 1.1, low: 7000 }); return finish(room(o, 0.1, 0.8), { high: 130 }); },
     // All the light at once: a deep blow, air torn outward, and loose glass shivering after it.
     flare ()
@@ -292,6 +297,12 @@ const MAKE = {
         return finish(room(o, 0.35, 2.4), { fade: 0.5 });
     },
     flareWeak () { const o = make(1); lay(o, 'drumSoft', 0, 0.9, { rate: 1.5, len: 0.8, fadeOut: 0.4 }); lay(o, 'airB', 0, 0.5, { from: 0.25, hit: false, len: 0.3, rate: 0.7, fadeIn: 0.01, fadeOut: 0.3 }); return finish(room(o, 0.2)); },
+    // An old camera going off: the shutter snaps, then the flash powder catches. The recording starts with half a second of quiet.
+    shutter () { const o = make(1.2); lay(o, 'flashPowder', 0, 1, { from: 0.568, hit: false, len: 1.15, fadeOut: 0.6 }); return finish(room(o, 0.12)); },
+    // Shardcast: the shards leave with an icy ring. The recording swells for half a second first, too late for a button.
+    shards () { const o = make(1.2); lay(o, 'iceArrow', 0, 1, { from: 0.45, hit: false, len: 0.85, fadeIn: 0.004, fadeOut: 0.5 }); return finish(room(o, 0.1, 1)); },
+    // Light picked up off the floor. These five are the ones in the recording without a synth beep.
+    pickup (i) { const o = make(0.6); lay(o, 'pickUps', 0, 0.8, { from: [ 3.88, 9.14, 11.28, 12.76, 14.44 ][i], hit: false, len: 0.4, fadeOut: 0.12 }); return finish(room(o, 0.1, 0.8), { high: 150 }); },
     // Light gathered: one splinter touching stone. Meant to be barely there.
     mote (i) { const o = make(0.5); lay(o, 'window', 0, 0.7, { from: [ 3.71, 4.69 ][i], len: 0.14, rate: 0.8, low: 5000, high: 500, fadeOut: 0.12 }); return finish(room(o, 0.3, 1.2)); },
     shot () { const o = make(0.4); lay(o, 'airB', 0, 0.8, { from: 0.2, hit: false, len: 0.3, rate: 1.4, fadeIn: 0.01, fadeOut: 0.12 }); lay(o, 'smallB', 0, 0.35, { from: 0.6, len: 0.08, rate: 0.7, low: 4500 }); return finish(room(o, 0.08, 0.7)); },
@@ -342,7 +353,8 @@ const MAKE = {
         return finish(room(o, 0.15, 1.2));
     },
     warp () { const o = make(1.8); lay(o, 'swell', 0, 0.6, { from: 0.6, hit: false, len: 1.1, rate: 0.9, low: 4000, fadeIn: 0.4, fadeOut: 0.25 }); lay(o, 'wine', 0, 0.35, { from: 6, hit: false, len: 0.8, rate: 0.5 * HALF, fadeIn: 0.5, fadeOut: 0.4 }); lay(o, 'air', 0.9, 0.5, { from: 0.16, hit: false, len: 0.45, rate: 0.8, fadeOut: 0.3 }); return finish(room(o, 0.4, 2.2)); },
-    slam () { const o = make(2.6); lay(o, 'drum', 0, 1, { rate: 1.3, fadeOut: 0.6 }); lay(o, 'skin', 0, 0.8, { rate: 0.6 }); lay(o, 'plateC', 0, 0.9, { rate: 0.5, low: 3500, fadeOut: 0.3 }); rubble(o, 0.05, 45, 1.3, 0.7, 0.7, 5500); return finish(room(o, 0.28, 2.2, 2200)); },
+    // The low blow and its echo are one recording. A phone can't play that low, so stone cracks on top of it.
+    slam () { const o = make(2.6); lay(o, 'ampSlam', 0, 1, { from: 0.35, hit: false, len: 1.9, fadeOut: 0.6 }); lay(o, 'plateC', 0, 0.7, { rate: 0.5, low: 3500, fadeOut: 0.3 }); rubble(o, 0.05, 45, 1.3, 0.55, 0.7, 5500); return finish(room(o, 0.28, 2.2, 2200)); },
     // The low bell alone is lost in the organ and on a phone, so the clapper's clang and the air
     // the wave pushes out are heard on top.
     bell () { const o = make(4.5); lay(o, 'chime', 0, 0.55, { rate: 0.75, len: 1.2, high: 500, fadeOut: 1.2 }); lay(o, 'plateB', 0, 0.5, { from: 0.22, len: 0.3, rate: 0.8, high: 700, fadeOut: 0.2 }); lay(o, 'air', 0.04, 0.4, { from: 0.17, hit: false, len: 0.45, rate: 0.5, fadeIn: 0.03, fadeOut: 0.7 }); lay(o, 'chime', 0, 0.9, { rate: 0.375, len: 1.6, low: 1700, fadeOut: 3 }); lay(o, 'gong', 0, 0.4, { rate: 0.8, len: 3, low: 1200, fadeOut: 2.5 }); lay(o, 'skin', 0, 0.3, { rate: 0.7 }); return finish(room(o, 0.3, 2.8), { fade: 0.6 }); },

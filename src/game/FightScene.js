@@ -647,7 +647,9 @@ export class FightScene extends Phaser.Scene
             case 'dash': s.play('dash'); break;
             case 'shot': s.play('shot'); break;
             case 'lens-shot': this.onLensShot(d); break;
+            case 'shards': s.play('shards'); break;
             case 'mote': s.play('mote'); break;
+            case 'pickup': s.play('pickup'); break;
             case 'chime': s.play('chime'); break;
             case 'grasp': s.play('grasp'); break;
             case 'hurt': this.onHurt(p); break;
@@ -695,7 +697,7 @@ export class FightScene extends Phaser.Scene
     {
         const k = d.dim ? 0.2 : d.k;
         this.updateHelp();
-        this.sfx.play('beamOn', 0.5 + 1.1 * k);
+        this.sfx.play('shutter', 0.25 + 0.75 * k);
         if (d.hits) { this.hitStop = Math.max(this.hitStop, 0.05 * k); }
         this.shake(90 + 60 * k, 0.001 + 0.0025 * k);
         if (this.lit && this.lens) { this.lit.flash(this.lens.x, this.lens.y, 90 + 110 * k, C.beamGlow, 0.18); }
