@@ -135,7 +135,8 @@ export class Foes
                 // A stiff glass walk: a little rise and a side-to-side roll with each step.
                 const step = moving ? Math.abs(Math.sin(t * 5.5)) : 0;
                 y -= step * 4;
-                im.setRotation(moving ? Math.sin(t * 5.5) * 0.045 : 0).setFlipX(e.vx > 0);
+                // A bell ringer who won't let go is pulled along by the rope, shoulders first.
+                im.setRotation((moving ? Math.sin(t * 5.5) * 0.045 : 0) + (e.ringer ? e.vx * 0.002 : 0)).setFlipX(e.vx > 0);
                 if (e.state === 'windup') { im.setScale(sc * 1.04, sc * 0.98); }
                 if (o.glow)
                 {

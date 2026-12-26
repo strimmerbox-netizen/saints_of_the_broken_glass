@@ -341,10 +341,11 @@ export const ARENAS = {
     // ?start=ringers stays in phase 1 until the bell breaks.
     bellGrey: paintedRoom({ ...BELL_ROOM, lastPhase: 1 }),
     // ?start=ropes begins just before phase 2 and stays there. Two ringers let go and the front one holds
-    // on (`holds`), so there is always still glass between the front of the room and the bell. More of the Lapsed
-    // come up the stair at the back left, and the burning rope goes all the way around the bell.
+    // on (`holds`). The bell drags him along the hatch as it swings, so there is glass under it to bend through,
+    // even from inside the two front pools of light. More of the Lapsed come up the stair at the back left,
+    // and the burning rope goes all the way around the bell.
     // The Lapsed here are as wide a target as they are drawn, 28 instead of the usual 16.
-    bellRopes: paintedRoom({ ...BELL_ROOM, lastPhase: 2, startHp: 0.7, holds: 2, stair: { x: 485, y: 300 }, lapsedR: 28, ropeReach: 760 }),
+    bellRopes: paintedRoom({ ...BELL_ROOM, lastPhase: 2, startHp: 0.7, holds: 2, dragY: 680, stair: { x: 485, y: 300 }, lapsedR: 28, ropeReach: 760 }),
     tower: {
         name: 'The Bell Tower', hazard: 'none',
         pillars: [ { x: 200, y: 360, r: 22 }, { x: 1080, y: 360, r: 22 } ],
