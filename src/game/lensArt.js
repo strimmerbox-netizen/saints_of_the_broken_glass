@@ -5,7 +5,7 @@ import Phaser from 'phaser';
 import { turned } from './focus.js';
 
 const KEY = 'lenses';
-const STAND = 'lens_standing';       // the Standing Lens: dark, lit, its iron foot and its stem. A 3D render for now, on the same scale
+const STAND = 'lens_standing';       // the Standing Lens: dark, lit, its iron foot and its stem. Cut from a second Gemini painting, on the same scale
 const CELL = 256;
 const R = 21;                        // the lens's radius on screen, in game units
 const SCALE = (R / 100) * (300 / CELL);

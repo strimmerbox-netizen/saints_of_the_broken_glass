@@ -67,7 +67,7 @@ A thumb's or stick's aim turns slower while it is on a glass enemy, so its edge 
 
 `?beam=lens` floats the chosen lens in front of Carré on the side he aims at, and the beam leaves from it instead of from his chest pane. Only the drawing changes, not what the beam hits. `?lens=clear`, `burning`, `prism`, `shutter` or `standing` floats that lens and uses it in practice fights and new runs.
 
-The lenses are sprites in `public/art/lenses.webp`, cut from a Gemini painting, drawn by `src/game/lensArt.js`: a dark picture of each lens and a lit one that fades in with the light. The Standing Lens is a 3D render for now (`public/art/lens_standing.webp`), with its foot and stem as separate pictures.
+The lenses are sprites in `public/art/lenses.webp`, cut from a Gemini painting, drawn by `src/game/lensArt.js`: a dark picture of each lens and a lit one that fades in with the light. The Standing Lens has its own sheet (`public/art/lens_standing.webp`), with its foot and stem as separate pictures.
 
 ## Bent light
 
