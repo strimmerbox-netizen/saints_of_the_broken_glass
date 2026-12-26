@@ -3,7 +3,7 @@ import { FLOAT_LENS, NEAR, along, leavesOpen, lensDepth, lensSpan, ringRound } f
 import { LensArt, preloadLenses } from './lensArt.js';
 import Phaser from 'phaser';
 import { Fight, STEP, shieldSeg } from '../sim/fight.js';
-import { W, H, WALL, PLAYER, LIGHT, ENEMIES, ARENAS, SAINTS, PANES, ROUNDELS, TOOLS, clockLevel } from '../sim/data.js';
+import { W, H, WALL, PLAYER, LIGHT, ENEMIES, ARENAS, SAINTS, PANES, ROUNDELS, TOOLS, LENSES, clockLevel } from '../sim/data.js';
 import * as R from '../sim/run.js';
 import { practiceRun } from '../sim/practice.js';
 import { LIT, Lit, preloadLit } from './lit.js';
@@ -15,6 +15,7 @@ import { Foes, preloadFoes, artKeys } from './foes.js';
 import { Deaths } from './shatter.js';
 import { aimHelp, thumbAim, aimPoint, raise, bandOf, splitByBand } from '../aim.js';
 import { liftAim, pushAim, ringAt } from '../thumb.js';
+import { plantSummary } from '../sim/standing.js';
 import { shotSummary, shotWidth, widen } from '../sim/shutter.js';
 import { depthAt, mirrorLayers } from './depth.js';
 import { RingerTest } from './ringerTest.js';
@@ -241,8 +242,9 @@ export class FightScene extends Phaser.Scene
                 : 'WASD move · hold left mouse: beam · right mouse: tool · Space dash · E Flare · Esc pause';
         }
         // The push to fire test says how it works until he has fired once.
-        const how = (PUSH && this.isTouch() && !this.touch.pushed) || (this.f.shutter && !this.f.shotLog.length);
+        const how = (PUSH && this.isTouch() && !this.touch.pushed) || (this.f.shutter && !this.f.shotLog.length) || (this.f.standing && !this.f.plants.let && !this.f.plants.far);
         if (how) { text = this.f.shutter && !PUSH ? 'Hold to fill the lens. Let go to fire.' : this.f.shutter ? 'Drag a little to aim. Push past the ring to fill the lens, then let go.' : 'Drag a little to aim. Push past the ring to fire.'; }
+        if (how && this.f.standing) { text = PUSH ? 'Push past the ring to plant the lens. Then walk away: it keeps firing until you let go.' : 'Hold to plant the lens. Then walk away: it keeps firing until you let go.'; }
         this.txtHelp.setPosition(how ? W / 2 : 16, how ? H - 30 : H - 10).setOrigin(how ? 0.5 : 0, 1).setFontSize(how ? 24 : 14).setColor(how ? '#f1dfb6' : '#9a9284');
         this.txtHelp.setText(text);
     }
@@ -262,6 +264,9 @@ export class FightScene extends Phaser.Scene
         let aim;
         let beam = false;
         let assist = 0;
+        // Once the Standing Lens is planted, it is aimed from where it stands. He still throws and dashes from where he is.
+        const stand = this.f.planted;
+        let lensAim;
         if (this.isTouch())
         {
             aim = T.lastAim;
@@ -292,6 +297,7 @@ export class FightScene extends Phaser.Scene
             // What the cursor is on (aim.js) decides the aim; what the beam then hits is the sim's business.
             this.aimAt = aimPoint(this.foes.bodies(this.f), wp.x, wp.y, this.beamLift(), this.aimAt && this.aimAt.id);
             aim = Math.atan2(this.aimAt.y - p.y, this.aimAt.x - p.x);
+            if (stand) { lensAim = Math.atan2(this.aimAt.y - stand.y, this.aimAt.x - stand.x); }
             beam = ptr.leftButtonDown();
         }
         const JD = Phaser.Input.Keyboard.JustDown;
@@ -323,13 +329,15 @@ export class FightScene extends Phaser.Scene
         }
 
         // Aim assist for thumbs and sticks: nudge toward an enemy close to the aim line.
-        if (assist && this.settings.assist) { aim = this.ringers || FINER ? thumbAim(this.f.enemies, p, aim, assist) : aimHelp(this.f.enemies, p, aim, assist, STEADY); }
+        const help = (from) => !assist || !this.settings.assist ? aim : this.ringers || FINER ? thumbAim(this.f.enemies, from, aim, assist) : aimHelp(this.f.enemies, from, aim, assist, STEADY);
+        if (stand) { lensAim = lensAim === undefined || assist ? help(stand) : lensAim; }
+        aim = help(p);
 
         if (this.f.shutter && this.isTouch() && T.aim && beam) { T.log.push({ t: this.time.now, aim }); if (T.log.length > 30) { T.log.shift(); } }
 
         const len = Math.hypot(mx, my);
         if (len > 1) { mx /= len; my /= len; }
-        const inp = { mx, my, aim, beam, dash: this.dashPress, flare: this.flarePress, tool: this.toolPress };
+        const inp = { mx, my, aim, lensAim, beam, dash: this.dashPress, flare: this.flarePress, tool: this.toolPress };
         return inp;
     }
 
@@ -539,6 +547,8 @@ export class FightScene extends Phaser.Scene
         if (this.run.practice) { text = `Double damage after a bend ${on(BEND !== 'off')}, steadier aim ${on(STEADY)}, finer aim ${on(FINER)}, push to fire ${on(PUSH)}, mirrors ${on(this.f.mirrors.length)}\nBeam damage after a bend ${n(c.bent)}${c.mirrored ? `, after a mirror ${n(c.mirrored)}` : ''}`; }
         const s = this.run.practice ? shotSummary(this.f.shotLog) : null;
         if (s) { text = `${s.shots} shots, ${s.full_pct}% full, ${s.missed_pct}% missed, ${s.bent_pct}% bent. ${s.enemies} enemies hit per shot, ${s.kills} broken\nHeld ${s.held} s on average. Lost ${s.hurt} health while holding. Beam damage after a bend ${n(c.bent)}`; }
+        const q = this.run.practice ? plantSummary(this.f.plants) : null;
+        if (q) { text = `Planted ${q.plants} times, ${q.seconds} s each. Walked ${q.walked} away from it on average\nCame back by itself ${q.cut + q.too_far} times: ${q.cut} behind stone, ${q.too_far} too far. Beam damage after a bend ${n(c.bent)}`; }
         if (this.ringers) { text = this.ringers.summary(); }
         this.txtTally = this.add.text(W / 2, H / 2 + 60, text, { fontFamily: UI_FONT, fontSize: '20px', color: '#d8cfbd', align: 'center' })
             .setOrigin(0.5).setShadow(0, 2, '#000000', 4, false, true).setDepth(21);
@@ -647,6 +657,8 @@ export class FightScene extends Phaser.Scene
             case 'dash': s.play('dash'); break;
             case 'shot': s.play('shot'); break;
             case 'lens-shot': this.onLensShot(d); break;
+            case 'lens-plant': this.sfx.play('step', 1.5); if (this.deaths) { this.deaths.puff(d.x, d.y, 40, 0.25, 0.4); } break;
+            case 'lens-back': this.updateHelp(); if (d.why !== 'let') { this.sfx.play('mote'); } break;
             case 'shards': s.play('shards'); break;
             case 'mote': s.play('mote'); break;
             case 'pickup': s.play('pickup'); break;
@@ -754,7 +766,7 @@ export class FightScene extends Phaser.Scene
         else if (f.beamFiring && !this.wasBeam)
         {
             this.sfx.play('beamOn', f.beamDim ? 0.4 : f.beamBrim ? 1.5 : 1);
-            if (this.lit && !f.beamDim) { const c = this.lens || this.lit.chest(f.player); this.lit.flash(c.x, c.y, f.beamBrim ? 170 : 110, C.beamGlow, 0.14); }
+            if (this.lit && !f.beamDim) { const q = f.planted, c = q ? { x: q.x, y: q.y - this.beamLift() } : this.lens || this.lit.chest(f.player); this.lit.flash(c.x, c.y, f.beamBrim ? 170 : 110, C.beamGlow, 0.14); }
         }
         this.wasBeam = f.beamFiring;
         const now = new Set();
@@ -942,15 +954,37 @@ export class FightScene extends Phaser.Scene
         const traces = f.beamFiring && f.beamTraces && f.beamTraces.length ? f.beamTraces : f.beamShape(this.aimDim());
         const pts = (traces.find(q => !q.ray) || traces[0]).points;
         const len = pts.length > 1 ? Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) : NEAR;
-        const at = lensSpan(len, p.aim).at;
+        const from = f.beamFrom();
+        const stand = f.planted;
+        const at = stand ? 0 : lensSpan(len, p.aim).at;
         const power = f.shutter && !f.shot ? 0.6 * p.fill : !f.beamFiring ? 0 : f.beamDim ? 0.4 : 1;
-        this.lens = { x: p.x + Math.cos(p.aim) * at, y: p.y + Math.sin(p.aim) * at - lift, at, power };
+        const floor = { x: from.x + Math.cos(from.a) * at, y: from.y + Math.sin(from.a) * at };
+        this.lens = { x: floor.x, y: floor.y - lift, at, power, aim: from.a, floorY: floor.y, near: stand ? Math.min(NEAR, len) : lensSpan(len, p.aim).near };
+        if (f.standing) { this.glideLens(lift); }
         // His sprite is only moved after this, so its own depth is still last frame's.
-        this.gLens.setDepth(lensDepth(depthAt(p.y, f.H, p.x, f.arena.layers), p.aim));
+        this.gLens.setDepth(stand ? depthAt(floor.y, f.H, floor.x, f.arena.layers) : lensDepth(depthAt(p.y, f.H, p.x, f.arena.layers), p.aim));
+        if (stand) { return; }     // its thread is drawn with the beam
         const c = this.lit.chest(p);
         const feed = 0.15 + 0.7 * power;
         this.gLens.lineStyle(7, C.beamGlow, 0.25 * feed).lineBetween(c.x, c.y, this.lens.x, this.lens.y);
         this.gLens.lineStyle(2, C.beamCore, feed).lineBetween(c.x, c.y, this.lens.x, this.lens.y);
+    }
+
+    // The Standing Lens flies between him and the floor instead of jumping.
+    glideLens (lift)
+    {
+        const L = this.lens, G = this.glide ||= { on: false, dx: 0, dy: 0, stand: 0 };
+        const dt = this.paused ? 0 : this.litDt || 0;
+        const on = !!this.f.planted;
+        if (on !== G.on && G.x !== undefined) { G.dx = G.x - L.x; G.dy = G.y - L.y; }
+        G.on = on;
+        const k = Math.exp(-dt * 16);
+        G.dx *= k; G.dy *= k;
+        G.stand += ((on ? 1 : 0) - G.stand) * (1 - Math.exp(-dt * 22));
+        L.x += G.dx; L.y += G.dy;
+        L.floorY = L.y + lift;
+        L.stand = G.stand;
+        G.x = L.x; G.y = L.y;
     }
 
     render ()
@@ -1087,12 +1121,21 @@ export class FightScene extends Phaser.Scene
             }
         };
         this.placeLens(lift);
+        if (this.lens && f.planted)
+        {
+            // The thread that feeds the planted lens. It thins and flickers when it is about to give out.
+            const S = LENSES.standing, q = f.planted;
+            const strain = Math.max(q.cutT / S.grace, (Math.hypot(q.x - p.x, q.y - p.y) / S.leash - 0.8) / 0.2, 0);
+            const a = (f.beamDim ? 0.5 : 1) * (strain > 0 ? 0.55 + 0.45 * Math.sin(t * 45) : 1);
+            beamLine(p, q, 7, strain > 0 ? 0xff8a5a : C.beamGlow, 0.16 * a);
+            beamLine(p, q, strain > 0 ? 1.2 : 2, strain > 0 ? 0xffc0a0 : C.beamCore, 0.7 * a);
+        }
         // The stretch by the lens is drawn with the lens, in front of him or behind him.
         const beamPiece = (pts, i, w, c, alpha) =>
         {
             if (i || !this.lens) { beamLine(pts[i], pts[i + 1], w, c, alpha); return; }
             const len = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-            const span = lensSpan(len, p.aim);
+            const span = this.lens;
             const cut = along(pts[0], pts[1], span.near);
             const [ u, v ] = raise([ along(pts[0], pts[1], span.at), cut ], lift);
             this.gLens.lineStyle(w, c, alpha).lineBetween(u.x, u.y, v.x, v.y);
@@ -1193,7 +1236,8 @@ export class FightScene extends Phaser.Scene
         {
             const fill = p.filling ? p.fill : 0;
             const heat = f.beamHeat || 0;
-            this.lensArt.draw(this.lens, p.aim, this.gLens.depth + 0.0001, { power: this.lens.power, heat, fill, open: f.shot ? leavesOpen(f.shot.t / f.shot.total) : 0 });
+            if (f.standing) { this.lensArt.drawStand(this.lens, this.lens.floorY, this.lens.stand, this.gLens.depth + 0.00005); }
+            this.lensArt.draw(this.lens, this.lens.aim, this.gLens.depth + 0.0001, { power: this.lens.power, heat, fill, open: f.shot ? leavesOpen(f.shot.t / f.shot.total) : 0 });
             // A bright ring marks the Shutter full.
             if (fill >= 1) { this.gLens.lineStyle(3, 0xfff1c1, 0.95).strokePoints(ringRound(this.lens, p.aim, 27), true); }
         }

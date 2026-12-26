@@ -25,7 +25,7 @@ export const BEND = Q.get('bend');         // 'on', 'off' or null
 export const STEADY = Q.get('steady') !== 'off';
 export const FINER = Q.get('fine') !== 'off';
 export const PUSH = Q.get('push') === 'on';
-// ?lens=clear, burning, prism or shutter: that lens in every fight started from this address, and in new runs. The Shutter isn't in the lens menu yet.
+// ?lens=clear, burning, prism, shutter or standing: that lens in every fight started from this address, and in new runs. The last two aren't in the lens menu yet.
 export const TEST_LENS = Object.hasOwn(LENSES, Q.get('lens')) ? Q.get('lens') : null;
 export const START = Object.hasOwn(PRACTICE, Q.get('start')) ? Q.get('start') : null;
 const DEBUG = Q.get('debug') === 'room';

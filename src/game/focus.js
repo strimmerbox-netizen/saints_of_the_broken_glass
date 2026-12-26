@@ -3,19 +3,18 @@
 // drawing changes: the beam is still traced from his middle, and the lens hangs on that same
 // line, so what is hit stays the same.
 
+import { reachAt } from '../sim/standing.js';
+
 const Q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
 export const FLOAT_LENS = Q.get('beam') === 'lens' || Q.has('lens');
 
-const REACH = 48;           // how far from his middle it floats
-const OVER_HEAD = 42;       // and how much farther when he aims straight up the room, to clear his head
 export const NEAR = 150;    // this much of the beam is drawn with the lens, so his body can't cover it
 
 // Where the lens floats and where its stretch of the beam ends, measured along the first piece
 // of the beam. Something right in front of him pulls both in, so the lens is never past it.
 export function lensSpan (firstLen, aim)
 {
-    const up = Math.max(0, -Math.sin(aim));
-    return { at: Math.min(REACH + OVER_HEAD * up * up, firstLen * 0.6), near: Math.min(NEAR, firstLen) };
+    return { at: Math.min(reachAt(aim), firstLen * 0.6), near: Math.min(NEAR, firstLen) };
 }
 
 // Above or below him in the drawing order: between him and the wall when he aims up the room,
