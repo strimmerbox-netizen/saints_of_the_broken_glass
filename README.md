@@ -99,7 +99,7 @@ Three set-up fights compare lenses: `?start=lined`, `scattered` and `guarded` (g
 
 `invite.html` makes a link for each tester (`index.html?tester=amber-wren-42`). Only someone who opened such a link is recorded, and only after the game has shown them a notice. They can turn it off in Options. Visitors, the bots, scripted browsers and the device that opened `invite.html` are never recorded.
 
-The records go to PostHog (EU). `src/track/config.js` holds its public project key, which can add events but not read them; while it is empty nothing is recorded. `track.js` keeps the queue and sends it, and `summaries.js` decides what each record says:
+The records go to PostHog (EU). `src/track/config.js` holds its public project key, which can add events but not read them. Building with `VITE_TRACK_KEY=` (empty) records nothing. `track.js` keeps the queue and sends it, and `summaries.js` decides what each record says:
 
 | Event | When | Says |
 |---|---|---|
