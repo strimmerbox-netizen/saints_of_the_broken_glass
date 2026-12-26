@@ -144,6 +144,17 @@ export const ENEMIES = {
 };
 
 // Arenas: real parts of a cathedral, each with its own layout and hazard (Act 1 tab).
+// A traced shaft, with the box around it: bots and the Acolyte head for its middle.
+function shaftOf (s, k)
+{
+    const shape = s.shape.map(([ x, y ]) => ({ x: x * k, y: y * k }));
+    const xs = shape.map(q => q.x);
+    const ys = shape.map(q => q.y);
+    const x = Math.min(...xs);
+    const y = Math.min(...ys);
+    return { ...s, shape, x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+
 // A painted room. Shapes are traced on the painting in traceW x traceH pixels; worldW sets
 // how wide the room is in game units (a screen is 1280 x 720), which also fixes how big
 // Carre is against the painted doors and pews. artW is the stored image's width.
@@ -159,7 +170,7 @@ function paintedRoom (a)
         ...a, artScale: k, w, h: Math.round(a.traceH * k), imgScale: w / a.artW, lead: [], pews: [],
         floor: a.floor.map(([ x, y ]) => ({ x: x * k, y: y * k })),
         pillars: a.pillars.map(p => ({ ...p, x: p.x * k, y: p.y * k, r: p.r * k })),
-        shafts: a.shafts.map(s => ({ x: s.x * k, y: s.y * k, w: s.w * k, h: s.h * k })),
+        shafts: a.shafts.map(s => shaftOf(s, k)),
         layers: a.layers.map(l => ({ ...l, x: l.x * k, y: l.y * k, sortY: l.sortY * k, edge: l.edge ? l.edge.map(([ x, y ]) => ({ x: x * k, y: y * k })) : undefined })),
         start: a.start ? { x: a.start[0] * k, y: a.start[1] * k } : null,
         exit: a.exit ? { x: a.exit[0] * k, y: a.exit[1] * k } : null,
@@ -181,7 +192,8 @@ const BELL_ROOM = {
     ringers: [ [ 540, 590 ], [ 1124, 590 ], [ 832, 712 ] ], ringerR: 34,
     floor: [ [ 372, 262 ], [ 1292, 262 ], [ 1464, 880 ], [ 200, 880 ] ],
     hatch: [ { x: 640, y: 445 }, { x: 1024, y: 445 }, { x: 1038, y: 635 }, { x: 626, y: 635 } ],
-    pillars: [], layers: [], shafts: [ { x: 300, y: 745, w: 210, h: 105 }, { x: 1154, y: 745, w: 210, h: 105 }, { x: 985, y: 290, w: 140, h: 80 } ]
+    pillars: [], layers: [], shafts: [ { shape: [ [ 325, 746 ], [ 507, 746 ], [ 486, 849 ], [ 301, 849 ] ], from: [ 40, -170 ] },
+        { shape: [ [ 1178, 746 ], [ 1362, 746 ], [ 1342, 849 ], [ 1155, 849 ] ], from: [ 40, -170 ] }, { shape: [ [ 1008, 290 ], [ 1123, 290 ], [ 1101, 369 ], [ 987, 369 ] ], from: [ 40, -170 ] } ]
 };
 
 export const ARENAS = {
@@ -233,7 +245,11 @@ export const ARENAS = {
         // Each pillar base is three circles across its width (see the Nave), sitting on the base's front.
         pillars: [ { x: 463, y: 266, r: 30, tall: true }, { x: 515, y: 289, r: 30, tall: true }, { x: 564, y: 263, r: 30, tall: true },
             { x: 826, y: 415, r: 36, tall: true }, { x: 887, y: 444, r: 36, tall: true }, { x: 949, y: 415, r: 36, tall: true } ],
-        shafts: [ { x: 640, y: 240, w: 180, h: 90 }, { x: 1035, y: 395, w: 240, h: 120 }, { x: 300, y: 170, w: 170, h: 80 } ],
+        // Each shaft is traced around the window light in the painting, so the light you see is the light
+        // that fills Ardor. from: which way it falls from, for the rays (scripts/window-light.py).
+        shafts: [ { shape: [ [ 694, 242 ], [ 712, 243 ], [ 817, 286 ], [ 815, 350 ], [ 806, 385 ], [ 765, 400 ], [ 728, 380 ], [ 745, 335 ], [ 600, 332 ], [ 582, 318 ], [ 590, 300 ] ], from: [ 85, -240 ] },
+            { shape: [ [ 1000, 450 ], [ 1078, 398 ], [ 1102, 390 ], [ 1261, 452 ], [ 1273, 466 ], [ 1246, 524 ], [ 1234, 534 ], [ 1048, 535 ], [ 1000, 525 ] ], from: [ 85, -240 ] },
+            { shape: [ [ 462, 152 ], [ 462, 214 ], [ 456, 250 ], [ 400, 285 ], [ 330, 285 ], [ 280, 262 ], [ 289, 244 ], [ 356, 188 ], [ 412, 166 ] ], from: [ 85, -240 ] } ],
         // Cut-out layers drawn over Carre when he is behind them. sortY: he is behind when his feet are
         // above it. For a pillar that is the front corner of its base.
         layers: [ { key: 'pillar1', x: 448, y: 0, sortY: 319, edge: [ [ 450, 296 ], [ 515, 319 ], [ 577, 293 ] ] },
@@ -273,9 +289,14 @@ export const ARENAS = {
             { x: 585, y: 437, r: 20 }, { x: 620, y: 440, r: 30 }, { x: 665, y: 440, r: 34 }, { x: 710, y: 445, r: 32 }, { x: 752, y: 440, r: 24 },
             { x: 995, y: 484, r: 18 }, { x: 1030, y: 482, r: 22 }, { x: 1065, y: 487, r: 24 }, { x: 1100, y: 485, r: 22 }, { x: 1123, y: 488, r: 12 }, { x: 1012, y: 467, r: 14 }, { x: 1048, y: 466, r: 14 }, { x: 1090, y: 465, r: 16 },
             { x: 380, y: 540, r: 16 }, { x: 410, y: 548, r: 20 }, { x: 445, y: 548, r: 22 }, { x: 480, y: 543, r: 20 }, { x: 503, y: 535, r: 14 }, { x: 398, y: 527, r: 14 } ],
-        // Window light on the floor, plus the daylight under the hole in the roof.
-        shafts: [ { x: 380, y: 285, w: 110, h: 70 }, { x: 600, y: 300, w: 160, h: 55 }, { x: 860, y: 315, w: 150, h: 60 },
-            { x: 1150, y: 340, w: 200, h: 80 }, { x: 780, y: 405, w: 110, h: 70 } ],
+        // Window light on the floor, traced from the painting, plus the daylight under the hole in the
+        // roof (roof: the painting has none there, so the light picture brightens the stone itself).
+        shafts: [ { shape: [ [ 424, 290 ], [ 440, 285 ], [ 497, 285 ], [ 497, 305 ], [ 491, 336 ], [ 470, 366 ], [ 364, 366 ], [ 374, 328 ] ], from: [ 30, -170 ] },
+            { shape: [ [ 595, 344 ], [ 624, 314 ], [ 642, 302 ], [ 697, 302 ], [ 777, 316 ], [ 766, 366 ], [ 599, 366 ] ], from: [ 30, -170 ] },
+            { shape: [ [ 854, 322 ], [ 857, 316 ], [ 936, 320 ], [ 934, 340 ], [ 904, 378 ], [ 886, 386 ], [ 858, 384 ] ], from: [ 30, -170 ] },
+            { shape: [ [ 1002, 329 ], [ 1016, 325 ], [ 1055, 333 ], [ 1051, 388 ], [ 1042, 413 ], [ 948, 415 ], [ 938, 408 ], [ 956, 377 ] ], from: [ 30, -170 ] },
+            { shape: [ [ 1244, 343 ], [ 1366, 350 ], [ 1376, 358 ], [ 1365, 389 ], [ 1323, 426 ], [ 1162, 426 ], [ 1160, 415 ], [ 1183, 392 ] ], from: [ 30, -170 ] },
+            { shape: [ [ 784, 418 ], [ 812, 422 ], [ 828, 404 ], [ 866, 409 ], [ 872, 424 ], [ 898, 434 ], [ 880, 450 ], [ 884, 470 ], [ 842, 466 ], [ 818, 480 ], [ 806, 460 ], [ 780, 452 ] ], from: [ -30, -400 ], roof: true } ],
         // sortY: a pillar's is the front corner of its base, a heap's the middle of its footprint.
         // Pillars and the slanted pews also carry their front edge on the floor (depth.js), so
         // standing just past a corner puts Carre in front of it.
@@ -305,8 +326,12 @@ export const ARENAS = {
         // The pillar's base is three circles across its width, as in the other rooms.
         pillars: [ { x: 637, y: 508, r: 35, tall: true }, { x: 672, y: 510, r: 35, tall: true }, { x: 707, y: 508, r: 35, tall: true } ],
         // The window light painted on the floor.
-        shafts: [ { x: 205, y: 498, w: 150, h: 66 }, { x: 258, y: 437, w: 180, h: 60 }, { x: 420, y: 378, w: 160, h: 70 },
-            { x: 790, y: 380, w: 135, h: 70 }, { x: 910, y: 437, w: 175, h: 60 }, { x: 995, y: 498, w: 145, h: 66 } ],
+        shafts: [ { shape: [ [ 197, 544 ], [ 203, 508 ], [ 216, 496 ], [ 342, 526 ], [ 354, 536 ], [ 352, 545 ], [ 326, 564 ], [ 288, 566 ], [ 210, 553 ] ], from: [ -120, -150 ] },
+            { shape: [ [ 254, 473 ], [ 317, 442 ], [ 346, 434 ], [ 400, 445 ], [ 426, 464 ], [ 424, 470 ], [ 392, 488 ], [ 346, 498 ], [ 282, 488 ] ], from: [ -90, -170 ] },
+            { shape: [ [ 422, 408 ], [ 484, 383 ], [ 560, 370 ], [ 600, 366 ], [ 632, 385 ], [ 632, 412 ], [ 588, 431 ], [ 540, 448 ], [ 458, 431 ] ], from: [ -50, -200 ] },
+            { shape: [ [ 776, 413 ], [ 786, 399 ], [ 840, 380 ], [ 862, 384 ], [ 922, 402 ], [ 928, 408 ], [ 851, 446 ], [ 826, 452 ], [ 806, 450 ] ], from: [ 50, -200 ] },
+            { shape: [ [ 902, 468 ], [ 946, 441 ], [ 993, 432 ], [ 1062, 452 ], [ 1092, 471 ], [ 1066, 488 ], [ 1005, 500 ], [ 968, 500 ], [ 908, 476 ] ], from: [ 90, -170 ] },
+            { shape: [ [ 985, 532 ], [ 1012, 516 ], [ 1052, 505 ], [ 1118, 497 ], [ 1136, 505 ], [ 1147, 545 ], [ 1112, 560 ], [ 1034, 572 ], [ 990, 545 ] ], from: [ 120, -150 ] } ],
         layers: [ { key: 'pillar', x: 610, y: 98, sortY: 543, edge: [ [ 612, 526 ], [ 647, 543 ], [ 697, 543 ], [ 731, 525 ] ] } ],
         // One for each painted panel, just inside its wall so the beam meets it first.
         mirrors: [ [ 86, 580, 124, 471 ], [ 159, 439, 274, 402 ], [ 328, 383, 436, 348 ], [ 490, 340, 614, 340 ],
