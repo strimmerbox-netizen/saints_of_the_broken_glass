@@ -1,4 +1,4 @@
-// The Carillon one phase at a time (?start=ringers and ropes): the arenas bellGrey and bellRopes in src/sim/data.js.
+// The Carillon one phase at a time (?start=ringers, ropes and crack): the arenas bellGrey, bellRopes and bellCrack in src/sim/data.js.
 import { describe, it, expect } from 'vitest';
 import { Fight, STEP } from '../src/sim/fight.js';
 import { fightOptions } from '../src/sim/run.js';
@@ -58,7 +58,7 @@ describe('the bell room test', () =>
         expect(f.enemies).toHaveLength(1);
         expect(f.enemies[0].r).toBe(ENEMIES.carillon.radius);
         expect([ f.enemies[0].x, f.enemies[0].y ]).toEqual([ f.W / 2, 150 ]);
-        for (const [ id, a ] of Object.entries(ARENAS)) { if (![ 'bellGrey', 'bellRopes' ].includes(id)) { expect(a.ringers || a.hatch || a.lastPhase || a.boss || a.stair || a.holds || a.lapsedR || a.startHp || a.ropeReach).toBeFalsy(); } }
+        for (const [ id, a ] of Object.entries(ARENAS)) { if (![ 'bellGrey', 'bellRopes', 'bellCrack' ].includes(id)) { expect(a.ringers || a.hatch || a.lastPhase || a.boss || a.stair || a.bays || a.holds || a.lapsedR || a.startHp || a.ropeReach).toBeFalsy(); } }
     });
 
     it('does twice the damage after a bend, and no more than the ordinary beam without one', () =>
@@ -285,5 +285,80 @@ describe('the phase 2 test', () =>
         f.damage(bell, 1e6, 'beam', 1, 0, 0);
         run(f, 5);
         expect(f.over).toBe('cleared');
+    });
+});
+
+describe('the phase 3 test', () =>
+{
+    const lit = () =>
+    {
+        const f = new Fight({ ...fightOptions(practiceRun('crack')), bendBonus: LIGHT.bendBonus });
+        const bell = f.enemies.find(e => e.boss);
+        expect(bell.hp / bell.maxHp).toBeCloseTo(0.37, 5);
+        bell.hp = bell.maxHp * 0.32;
+        for (let i = 0; i < 3; i++) { f.step(STEP, still); }
+        expect(bell.phase).toBe(3);
+        return { f, bell };
+    };
+    const run = (f, s, at) => { for (let i = 0; i < 60 * s; i++) { f.player.integrity = f.player.maxIntegrity; if (at) { [ f.player.x, f.player.y ] = at; } f.step(STEP, still); } };
+    const area = (P) => Math.abs(P.reduce((n, a, i) => { const b = P[(i + 1) % P.length]; return n + a.x * b.y - b.x * a.y; }, 0)) / 2;
+
+    it('drops all five pieces, one at a time, and leaves over half of the floor', () =>
+    {
+        const { f } = lit();
+        const whole = area(f.floor);
+        const seen = [];
+        let last = 0;
+        for (let i = 0; i < 60 * 40; i++) { run(f, STEP, [ 700, 340 ]); if (f.baysGone !== last) { last = f.baysGone; seen.push(f.time); } }
+        expect(seen).toHaveLength(5);
+        for (let i = 1; i < 5; i++) { expect(seen[i] - seen[i - 1]).toBeCloseTo(6, 1); }
+        expect(area(f.floor) / whole).toBeGreaterThan(0.55);
+        expect(f.zones.some(z => z.kind === 'pit' || z.kind === 'mark')).toBe(false);
+    });
+
+    it('fits every piece: together with what is left, it is the floor from before', () =>
+    {
+        const A = ARENAS.bellCrack;
+        let before = area(A.floor);
+        for (const b of A.bays) { expect(area(b.floor) + area(b.gone)).toBeCloseTo(before, -3); before = area(b.floor); }
+    });
+
+    it('takes both front pools of light with the first two pieces, and keeps the one at the back', () =>
+    {
+        const { f } = lit();
+        run(f, 12, [ 700, 340 ]);
+        expect(f.baysGone).toBe(2);
+        expect(f.inShaft(405, 800)).toBeFalsy();
+        expect(f.inShaft(1259, 800)).toBeFalsy();
+        expect(f.inShaft(1055, 330)).toBeTruthy();
+    });
+
+    it('costs him 10 health to stand on a falling piece, puts him back on the floor, and takes the Lapsed there', () =>
+    {
+        const { f } = lit();
+        const p = f.player;
+        while (f.bayT > 0.05) { run(f, STEP, [ 400, 800 ]); p.invuln = 0; }
+        f.waves.length = 0; f.enemies.find(e => e.boss).ropes = null;
+        const e = f.spawn('hollow', 330, 820); e.spawnT = 0;
+        const other = f.spawn('hollow', 900, 340); other.spawnT = 0;
+        const had = p.maxIntegrity; p.integrity = had; p.x = 400; p.y = 800;
+        while (!f.baysGone) { f.step(STEP, still); }
+        expect(f.stats.hurtBy['Falling floor']).toBe(10);
+        expect(pointInPolygon(p.x, p.y, f.floor)).toBe(true);
+        expect(e.dead).toBe(true);
+        expect(other.dead).toBe(false);
+    });
+
+    it('never leaves anyone standing on air', () =>
+    {
+        const { f } = lit();
+        const p = f.player;
+        for (let i = 0; i < 60 * 40; i++)
+        {
+            p.integrity = p.maxIntegrity;
+            f.step(STEP, { ...still, mx: Math.cos(i / 70), my: Math.sin(i / 47), dash: i % 50 === 0 });
+            for (const o of [ p, ...f.enemies.filter(e => !e.boss && !e.dead) ]) { expect(pointInPolygon(o.x, o.y, f.floor)).toBe(true); }
+        }
+        expect(f.baysGone).toBe(5);
     });
 });

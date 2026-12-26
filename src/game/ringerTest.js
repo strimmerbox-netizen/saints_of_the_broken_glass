@@ -1,4 +1,4 @@
-// The Carillon's one-phase playtests (?start=ringers and ropes): everything they add to the picture, kept in one place.
+// The Carillon's one-phase playtests (?start=ringers, ropes and crack): everything they add to the picture, kept in one place.
 // The rules are the ordinary fight's (src/sim). This file only shows what the beam is doing:
 // ropes, a glint on the side of a ringer the beam strikes, gold light on the bell when bent
 // light hits it, the burning rope, a restart button, and a summary at the end. It never moves the aim.
@@ -27,6 +27,8 @@ export class RingerTest
         this.ripples = [];
         this.time = { bent: 0, direct: 0, past: 0, miss: 0, dim: 0 };
         this.firstBent = null;
+        this.fallen = 0;         // pieces of floor already gone, and when the last one went
+        this.fellAt = 0;
         this.g = scene.add.graphics().setDepth(FLOOR_HI + 0.03);
         this.glow = null;
         const text = (x, y, size) => scene.add.text(x, y, '', { fontFamily: CAPS_FONT, fontSize: size, color: '#f1dfb6', stroke: '#15120e', strokeThickness: 5 }).setOrigin(0.5).setShadow(0, 2, '#000000', 5, false, true).setDepth(11);
@@ -90,6 +92,8 @@ export class RingerTest
         g.clear();
         const e = this.bell;
         const o = s.foes.list.get(e.id);
+        if (f.arena.bays) { this.drawBays(under, t); }
+        if (e.phase === 3 && o && !e.dead) { this.drawCrack(g, o.im, t); }
         if (!e.dead)
         {
             for (const [ cx, up ] of CHAINS)
@@ -153,6 +157,65 @@ export class RingerTest
             g.lineStyle(5 * (1 - k) + 1, 0xffe08a, 1 - k); g.strokeCircle(r.x, r.y, 14 + 60 * k);
         }
         this.drawScreen();
+    }
+
+    // Phase 3's falling floor: the piece about to go shakes and drops dust, then falls and leaves a hole.
+    drawBays (g, t)
+    {
+        const f = this.scene.f; const A = f.arena;
+        if (f.baysGone !== this.fallen) { this.fallen = f.baysGone; this.fellAt = f.time; }
+        const fill = (pts, color, alpha) => { g.fillStyle(color, alpha); g.fillPoints(pts, true); };
+        for (let i = 0; i < f.baysGone; i++)
+        {
+            // A little past the floor's outline, to take the drawn board ends along.
+            const hole = A.bays[i].gone.map(q => ({ x: q.x < 300 ? q.x - 16 : q.x > 1340 ? q.x + 16 : q.x, y: q.y === 880 ? 922 : q.y }));
+            fill(hole, 0x101014, 1);
+        }
+        // The sawn ends of the boards that are left, seen from the front.
+        const F = f.floor;
+        for (let i = 0; f.baysGone && i < F.length; i++)
+        {
+            const a = F[i]; const b = F[(i + 1) % F.length];
+            const front = Math.abs(a.y - b.y) < 1 && a.y > 262 && a.x > b.x && a.y < 880;
+            if (front) { fill([ a, b, { x: b.x, y: b.y + 16 }, { x: a.x, y: a.y + 16 } ], 0x3d342c, 1); g.lineStyle(2, 0x9a8f7c, 0.7); g.lineBetween(a.x, a.y, b.x, b.y); }
+        }
+        const since = f.time - this.fellAt;
+        if (f.baysGone && since < 0.7)
+        {
+            const k = since / 0.7; const q = A.bays[f.baysGone - 1].gone;
+            const cx = q.reduce((n, v) => n + v.x, 0) / 4; const cy = q.reduce((n, v) => n + v.y, 0) / 4;
+            const size = 1 - 0.45 * k;
+            fill(q.map(v => ({ x: cx + (v.x - cx) * size, y: cy + (v.y - cy) * size + 60 * k * k })), 0x6b6259, 1 - k);
+        }
+        const b = A.bays[f.baysGone];
+        if (!b || this.bell.phase !== 3 || this.bell.dead || f.bayT > A.bayWarn) { return; }
+        const k = 1 - Math.max(0, f.bayT) / A.bayWarn;
+        const jx = Math.sin(t * 61) * (1 + 3 * k); const jy = Math.cos(t * 53) * (1 + 2 * k);
+        const q = b.gone.map(v => ({ x: v.x + jx, y: v.y + jy }));
+        fill(q, 0x2a1c14, 0.15 + 0.35 * k);
+        g.lineStyle(5, 0x15110e, 0.9); g.strokePoints(q, true, true);
+        g.lineStyle(2, 0xff9a50, 0.4 + 0.6 * k); g.strokePoints(q, true, true);
+        const x0 = Math.min(...q.map(v => v.x)); const x1 = Math.max(...q.map(v => v.x));
+        const y0 = Math.min(...q.map(v => v.y)); const y1 = Math.max(...q.map(v => v.y));
+        for (let i = 0; i < 26; i++)
+        {
+            const u = (i * 0.618) % 1; const w = (i * 0.377 + t * 0.9) % 1;
+            const x = x0 + (x1 - x0) * u; const y = y0 + (y1 - y0) * ((i * 0.271) % 1);
+            if (pointInPolygon(x, y, b.gone)) { g.fillStyle(0xc9bda8, 0.55 * (1 - w)); g.fillCircle(x, y - 26 * w, 2 + 4 * w); }
+        }
+    }
+
+    // The crack in the middle bell, with the gold light inside it. Points are on carillon.png.
+    drawCrack (g, im, t)
+    {
+        const c = Math.cos(im.rotation); const n = Math.sin(im.rotation);
+        const pts = [ [ 196, 330 ], [ 214, 356 ], [ 200, 384 ], [ 222, 410 ], [ 208, 440 ] ].map(([ px, py ]) =>
+        {
+            const dx = (px - im.width * im.originX) * im.scaleX; const dy = (py - im.height * im.originY) * im.scaleY;
+            return { x: im.x + dx * c - dy * n, y: im.y + dx * n + dy * c };
+        });
+        const glow = (0.75 + 0.25 * Math.sin(t * 5)) * im.alpha;
+        for (const [ w, color, a ] of [ [ 16, 0xffb030, 0.2 ], [ 7, 0xffc850, 0.6 ], [ 3, 0xfff4cc, 1 ] ]) { g.lineStyle(w, color, a * glow); g.strokePoints(pts); }
     }
 
     // The burning rope: down from the bell to the edge of the hatch, then along the boards to the end of

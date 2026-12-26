@@ -199,6 +199,24 @@ const BELL_ROOM = {
         { shape: [ [ 1178, 746 ], [ 1362, 746 ], [ 1342, 849 ], [ 1155, 849 ] ], from: [ 40, -170 ] }, { shape: [ [ 1008, 290 ], [ 1123, 290 ], [ 1101, 369 ], [ 987, 369 ] ], from: [ 40, -170 ] } ]
 };
 
+// The boards that fall in the Carillon's phase 3, in order: the front first, because no wall is left to hold
+// it up. `gone` is the outline of a piece, and `floor` is what is left to stand on once it has fallen.
+const BAYS = (() =>
+{
+    const A = [ 372, 262 ]; const B = [ 1292, 262 ]; const C = [ 1464, 880 ]; const D = [ 200, 880 ];
+    const l1 = [ 242, 730 ]; const l2 = [ 600, 730 ]; const l3 = [ 585, 880 ];                         // front left
+    const r1 = [ 1422, 730 ]; const r2 = [ 1064, 730 ]; const r3 = [ 1079, 880 ];                      // front right
+    const e1 = [ 1353, 480 ]; const e2 = [ 1235, 480 ]; const e3 = [ 1262, 730 ];                      // right side
+    const w1 = [ 289, 560 ]; const w2 = [ 420, 560 ]; const w3 = [ 402, 730 ];                         // left side
+    return [
+        { gone: [ l1, l2, l3, D ], floor: [ A, B, C, l3, l2, l1 ] },
+        { gone: [ r2, r1, C, r3 ], floor: [ A, B, r1, r2, r3, l3, l2, l1 ] },
+        { gone: [ e2, e1, r1, e3 ], floor: [ A, B, e1, e2, e3, r2, r3, l3, l2, l1 ] },
+        { gone: [ w1, w2, w3, l1 ], floor: [ A, B, e1, e2, e3, r2, r3, l3, l2, w3, w2, w1 ] },
+        { gone: [ l2, r2, r3, l3 ], floor: [ A, B, e1, e2, e3, w3, w2, w1 ] }
+    ].map(b => ({ gone: b.gone.map(([ x, y ]) => ({ x, y })), floor: b.floor.map(([ x, y ]) => ({ x, y })) }));
+})();
+
 export const ARENAS = {
     nave: {
         name: 'The Nave', hazard: 'glassfall',
@@ -349,6 +367,9 @@ export const ARENAS = {
     // left, and the burning rope goes all the way around the bell.
     // The Lapsed here are as wide a target as they are drawn, 28 instead of the usual 16.
     bellRopes: paintedRoom({ ...BELL_ROOM, lastPhase: 2, startHp: 0.7, holds: { at: [ [ 542, 640 ], [ 1122, 640 ] ], tug: 0.3 }, stair: { x: 485, y: 300 }, lapsedR: 28, ropeReach: 760 }),
+    // ?start=crack begins just before phase 3: the same, and five pieces of floor fall for good.
+    bellCrack: paintedRoom({ ...BELL_ROOM, startHp: 0.37, holds: { at: [ [ 542, 640 ], [ 1122, 640 ] ], tug: 0.3 }, stair: { x: 485, y: 300 }, lapsedR: 28, ropeReach: 760,
+        bays: BAYS, bayEvery: 6, bayWarn: 1.5, bayHurt: 10 }),
     tower: {
         name: 'The Bell Tower', hazard: 'none',
         pillars: [ { x: 200, y: 360, r: 22 }, { x: 1080, y: 360, r: 22 } ],
