@@ -5,6 +5,7 @@ import Phaser from 'phaser';
 import { turned } from './focus.js';
 
 const KEY = 'lenses';
+const STAND = 'lens_standing';       // the Standing Lens: dark, lit, its iron foot and its stem. A 3D render for now, on the same scale
 const CELL = 256;
 const R = 21;                        // the lens's radius on screen, in game units
 const SCALE = (R / 100) * (300 / CELL);
@@ -12,12 +13,14 @@ const ART = {
     clear: { dark: 0, lit: 1 },
     burning: { dark: 2, lit: 3, hot: 4 },
     prism: { dark: 5, lit: 6 },
-    shutter: { dark: 7, lit: 8, open: [ 9, 10, 11 ] }
+    shutter: { dark: 7, lit: 8, open: [ 9, 10, 11 ] },
+    standing: { key: STAND, dark: 0, lit: 1, foot: 2, stem: 3 }
 };
 
 export function preloadLenses (scene)
 {
     if (!scene.textures.exists(KEY)) { scene.load.spritesheet(KEY, 'art/lenses.webp', { frameWidth: CELL, frameHeight: CELL }); }
+    if (!scene.textures.exists(STAND)) { scene.load.spritesheet(STAND, 'art/lens_standing.webp', { frameWidth: CELL, frameHeight: CELL }); }
 }
 
 export class LensArt
@@ -26,7 +29,7 @@ export class LensArt
     {
         this.art = ART[kind] || ART.clear;
         // A container inside a container can lean a picture, which one alone can't.
-        const image = () => scene.add.image(0, 0, KEY, this.art.dark).setScale(SCALE);
+        const image = () => scene.add.image(0, 0, this.art.key || KEY, this.art.dark).setScale(SCALE);
         // Lead has thickness: darker copies set back from the front show it when the lens turns.
         this.edge = [ 0x15171b, 0x2b3037, 0x434a54 ].map(c => image().setTintMode(Phaser.TintModes.FILL).setTint(c));
         // Toned down, because the camera's bloom turns pale glass into a white blob.
@@ -35,9 +38,27 @@ export class LensArt
         this.hot = image().setTint(0xd6c4aa);
         this.layers = [ ...this.edge, this.dark, this.lit, this.hot ].map(im => scene.add.container(0, 0, [ im ]));
         this.root = scene.add.container(0, 0, this.layers).setVisible(false);
+        if (this.art.foot)
+        {
+            this.shade = scene.add.image(0, 0, STAND).setVisible(false);     // its picture, 'contact', is made a little later (lit.js)
+            this.stem = scene.add.image(0, 0, STAND, this.art.stem).setVisible(false);
+            this.foot = scene.add.image(0, 0, STAND, this.art.foot).setScale(SCALE).setVisible(false);
+        }
     }
 
-    hide () { this.root.setVisible(false); }
+    hide () { for (const q of [ this.root, this.shade, this.stem, this.foot ]) { if (q) { q.setVisible(false); } } }
+
+    // The Standing Lens's foot: tucked under the glass while it floats, down on the floor when it is planted.
+    // stand: 0 floating, 1 planted. floorY: where the floor is below the glass.
+    drawStand (c, floorY, stand, depth)
+    {
+        const under = c.y + 1.75 * R;
+        const y = under + (Math.max(under, floorY) - under) * stand;
+        const top = c.y + 1.3 * R, hub = y - 0.4 * R;
+        this.shade.setTexture('contact').setPosition(c.x, floorY).setDisplaySize(46, 15).setAlpha(0.7 * stand).setDepth(depth - 0.0002).setVisible(stand > 0.05);
+        this.stem.setPosition(c.x, (top + hub) / 2).setDisplaySize(CELL * SCALE, Math.max(1, hub - top)).setDepth(depth - 0.0001).setVisible(hub > top);
+        this.foot.setPosition(c.x, y).setDepth(depth).setVisible(true);
+    }
 
     // power: how much light is in it. heat: Burning Glass, 0 to 1. fill and open: Shutter, 0 to 1.
     draw (c, aim, depth, { power = 0, heat = 0, fill = 0, open = 0 })

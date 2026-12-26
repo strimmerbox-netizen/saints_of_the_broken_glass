@@ -4,6 +4,7 @@ import { makeRng } from '../rng.js';
 import { traceBeam } from '../beam.js';
 import { pushCircleFromCircle, pushCircleFromSegment, pointInPolygon, nearestOnPolygon, containCircleInPolygon, pushCircleFromPolygon, segmentHitsBox } from '../geom.js';
 import { updateShutter } from './shutter.js';
+import { recall, updateStanding } from './standing.js';
 import { W, H, WALL, VIEW, PLAYER, LIGHT, STATUS, TOOLS, LENSES, ENEMIES, ARENAS, DEPTH_POOL, FIGHT, PANES, LINES, clockLevel } from './data.js';
 
 export const STEP = 1 / 60;
@@ -79,6 +80,10 @@ export class Fight
         this.beamFiring = false;
         this.shutter = this.build.lens === 'shutter';
         this.shot = null;      // the Shutter's shot while it shows
+        this.standing = this.build.lens === 'standing';
+        this.planted = null;   // the Standing Lens while it stands on the floor
+        this.standT = 0;
+        this.plants = { n: 0, time: 0, walked: 0, let: 0, cut: 0, far: 0 };
         this.pealTrace = null;
         this.shotLog = [];
         this.lastToll = -99;
@@ -252,6 +257,7 @@ export class Fight
         this.beamDim = false;
         this.beamBrim = false;
         this.shot = null;
+        recall(this, 'let');
         this.pealTrace = null;
         this.player.filling = false;
         this.player.fill = 0;
@@ -691,10 +697,17 @@ export class Fight
         return { walls: this.walls, litter: mirrors, pillars: this.pillars, enemies: this.enemies.filter(e => !e.dead && e.spawnT <= 0) };
     }
 
+    // Where the beam starts and which way it points: from Carre, or from the Standing Lens once it is planted.
+    beamFrom ()
+    {
+        const p = this.player, q = this.planted;
+        return q ? { x: q.x, y: q.y, a: q.a } : { x: p.x, y: p.y, a: p.aim };
+    }
+
     // The beam traces this frame: one, or three for the Prism. Dim when the gauge is empty.
     beamShape (dim)
     {
-        const p = this.player;
+        const from = this.beamFrom();
         const L = LENSES[this.build.lens || 'clear'];
         const lens = this.build.lens || 'clear';
         let opts = this.beamRules;
@@ -702,10 +715,10 @@ export class Fight
         if (lens === 'prism') { opts = { ...opts, maxLen: opts.maxLen * L.lenMul }; }
         if (dim) { opts = { ...opts, maxLen: opts.maxLen * LIGHT.dim.lenMul, maxGlassBends: 0, maxTotal: 0, stopAtFirst: true }; }
         const world = this.beamWorld();
-        if (lens !== 'prism') { return [ traceBeam(world, p.x, p.y, p.aim, opts) ]; }
+        if (lens !== 'prism') { return [ traceBeam(world, from.x, from.y, from.a, opts) ]; }
         const out = [];
         const step = L.spreadDeg * Math.PI / 180;
-        for (let i = 0; i < L.count; i++) { out.push(traceBeam(world, p.x, p.y, p.aim + (i - (L.count - 1) / 2) * step, opts)); }
+        for (let i = 0; i < L.count; i++) { out.push(traceBeam(world, from.x, from.y, from.a + (i - (L.count - 1) / 2) * step, opts)); }
         return out;
     }
 
@@ -714,7 +727,7 @@ export class Fight
         const p = this.player;
         p.beamLocked = false;
         if (this.shutter) { updateShutter(this, dt); return; }
-        const firing = this.inp.beam && p.dashT <= 0;
+        const firing = this.standing ? updateStanding(this, dt) : this.inp.beam && p.dashT <= 0;
         const wasFiring = this.beamFiring;
         this.beamFiring = firing;
 

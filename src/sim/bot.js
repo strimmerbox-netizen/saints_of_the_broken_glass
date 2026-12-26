@@ -5,6 +5,7 @@ import * as R from './run.js';
 import { Fight } from './fight.js';
 import { traceBeam } from '../beam.js';
 import { planShot, shaky } from './planner.js';
+import { heldAim } from './standing.js';
 
 // How a bot fights, chosen separately from how it picks upgrades (STRATEGIES).
 // low, full: it goes to a shaft of light below `low` Ardor and leaves at `full`. space: how close,
@@ -206,6 +207,20 @@ export function botInput (f, mem, style = 'nearest')
     // The Shutter: hold until it is full (or the light runs out) and something is lined up, then let go.
     if (f.shutter && p.filling) { const ready = p.fill >= 1 || (p.ardor <= 0 && !p.fillDim); beam = !ready || (!seen && p.beamHeld < 2); }
     if (S.error) { aim = shaky(f, mem, aim, S); }
+    if (f.planted)
+    {
+        // The Standing Lens aims for itself, at the enemy nearest him that it can reach, and is called back when it can reach none.
+        const q = f.planted;
+        let lensAim = q.a, found = false;
+        for (const e of sorted.slice(0, 6))
+        {
+            const a = Math.atan2(e.y - q.y, e.x - q.x), h = heldAim(q, a);
+            if (Math.cos(h - a) > 0.9999 && traceBeam(world, q.x, q.y, a, f.beamRules).hits.some(k => k.id === e.id)) { lensAim = a; found = true; break; }
+        }
+        mem.lensLost = found ? 0 : (mem.lensLost || 0) + 1 / 60;
+        if (S.error) { lensAim = shaky(f, mem, lensAim, S); }
+        return { mx, my, aim, lensAim, beam: mem.lensLost < 0.3 && !needLight, dash, flare, tool };
+    }
     return { mx, my, aim, beam, dash, flare, tool };
 }
 

@@ -65,9 +65,9 @@ A thumb's or stick's aim turns slower while it is on a glass enemy, so its edge 
 
 ## Floating lens
 
-`?beam=lens` floats the chosen lens in front of Carré on the side he aims at, and the beam leaves from it instead of from his chest pane. Only the drawing changes, not what the beam hits. `?lens=clear`, `burning`, `prism` or `shutter` floats that lens and uses it in practice fights and new runs.
+`?beam=lens` floats the chosen lens in front of Carré on the side he aims at, and the beam leaves from it instead of from his chest pane. Only the drawing changes, not what the beam hits. `?lens=clear`, `burning`, `prism`, `shutter` or `standing` floats that lens and uses it in practice fights and new runs.
 
-The lenses are sprites in `public/art/lenses.webp`, cut from a Gemini painting, drawn by `src/game/lensArt.js`: a dark picture of each lens and a lit one that fades in with the light.
+The lenses are sprites in `public/art/lenses.webp`, cut from a Gemini painting, drawn by `src/game/lensArt.js`: a dark picture of each lens and a lit one that fades in with the light. The Standing Lens is a 3D render for now (`public/art/lens_standing.webp`), with its foot and stem as separate pictures.
 
 ## Bent light
 
@@ -90,6 +90,10 @@ Glass bends the beam more the further from its center it is struck: not at all w
 ## Shutter lens test
 
 `?lens=shutter` swaps the lens for the Shutter (`src/sim/shutter.js`) in new runs and practice fights. Hold to fill it for up to a second, then let go and all the light leaves in one shot along the beam's usual path: 60 damage when full, double after a bend. A full shot is wide: it also hits what stands within 34 units of its path, and a half full one only a quarter of that. Less light in the lens means a weaker shot. Filling costs 20 Ardor a second and stops when the lens is full, and there is a quarter second before it can fill again. A dash keeps what is in it. The aim line shows the whole path with a ring around everything the shot would hit. On a phone the shot uses the aim from just before the thumb lifts. A practice fight ends with the shot numbers.
+
+## Standing Lens test
+
+`?lens=standing` swaps the lens for the Standing Lens (`src/sim/standing.js`) in new runs and practice fights. When he starts firing, the lens plants itself on the floor in front of him and the beam comes from there, with the Clear Lens's damage and cost. He can walk away while it fires, and the aim is measured from the lens. It turns up to 120 degrees to either side of where it faced. A thread of light from his chest feeds it: the lens comes back when he lets go, walks more than 450 away, or keeps a wall or pillar across the thread for longer than a third of a second. Enemies don't cut the thread, and a dash doesn't either. After it comes back it takes a quarter second before it can be planted again. A practice fight ends with how often it was planted and how far he walked.
 
 Three set-up fights compare lenses: `?start=lined`, `scattered` and `guarded` (glass in front of stone).
 

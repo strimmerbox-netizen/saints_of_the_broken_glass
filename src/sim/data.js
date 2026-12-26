@@ -45,7 +45,10 @@ export const LENSES = {
     prism: { name: 'Prism', text: 'Splits into three shorter beams that fan out. Each deals less, so it suits crowds.', count: 3, spreadDeg: 11, dpsMul: 0.45, lenMul: 0.55 },
     // A test, only reached with ?lens=shutter (shutter.js). least: with less than this in the lens when the light runs out, the shot is a dim one.
     // wide: how far to each side of its path a full shot reaches. A half full one reaches a quarter of that.
-    shutter: { name: 'Shutter', text: 'Hold to fill the lens, then let go. All the light leaves in one shot.', damage: 60, fillTime: 1, rest: 0.25, least: 0.25, knock: 60, show: 0.18, wide: 34 }
+    shutter: { name: 'Shutter', text: 'Hold to fill the lens, then let go. All the light leaves in one shot.', damage: 60, fillTime: 1, rest: 0.25, least: 0.25, knock: 60, show: 0.18, wide: 34 },
+    // A test, only reached with ?lens=standing (standing.js). leash: how far he can walk from it. grace: how long it stays lit with
+    // the thread cut. turnDeg: how far it turns to each side of where it faced when planted. back: the rest before it can be planted again.
+    standing: { name: 'Standing Lens', text: 'Plants itself when you fire and keeps firing while you walk away. Let go and it comes back.', leash: 450, grace: 0.35, turnDeg: 120, back: 0.25 }
 };
 
 export const STATUS = {
