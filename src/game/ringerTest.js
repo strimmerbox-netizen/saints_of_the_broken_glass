@@ -115,7 +115,8 @@ export class RingerTest
             if (!m.ringer) { continue; }      // he has let go
             if (!e.dead)
             {
-                const sag = 14 + 5 * Math.sin(t * 2 + m.x);
+                // Slack when the bell swings toward him, taut when it swings away.
+                const sag = m.post ? 44 * Math.max(0, Math.min(1, (400 - Math.abs(e.x - m.x)) / 220)) : 14 + 5 * Math.sin(t * 2 + m.x);
                 const a = { x: m.x + Math.max(-1, Math.min(1, (e.x - m.x) / 30)) * 14, y: m.y - 78 }; const b = { x: e.x + (m.x - e.x) * 0.16, y: e.y + 40 };
                 const c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + sag };
                 under.lineStyle(4, 0x9a7a50, 1);
