@@ -70,7 +70,7 @@ export class WindowLight
             const swell = 0.5 + 0.5 * Math.sin(this.t * (1.5 + low) + i * 1.9);
             const breath = 1 - (0.14 + 0.2 * low) * (1 - swell);
             // Turning gold, the glass colors go out of the floor first, or blue and gold would add up to white.
-            v.off.setAlpha(0.94 * Math.max(1 - v.on, v.draw));
+            v.off.setAlpha(s.gone ? 0 : 0.94 * Math.max(1 - v.on, v.draw));
             v.glow.setAlpha(v.on * breath * 0.85 * (1 - v.draw));
             v.gold.setAlpha(v.on * v.draw * (0.9 + 0.08 * Math.sin(this.t * 5)));
             v.rays.setAlpha(v.on * breath * 0.5).setTint(v.draw > 0.5 ? 0xffd48a : 0xffffff);

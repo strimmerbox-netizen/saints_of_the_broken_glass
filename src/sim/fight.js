@@ -132,6 +132,8 @@ export class Fight
         }
         this.pillars = A.pillars.map(p => ({ ...p }));
         this.hatch = A.hatch || null;      // a hole in the floor: it stops feet, and the beam passes over it
+        this.baysGone = 0;                // how many of the arena's floor pieces have fallen
+        this.bayT = A.bays ? 3 : 0;       // seconds until the next one does
         this.shafts = A.shafts.map(s => ({ ...s, dousedT: 0 }));
         // A room with spouts painted into its walls: Leadspouts wake only there, one per spout. Each
         // one's floor spot is under its mouth, as far down as it hangs, so the chest-high beam meets the mouth.
@@ -1657,6 +1659,34 @@ export class Fight
     }
 
     // The Carillon: three phases (Act 1 tab).
+    // The next piece of floor shakes, then falls for good with whatever stands on it. Carré catches the edge
+    // and climbs back up, a little hurt.
+    dropBays (dt)
+    {
+        const A = this.arena;
+        const b = A.bays[this.baysGone];
+        if (!b) { return; }
+        this.bayT -= dt;
+        if (this.bayT > 0) { return; }
+        this.baysGone++;
+        this.bayT = A.bayEvery;
+        this.floor = b.floor;
+        this.fx('bayFall', { gone: b.gone });
+        const on = (o) => pointInPolygon(o.x, o.y, b.gone);
+        for (const s of this.shafts) { if (on({ x: s.x + s.w / 2, y: s.y + s.h / 2 })) { s.gone = true; s.dousedT = Infinity; } }
+        for (const list of [ this.motes, this.pickups ]) { for (let i = list.length - 1; i >= 0; i--) { if (on(list[i])) { list.splice(i, 1); } } }
+        for (const q of this.enemies) { if (!q.dead && !q.boss && !q.ringer && on(q)) { q.dead = true; q.fell = true; q.killSource = 'fall'; q.killDx = 0; q.killDy = 0; } }
+        const p = this.player;
+        if (on(p))
+        {
+            p.dashT = 0; p.invuln = 0;
+            this.hurt(A.bayHurt, 'Falling floor', null);
+            p.vx = 0; p.vy = 0; p.pushX = 0; p.pushY = 0;
+            p.invuln = Math.max(p.invuln, 1);
+            this.collide(p, p.r);
+        }
+    }
+
     carillon (e, dt)
     {
         const p = this.player;
@@ -1665,7 +1695,7 @@ export class Fight
         e.y = at.y + Math.abs(Math.cos(e.t * 0.6)) * 20;
         const A = this.arena;
         // The ringers who hold on in phase 2 brace a step lower down, and the swinging bell tugs them back and forth.
-        if (e.phase === 2 && A.holds)
+        if (e.phase >= 2 && A.holds)
         {
             for (const m of this.enemies)
             {
@@ -1712,7 +1742,7 @@ export class Fight
             e.ropeA += dt * 0.45;
             const reach = A.ropeReach || 620;
             e.ropes = [ A.ropeReach ? e.ropeA : Math.PI / 2 + Math.sin(e.ropeA) * 1.1 ];
-            if (e.phase === 3) { e.ropes.push(Math.PI / 2 - Math.sin(e.ropeA * 0.8 + 1) * 1.1); }
+            if (e.phase === 3) { e.ropes.push(A.ropeReach ? e.ropeA + Math.PI : Math.PI / 2 - Math.sin(e.ropeA * 0.8 + 1) * 1.1); }
             for (const a of e.ropes)
             {
                 const ex = Math.cos(a);
@@ -1739,7 +1769,8 @@ export class Fight
         }
         else { e.ropes = null; }
 
-        if (e.phase === 3)
+        if (e.phase === 3 && A.bays) { this.dropBays(dt); }
+        else if (e.phase === 3)
         {
             e.breakT -= dt;
             if (e.breakT <= 0)
@@ -1838,6 +1869,7 @@ export class Fight
             this.enemies.splice(i, 1);
             this.stats.kills++;
             this.fx('kill', { e });
+            if (e.fell) { continue; }          // gone with the floor under it, and its light too
             if (e.type === 'carillon')
             {
                 this.say('cendre', LINES.carillon[3]);

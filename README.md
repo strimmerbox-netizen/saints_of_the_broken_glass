@@ -95,7 +95,7 @@ Three set-up fights compare lenses: `?start=lined`, `scattered` and `guarded` (g
 
 ## Tester page
 
-`playtest.html` has a switch for bent light, steadier aim, finer aim, push to fire and mirrors, and a choice of floating lens, and starts one fight in the Side Chapel, the Nave, the Chapter House or against the Carillon (`?start=chapel`, `nave`, `chapter`, `ringers`, `ropes` or `boss`), or one of the three set-up fights above. Each is the same fight every time (`src/sim/practice.js`) and is never saved.
+`playtest.html` has a switch for bent light, steadier aim, finer aim, push to fire and mirrors, and a choice of floating lens, and starts one fight in the Side Chapel, the Nave, the Chapter House or against the Carillon (`?start=chapel`, `nave`, `chapter`, `ringers`, `ropes`, `crack` or `boss`), or one of the three set-up fights above. Each is the same fight every time (`src/sim/practice.js`) and is never saved.
 
 ## Play data from testers
 

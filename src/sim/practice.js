@@ -34,6 +34,8 @@ export const PRACTICE = {
     ringers: { arena: 'bellGrey', type: 'boss', depth: 9, clock: 480, seed: 9 },
     // Phase 2 alone, the same way.
     ropes: { arena: 'bellRopes', type: 'boss', depth: 9, clock: 480, seed: 9 },
+    // Phase 3 alone, the same way.
+    crack: { arena: 'bellCrack', type: 'boss', depth: 9, clock: 480, seed: 9 },
     // About what the bots carry when they reach the boss, with one beam Pane so the bends matter.
     boss: { arena: 'tower', type: 'boss', depth: 9, clock: 480, seed: 9,
         panes: [ 'heraldsGilt', 'proclamation', 'greatBell', 'gildedPride' ], roundels: [ 'pilgrim', 'candle', 'mason' ] }
