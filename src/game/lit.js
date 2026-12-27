@@ -11,33 +11,51 @@ const VIEWS = [ 'front', 'back', 'side' ];
 const SPRITE_H = 100;
 // The painted rooms were drawn at real scale: a person stands about this tall in them.
 const ROOM_SPRITE_H = 150;
-// Hero art: ?hero=aurel shows the old painted Aurel cutouts. Default is Carre's
-// walk loop, cut from an image-to-video clip (one facing, mirrored for the other side).
+// Hero art: ?hero=aurel shows the old painted Aurel cutouts. Default is Carre, whose run is cut
+// from image-to-video clips.
 export const HERO = new URLSearchParams(location.search).get('hero') === 'aurel' ? 'aurel' : 'carre';
-// Two facings, both drawn facing right and mirrored for left: toward the camera and away from it.
-const CARRE = {
-    // strike: where in the loop the leading foot lands. air: the part of the loop between one foot
-    // pushing off and the other landing, when a runner is off the ground.
-    front: { key: 'carre_walk', url: 'art/carre_walk_SW.png', fw: 90, fh: 160, frames: 49, idle: 49, strike: 0.12, air: [ 0.68, 1.12 ] },
-    back: { key: 'carre_walk_back', url: 'art/carre_walk_NE.png', fw: 80, fh: 160, frames: 55, idle: 55, strike: 0.62, air: [ 0.18, 0.62 ] }
+// Drawn facing right and mirrored for left. ground is the row where the floor is.
+const SHEET = { fw: 216, fh: 250, ground: 240 };
+// Each loop is two steps. strikes: where in the loop each foot lands.
+const RUNS = {
+    front: { key: 'carre_run_front', frames: 29, strikes: [ 0.28, 0.76 ] },
+    side: { key: 'carre_run_side', frames: 16, strikes: [ 0.31, 0.75 ] },
+    up: { key: 'carre_run_up', frames: 24, strikes: [ 0.35, 0.88 ] }
 };
-// Each loop of a clip is one step, and the planted foot covers about this much floor in it.
+// He stands five ways, one frame each. There are no clips yet for running straight down or up and
+// to the side, so those borrow the nearest one.
+const STAND = 'carre_stand';
+const FACINGS = {
+    down: { stand: 0, run: RUNS.front },
+    front: { stand: 1, run: RUNS.front },
+    side: { stand: 2, run: RUNS.side },
+    back: { stand: 3, run: RUNS.up },
+    up: { stand: 4, run: RUNS.up }
+};
+const ORDER = [ 'up', 'back', 'side', 'front', 'down' ];
+// The planted foot covers about this much floor in one step.
 const STEP_LEN = 45;
+const CHEST = 0.33;  // how far down him his chest pane is
+// He is nearly white, so at full strength the bloom burns out his lead lines.
+const PALE = 0.85;
 const GHOST_A = 0.3; // how strong a dash's afterimages start
 const RUN = 230;    // Carre's full speed
 
-// Loops a second for a speed. Slow, the planted foot stays exactly where it landed. Faster than
-// that he would need five steps a second, so the steps lengthen instead, with a hop between them.
+// Steps a second for a speed. Slow, the planted foot stays exactly where it landed. Faster than
+// that he would need five steps a second, so the steps lengthen instead.
 export function stepRate (speed) { return Math.min(speed / STEP_LEN, 1.5 + 1.2 * speed / RUN); }
 
-// How far through the air part of the loop he is, as a height from 0 to 1.
-export function airHeight (phase, air)
+// Which of the five ways he faces for a direction, up to down. A thumb is never perfectly steady,
+// so he keeps the way he faces until the direction is well past the line between two of them.
+export function facingFor (x, y, was)
 {
-    const u = phase < air[0] - 1e-9 && phase + 1 <= air[1] ? phase + 1 : phase;
-    if (u < air[0] || u > air[1]) { return 0; }
-    const k = (u - air[0]) / (air[1] - air[0]);
-    return 4 * k * (1 - k);
+    const a = Math.atan2(y, Math.abs(x)) / (Math.PI / 4);   // -2 straight up, 0 sideways, 2 straight down
+    const i = ORDER.indexOf(was);
+    if (i >= 0 && Math.abs(a - (i - 2)) < 0.65) { return was; }
+    return ORDER[Math.round(a) + 2];
 }
+
+const dim = (col, k) => Math.round((col >> 16) * k) << 16 | Math.round((col >> 8 & 255) * k) << 8 | Math.round((col & 255) * k);
 
 export function preloadLit (scene)
 {
@@ -45,35 +63,8 @@ export function preloadLit (scene)
     for (const v of VIEWS) { if (!scene.textures.exists(`aurel_${v}`)) { scene.load.image(`aurel_${v}`, `art/aurel_${v}.png`); } }
     if (HERO === 'carre')
     {
-        for (const c of [ CARRE.front, CARRE.back ]) { if (!scene.textures.exists(c.key)) { scene.load.spritesheet(c.key, c.url, { frameWidth: c.fw, frameHeight: c.fh }); } }
+        for (const key of [ STAND, ...Object.values(RUNS).map(c => c.key) ]) { if (!scene.textures.exists(key)) { scene.load.spritesheet(key, `art/${key}.webp`, { frameWidth: SHEET.fw, frameHeight: SHEET.fh }); } }
     }
-}
-
-// For each frame of a sheet, the lowest row with solid pixels (his lowest foot).
-function feetRows (scene, c)
-{
-    const src = scene.textures.get(c.key).getSourceImage();
-    const cv = document.createElement('canvas');
-    cv.width = src.width; cv.height = src.height;
-    const ctx = cv.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(src, 0, 0);
-    const data = ctx.getImageData(0, 0, src.width, src.height).data;
-    const cols = Math.floor(src.width / c.fw);
-    const rows = [];
-    for (let i = 0; i <= c.idle; i++)
-    {
-        const fx = (i % cols) * c.fw;
-        const fy = Math.floor(i / cols) * c.fh;
-        let bottom = Math.round(c.fh * 0.94);
-        for (let y = c.fh - 1; y >= 0; y--)
-        {
-            let solid = 0;
-            for (let x = 0; x < c.fw; x++) { if (data[((fy + y) * src.width + fx + x) * 4 + 3] > 120) { solid++; } }
-            if (solid >= 2) { bottom = y; break; }
-        }
-        rows.push(bottom);
-    }
-    return rows;
 }
 
 // A soft oval shadow, darkest in the middle.
@@ -135,14 +126,10 @@ export class Lit
         this.shadow = scene.add.image(0, 0, 'contact').setAlpha(room ? 0.6 : 0.7).setDepth(1.5);
         this.contact = scene.add.image(0, 0, 'contact').setAlpha(room ? 0.9 : 0).setDepth(1.51);
         this.sprite = HERO === 'carre'
-            ? scene.add.image(0, 0, CARRE.front.key, 0).setOrigin(0.5, 0.97).setDepth(3)
+            ? scene.add.image(0, 0, STAND, 1).setOrigin(0.5, SHEET.ground / SHEET.fh).setDepth(3)
             : scene.add.image(0, 0, 'aurel_front').setOrigin(0.5, 0.95).setDepth(3);
-        this.walkT = 0; this.stillT = 1; this.faceLeft = false; this.faceUp = false;
+        this.walkT = 0; this.stillT = 1; this.faceLeft = false; this.facing = 'front'; this.turnT = 0;   // walkT counts loops
         this.h = room ? ROOM_SPRITE_H : SPRITE_H;
-        // Where his lowest foot is in each frame. The clips bob, so pinning that row to the
-        // floor every frame keeps the planted foot on the ground instead of floating.
-        this.feet = {};
-        if (HERO === 'carre') { for (const c of [ CARRE.front, CARRE.back ]) { this.feet[c.key] = feetRows(scene, c); } }
         // Dash: fading afterimages left along the path, a lean, and a puff of light where he pushes off.
         this.ghosts = [];
         this.ghostT = 0;
@@ -171,7 +158,7 @@ export class Lit
     chest (p)
     {
         const top = p.y + p.r - 0.95 * this.h;
-        return { x: p.x, y: top + (HERO === 'carre' ? 0.38 * this.h : 14) };
+        return { x: p.x, y: top + (HERO === 'carre' ? CHEST * this.h : 14) };
     }
 
     // How far above the floor the beam is drawn: the height of the chest pane.
@@ -290,10 +277,10 @@ export class Lit
         this.pool(p.x, p.y + 6, 190 + 110 * k, 0xffd98a, own * (this.room ? 0.1 + 0.22 * k : 0.45 + 0.4 * k));
         const SH = this.h;
         const top = p.y + p.r - 0.95 * SH;
-        this.glow(p.x, top + (HERO === 'carre' ? 0.38 * SH : 14), (46 + 20 * k) * SH / SPRITE_H, 0xffe7a8, own * (0.25 + 0.3 * k));
+        this.glow(p.x, top + (HERO === 'carre' ? CHEST * SH : 14), (46 + 20 * k) * SH / SPRITE_H, 0xffe7a8, own * (0.12 + 0.15 * k) * (this.facing === 'up' || this.facing === 'back' ? 0.3 : 1));   // his back hides it
         if (!S && this.top) { for (const q of this.top) { q.setVisible(false); } }
         // The beam leaves from the chest pane, so it blazes while he fires.
-        if (f.beamFiring) { const c = this.chest(p); this.glow(c.x, c.y, (f.beamDim ? 30 : 60) * SH / SPRITE_H, ctx.beamCol, (f.beamDim ? 0.45 : 0.85) * (ctx.lens ? 0.2 : 1)); }
+        if (f.beamFiring) { const c = this.chest(p); this.glow(c.x, c.y, (f.beamDim ? 24 : 36) * SH / SPRITE_H, ctx.beamCol, (f.beamDim ? 0.35 : 0.6) * (ctx.lens ? 0.2 : 1)); }
         // The floating lens (focus.js) gathers that light and throws the beam.
         if (ctx.lens) { const L = ctx.lens; this.glow(L.x, L.y, 60 + 40 * L.power, ctx.beamCol, 0.05 * (1 + L.power)); }
 
@@ -385,26 +372,30 @@ export class Lit
             // and right: he only turns once a direction is clearly part of the move.
             const hl = Math.hypot(hx, hy);
             if (Math.abs(hx) > 0.2 * hl) { this.faceLeft = hx < 0; }
-            if (Math.abs(hy) > 0.2 * hl) { this.faceUp = hy < 0; }
-            const c = this.faceUp ? CARRE.back : CARRE.front;
+            // Letting go of two keys never happens at the same instant, so a turn from a diagonal to
+            // straight waits a moment. Otherwise he would end every diagonal run facing sideways.
+            const to = hl > 0 ? facingFor(hx, hy, this.facing) : this.facing;
+            this.turnT = to === this.facing ? 0 : this.turnT + (dt || 0);
+            if ((this.facing !== 'front' && this.facing !== 'back') || this.turnT > 0.07) { this.facing = to; this.turnT = 0; }
+            const way = FACINGS[this.facing];
+            const c = way.run;
             const fast = Math.max(0, Math.min(1, (spd - 90) / (RUN - 90)));
             if (moving)
             {
-                const was = (this.walkT / c.frames) % 1;
-                this.walkT += dt * c.frames * stepRate(Math.min(spd, 1.3 * RUN));
-                const now = (this.walkT / c.frames) % 1;
-                const landed = was <= now ? was < c.strike && now >= c.strike : c.strike > was || c.strike <= now;
+                const was = this.walkT % 1;
+                this.walkT += dt * stepRate(Math.min(spd, 1.3 * RUN)) / 2;
+                const now = this.walkT % 1;
+                const landed = c.strikes.some(q => was <= now ? was < q && now >= q : q > was || q <= now);
                 if (landed && p.dashT <= 0 && dt) { ctx.step(fast); this.squash = Math.max(this.squash, 0.35 * fast); }
             }
-            const hop = moving && p.dashT <= 0 ? airHeight((this.walkT / c.frames) % 1, c.air) * fast * (f.beamFiring ? 2.5 : 6) : 0;
             // Setting off pushes him down for a moment, and so does stopping.
             if (moving !== this.wasMoving && dt) { this.squash = Math.max(this.squash, 0.8); if (!moving) { ctx.skid(this.lastVx || 0, this.lastVy || 0); } }
             this.wasMoving = moving;
             if (spd > 60) { this.lastVx = p.vx; this.lastVy = p.vy; }
-            if (im.texture.key !== c.key) { im.setTexture(c.key, 0); }
-            const fr = walking ? Math.floor(this.walkT) % c.frames : c.idle;
+            const key = walking ? c.key : STAND;
+            const fr = walking ? Math.floor((this.walkT % 1) * c.frames) : way.stand;
+            if (im.texture.key !== key) { im.setTexture(key, fr); }
             im.setFrame(fr);
-            im.setOrigin(0.5, (this.feet[c.key][fr] + 1) / c.fh);
             const dashing = p.dashT > 0;
             if (dashing && !this.wasDashing)
             {
@@ -423,12 +414,14 @@ export class Lit
             im.setFlipX(this.turn < 0);
             const side = 0.55 + 0.45 * Math.abs(this.turn);
             this.stretch = Math.max(0, this.stretch - (dt || 0) * 5);
-            const base = this.h / c.fh;
+            const base = this.h / SHEET.ground;
+            // Standing still, he breathes.
+            const breath = walking ? 0 : 0.006 * Math.sin(t * 2);
             // Stretched along the dash while it lasts, settling back after.
             const along = Math.abs(p.dashDx || 0); const updown = Math.abs(p.dashDy || 0);
             const scX = base * side * (1 + (0.16 * along - 0.07 * updown) * this.stretch + 0.05 * this.squash);
-            const scY = base * (1 + (0.12 * updown - 0.08 * along) * this.stretch - 0.07 * this.squash);
-            im.setScale(scX, scY).setPosition(p.x, p.y + p.r - hop + (moving ? 0 : Math.sin(t * 2) * 0.8));
+            const scY = base * (1 + (0.12 * updown - 0.08 * along) * this.stretch - 0.07 * this.squash + breath);
+            im.setScale(scX, scY).setPosition(p.x, p.y + p.r);
             // He leans into a dash and into a run. The lean is a spring, so when he stops or
             // turns his weight carries on for a moment and comes back.
             const lean = dashing ? 0.26 * (p.dashDx || 0) : moving ? 0.11 * Math.max(-1, Math.min(1, (p.vx || 0) / RUN)) : 0;
@@ -451,7 +444,7 @@ export class Lit
         const blink = p.invuln > 0 && p.dashT <= 0 && Math.floor(t * 20) % 2 === 0;
         im.setAlpha(this.shattered ? 0 : blink ? 0.35 : p.dashT > 0 ? 0.75 : 1);
         if (p.hurtFlash > 0) { im.setTintMode(Phaser.TintModes.FILL).setTint(0xff9a8a); }
-        else { im.setTintMode(Phaser.TintModes.MULTIPLY).setTint(this.room ? this.room.tintAt(p.x, p.y + p.r, k, dt || 1 / 60) : 0xffffff); }
+        else { im.setTintMode(Phaser.TintModes.MULTIPLY).setTint(dim(this.room ? this.room.tintAt(p.x, p.y + p.r, k, dt || 1 / 60) : 0xffffff, HERO === 'carre' ? PALE : 1)); }
         // Shadow sits at his feet; it shrinks and fades a little during a dash, as if he lifts off.
         const lift = p.dashT > 0 ? 0.75 : 1;
         const ss = this.h / SPRITE_H;

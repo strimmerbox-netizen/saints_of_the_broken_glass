@@ -4,7 +4,7 @@ import { describe, it, expect, vi } from 'vitest';
 vi.mock('phaser', () => ({ default: {} }));
 globalThis.location = { search: '' };
 const { cells } = await import('../src/game/shatter.js');
-const { stepRate, airHeight } = await import('../src/game/lit.js');
+const { stepRate, facingFor } = await import('../src/game/lit.js');
 
 const area = (p) => Math.abs(p.reduce((a, q, i) => { const n = p[(i + 1) % p.length]; return a + q.x * n.y - n.x * q.y; }, 0)) / 2;
 
@@ -30,12 +30,21 @@ describe('steps', () =>
         expect(stepRate(0)).toBe(0);
     });
 
-    it('is off the ground only between push-off and landing, across the end of the loop too', () =>
+    it('faces one of five ways, the same for left and right', () =>
     {
-        const air = [ 0.68, 1.12 ];
-        expect(airHeight(0.4, air)).toBe(0);
-        expect(airHeight(0.9, air)).toBeCloseTo(1);
-        expect(airHeight(0.05, air)).toBeGreaterThan(0);
-        expect(airHeight(0.2, air)).toBe(0);
+        for (const [ x, y, way ] of [ [ 1, 0, 'side' ], [ -1, 0, 'side' ], [ 1, 1, 'front' ], [ -1, 1, 'front' ], [ 0, 1, 'down' ], [ 1, -1, 'back' ], [ 0, -1, 'up' ] ])
+        {
+            expect(facingFor(x, y)).toBe(way);
+        }
+    });
+
+    it('does not flicker when a thumb wobbles on the line between two ways', () =>
+    {
+        const at = (deg) => [ Math.cos(deg * Math.PI / 180), Math.sin(deg * Math.PI / 180) ];
+        let way = 'side';
+        for (const deg of [ 20, 25, 21, 26 ]) { way = facingFor(...at(deg), way); expect(way).toBe('side'); }
+        way = facingFor(...at(32), way);
+        expect(way).toBe('front');
+        expect(facingFor(...at(20), way)).toBe('front');
     });
 });
