@@ -67,7 +67,7 @@ A thumb's or stick's aim turns slower while it is on a glass enemy, so its edge 
 
 `?beam=lens` floats the chosen lens in front of Carré on the side he aims at, and the beam leaves from it instead of from his chest pane. Only the drawing changes, not what the beam hits. `?lens=clear`, `burning`, `prism`, `shutter` or `standing` floats that lens and uses it in practice fights and new runs.
 
-The lenses are sprites in `public/art/lenses.webp`, cut from a Gemini painting, drawn by `src/game/lensArt.js`: a dark picture of each lens and a lit one that fades in with the light. The Standing Lens has its own sheet (`public/art/lens_standing.webp`), with its foot and stem as separate pictures.
+The lenses are sprites in `public/art/lenses.webp`, cut from a Gemini painting, drawn by `src/game/lensArt.js`: a dark picture of each lens and a lit one that fades in with the light. The Standing Lens has its own sheet (`public/art/lens_standing.webp`), with its foot and stem as separate pictures, and so does the Lighthouse (`public/art/lens_lighthouse.webp`).
 
 ## Bent light
 
@@ -97,7 +97,7 @@ Glass bends the beam more the further from its center it is struck: not at all w
 
 ## Lighthouse test
 
-`?lens=lighthouse` swaps the lens for the Lighthouse (`src/sim/lighthouse.js`) in new runs and practice fights. While he holds, a short beam swings across 120 degrees in front of him, then back, twice a second. It reaches 200, and each bend through glass adds 150, up to 500. A swing touches each enemy once for 24 (48 after a bend), pushes it back a little and costs 10 Ardor, so light runs out as fast as with the beam. The aim is fixed when a swing starts, and a swing is finished even if he dashes or lets go. With no light it reaches 140, deals 35% and doesn't bend. A practice fight ends with how many enemies each swing touched. Its picture is the Clear Lens's for now.
+`?lens=lighthouse` swaps the lens for the Lighthouse (`src/sim/lighthouse.js`) in new runs and practice fights. While he holds, a short beam swings across 120 degrees in front of him, then back, twice a second. It reaches 200, and each bend through glass adds 150, up to 500. A swing touches each enemy once for 24 (48 after a bend), pushes it back a little and costs 10 Ardor, so light runs out as fast as with the beam. The aim is fixed when a swing starts, and a swing is finished even if he dashes or lets go. With no light it reaches 140, deals 35% and doesn't bend. A practice fight ends with how many enemies each swing touched.
 
 Three set-up fights compare lenses: `?start=lined`, `scattered` and `guarded` (glass in front of stone).
 Two fights on the map have an idea of their own (`FIGHT_IDEAS` in `data.js`): Broken panes (Shardlings from every side) and Evensong (a Choir Wraith behind its crowd). The map names them, and `?start=panes` and `?start=evensong` play each with fixed waves. Two more ideas are only test fights so far: `?start=gutters` (Leadspouts on the walls) and `?start=procession` (Censer Bearers in a line).
