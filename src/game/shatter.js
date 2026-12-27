@@ -26,7 +26,7 @@ const STYLES = {
     acolyte: { fold: 0.8, dust: 4 },
     fallen: { ...STONE, n: 17, out: 110, up: 160, life: 1.7, hold: 0.12, dust: 10 },
     carillon: { ...STONE, n: 20, out: 170, push: 0, up: 210, life: 2.1, hold: 0, dust: 14 },
-    carre: { ...GLASS, n: 16, out: 120, push: 40, up: 250, fall: 900, life: 1.9, hold: 0 }
+    carre: { ...GLASS, n: 24, out: 120, push: 40, up: 250, fall: 900, life: 1.9, hold: 0 }
 };
 
 // Splits a w by h picture into n cells (each point goes to its nearest seed), as polygons.
