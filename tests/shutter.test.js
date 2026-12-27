@@ -162,7 +162,7 @@ describe('the set-up fights', () =>
 {
     it('put every enemy on open floor, away from him', () =>
     {
-        for (const id of [ 'lined', 'scattered', 'guarded', 'panes', 'tombs', 'evensong' ])
+        for (const id of [ 'lined', 'scattered', 'guarded', 'panes', 'evensong' ])
         {
             const f = new Fight(fightOptions(practiceRun(id, 'shutter'), () => {}));
             expect(f.shutter).toBe(true);

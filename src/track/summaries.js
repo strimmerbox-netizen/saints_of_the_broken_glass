@@ -22,7 +22,7 @@ export function fightRecord (run, fight, result, extra = {})
     const s = fight.stats, c = fight.tally, dealt = c.dealt || 0;
     const share = (v) => dealt ? Math.round(100 * v / dealt) : 0;
     return {
-        ...runState(run), result, kind: fight.kind, room: fight.arenaId, seconds: Math.round(fight.time * 10) / 10,
+        ...runState(run), result, kind: fight.kind, room: fight.arenaId, idea: fight.opts.idea || null, seconds: Math.round(fight.time * 10) / 10,
         integrity_end: Math.max(0, Math.round(fight.player.integrity)), damage_taken: Math.round(s.damageTaken), hits_taken: s.hitsTaken,
         hurt_by: round(s.hurtBy), last_hit_by: s.lastHitBy, damage_by: round(s.damageBy), kills: s.kills, dashes: s.dashes, flares: s.flares,
         beam_seconds: Math.round(c.time), beam_bent_pct: share(c.bent), beam_mirrored_pct: share(c.mirrored), mirrors: fight.mirrors.length,

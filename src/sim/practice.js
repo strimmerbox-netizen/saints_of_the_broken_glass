@@ -22,7 +22,7 @@ const GUARDED = [
     ...at(26, 'hollow', [ 950, 620 ], [ 960, 680 ], [ 1000, 470 ]), ...at(26, 'effigy', [ 1080, 650 ], [ 1130, 480 ])
 ];
 
-// Three fight ideas for the run, each on its own first. A loose group lands scattered around its spot.
+// Two fight ideas before they joined the map (FIGHT_IDEAS), always with the same waves. A loose group lands scattered around its spot.
 const group = (t, type, n, ...spots) => spots.map(([ x, y ]) => ({ t, type, n, x, y }));
 // Broken panes: Shardlings from every side of the Nave, where Carre starts at 1372, 960. A few of the
 // Lapsed walk in with them, so there is glass big enough to bend through.
@@ -35,12 +35,6 @@ const PANES = [
     ...group(24, 'shardling', 5, [ 880, 690 ], [ 1620, 1000 ], [ 1980, 700 ]),
     ...group(32, 'shardling', 5, [ 700, 1000 ], [ 1240, 610 ], [ 1700, 640 ], [ 2000, 1000 ]),
     ...at(34, 'hollow', [ 1000, 680 ], [ 1700, 620 ])
-];
-// The tombs: Tomb Effigies in the Side Chapel, two at a time, with the Lapsed around them.
-const TOMBS = [
-    ...at(1, 'effigy', [ 1100, 400 ], [ 1130, 560 ]), ...at(2, 'hollow', [ 960, 450 ], [ 990, 520 ], [ 970, 600 ]),
-    ...at(15, 'effigy', [ 220, 320 ], [ 360, 200 ]), ...at(16, 'hollow', [ 330, 300 ], [ 380, 380 ], [ 700, 270 ]),
-    ...at(31, 'effigy', [ 1150, 500 ], [ 240, 350 ]), ...at(33, 'hollow', [ 1000, 670 ], [ 960, 400 ], [ 380, 330 ], [ 420, 400 ])
 ];
 // Evensong: a Choir Wraith sings from the far side of its crowd in the Chapter House, where Carre
 // starts at 960, 914. The last verse has two singers, so one shot can't end both songs.
@@ -58,9 +52,8 @@ export const PRACTICE = {
     lined: { arena: 'painted', type: 'fight', depth: 3, clock: 225, seed: 9, waves: LINED },
     scattered: { arena: 'painted', type: 'fight', depth: 3, clock: 225, seed: 9, waves: SCATTERED },
     guarded: { arena: 'painted', type: 'fight', depth: 3, clock: 225, seed: 9, waves: GUARDED },
-    // The three fight ideas, at about the stop and clock where each would first turn up.
+    // The two fight ideas, at about the stop and clock where each would first turn up.
     panes: { arena: 'paintedNave', type: 'fight', depth: 2, clock: 60, seed: 9, waves: PANES },
-    tombs: { arena: 'painted', type: 'fight', depth: 5, clock: 240, seed: 9, waves: TOMBS },
     evensong: { arena: 'chapterHouse', type: 'fight', depth: 6, clock: 300, seed: 9, waves: EVENSONG },
     // Phase 1 of the Carillon alone, with no upgrades, at the boss's usual depth and clock.
     ringers: { arena: 'bellGrey', type: 'boss', depth: 9, clock: 480, seed: 9 },

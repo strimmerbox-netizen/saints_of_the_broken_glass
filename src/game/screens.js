@@ -1,6 +1,6 @@
 // Screens outside the fights: title, map, rewards, shop, rest, events and the run summary.
 import Phaser from 'phaser';
-import { W, H, PANES, ROUNDELS, SAINTS, TOOLS, LENSES, ECONOMY, ARENAS, clockLevel } from '../sim/data.js';
+import { W, H, PANES, ROUNDELS, SAINTS, TOOLS, LENSES, ECONOMY, ARENAS, FIGHT_IDEAS, clockLevel } from '../sim/data.js';
 import * as R from '../sim/run.js';
 import { ROUTES, routeFor } from '../sim/routes.js';
 import { Menu, drawShape, bar, fmtTime, sfxOf, musicOf, FONT, UI_FONT, TITLE_FONT, INK, DIM } from './ui.js';
@@ -147,7 +147,7 @@ export class MapScene extends Screen
     {
         const label = nd.type === 'fight' ? (nd.reward === 'roundel' ? 'Roundel' : SAINTS[nd.reward].name) : NODE_LABEL[nd.type];
         const w = Math.max(90, 110 * p.s), h = w * 0.85;
-        return { x: p.x - w / 2, y: p.y - h * 0.55, w, h, title: '', body: '', color: this.nodeColor(nd), onPick: () => this.go(i), label, arena: nd.arena };
+        return { x: p.x - w / 2, y: p.y - h * 0.55, w, h, title: '', body: '', color: this.nodeColor(nd), onPick: () => this.go(i), label, arena: nd.arena, idea: nd.idea };
     }
 
     // ------------------------------------------------------------ painted map
@@ -514,7 +514,8 @@ export class MapScene extends Screen
         if (it)
         {
             const arena = it.arena && ARENAS[it.arena] ? ` · ${ARENAS[it.arena].name}` : '';
-            this.focusText.setText(`${it.label}${arena}`);
+            const idea = it.idea ? ` · ${FIGHT_IDEAS[it.idea].name}` : '';
+            this.focusText.setText(`${it.label}${arena}${idea}`);
         }
     }
 }

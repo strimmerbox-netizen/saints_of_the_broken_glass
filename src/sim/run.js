@@ -2,8 +2,8 @@
 // difficulty clock. Plain data in and out, so it saves to localStorage and the bots can play it.
 import { makeRng } from '../rng.js';
 import { ROUTES } from './routes.js';
-import { dealKinds, dealRooms } from './deal.js';
-import { ACT, PANES, ROUNDELS, TEMPERS, ECONOMY, FIGHT, PLAYER, SAINTS, LINES } from './data.js';
+import { dealIdeas, dealKinds, dealRooms } from './deal.js';
+import { ACT, FIGHT_IDEAS, PANES, ROUNDELS, TEMPERS, ECONOMY, FIGHT, PLAYER, SAINTS, LINES } from './data.js';
 
 // The painted rooms the map leads to.
 export const FIGHT_ROOMS = [ 'painted', 'paintedNave', 'chapterHouse' ];
@@ -58,6 +58,7 @@ function makeMap (run)
     const links = rows.slice(0, depths).map(row => row.map(nd => nd.links));
     const kinds = dealKinds(links, rngFor(run, 'deal'), EVENTS.length);
     const rooms = dealRooms(links, kinds, FIGHT_ROOMS, rngFor(run, 'rooms'));
+    const ideas = dealIdeas(links, kinds, FIGHT_IDEAS, rngFor(run, 'ideas'));
     for (let r = 0; r < depths; r++)
     {
         // Spread the two saints across the first row so the first door is a real choice.
@@ -68,6 +69,7 @@ function makeMap (run)
             if (nd.type === 'fight') { nd.reward = rewards.shift(); }
             if (nd.type === 'elite') { nd.reward = 'roundel'; }
             if (rooms[r][i]) { nd.arena = rooms[r][i]; }
+            if (ideas[r][i]) { nd.idea = ideas[r][i]; }
         });
     }
     return rows;
@@ -139,7 +141,7 @@ export function fightOptions (run, fx)
     return {
         arena: nd.arena, depth: run.row + 1, kind: nd.type, build: buildOf(run),
         carry: { integrity: startHealth(run), maxIntegrity: run.maxIntegrity, ardor: run.ardor },
-        clock: run.clock, seed: rngFor(run, 'fight', run.row, run.col).int(1, 2 ** 30), fx, waves: run.waves
+        clock: run.clock, seed: rngFor(run, 'fight', run.row, run.col).int(1, 2 ** 30), fx, waves: run.waves, idea: nd.idea
     };
 }
 

@@ -406,6 +406,13 @@ export const FIGHT = {
     groupSize: { shardling: [ 5, 9 ], hollow: [ 3, 5 ], leadspout: [ 1, 2 ], censer: [ 1, 2 ], effigy: [ 1, 1 ], wraith: [ 1, 1 ] }
 };
 
+// Fights with an idea of their own. The map deals them (deal.js) and fight.js makes the waves; every other
+// fight is the usual mix. from, to: the first and last stop, as on screen. often: how many rows in ten get one.
+export const FIGHT_IDEAS = {
+    panes: { name: 'Broken panes', from: 2, to: 5, often: 6 },     // Shardlings from every side
+    evensong: { name: 'Evensong', from: 6, to: 8, often: 6 }       // a Choir Wraith behind its crowd
+};
+
 export const ACT = { depths: 8, nodesPerRow: [ 2, 3, 3, 3, 3, 3, 3, 1 ] };
 
 export const LINES = {

@@ -173,6 +173,8 @@ export class Fight
     {
         if (this.kind === 'boss') { return []; }
         if (this.opts.waves) { return this.opts.waves.map(w => ({ ...w })); }      // a set-up practice fight
+        if (this.opts.idea === 'panes') { return this.panesSchedule(); }
+        if (this.opts.idea === 'evensong') { return this.evensongSchedule(); }
         const pool = DEPTH_POOL[Math.min(this.depth, DEPTH_POOL.length - 1)].filter(t => !(this.arena.without || []).includes(t));
         const len = FIGHT.length(this.depth) * (this.arena.tight || 1);
         let budget = FIGHT.budget(this.depth) * this.lvl.count * (this.arena.tight || 1);
@@ -200,6 +202,52 @@ export class Fight
             t += gap * this.rng.range(0.7, 1.3);
         }
         return out.sort((a, b) => a.t - b.t);
+    }
+
+    // Broken panes: Shardlings from three or four sides at once, and a few of the Lapsed between them, so
+    // there is glass big enough to bend through. Deeper in, more of it is the Lapsed.
+    panesSchedule ()
+    {
+        const budget = FIGHT.budget(this.depth) * this.lvl.count;
+        const waves = 5;
+        const gap = FIGHT.length(this.depth) * 0.75 / (waves - 1);
+        const lapsed = Math.round(budget * (0.2 + 0.03 * this.depth) / ENEMIES.hollow.cost / (waves - 1));
+        const shards = (budget - lapsed * (waves - 1) * ENEMIES.hollow.cost) / ENEMIES.shardling.cost / waves;
+        const out = [];
+        for (let w = 0; w < waves; w++)
+        {
+            const t = 1 + w * gap;
+            const sides = w % 2 ? 4 : 3;
+            const turn = this.rng.range(0, Math.PI * 2);
+            for (let i = 0; i < sides; i++) { out.push({ t, type: 'shardling', n: Math.round(shards / sides), from: turn + i / sides * Math.PI * 2 }); }
+            if (w < waves - 1) { for (let i = 0; i < lapsed; i++) { out.push({ t: t + gap * 0.5, type: 'hollow', n: 1, from: turn + (i + 0.5) / lapsed * Math.PI * 2 }); } }
+        }
+        return out.sort((a, b) => a.t - b.t);
+    }
+
+    // Evensong: a Choir Wraith far off, with its crowd between them. Each verse comes from another side,
+    // and the last has two singers, so one shot can't end both songs. A Tomb Effigy walks along in the second.
+    evensongSchedule ()
+    {
+        const budget = FIGHT.budget(this.depth) * this.lvl.count * 1.1;
+        const verses = 3;
+        const crowd = Math.max(4, Math.round((budget - (verses + 1) * ENEMIES.wraith.cost - ENEMIES.effigy.cost) / (verses + 1) / ENEMIES.hollow.cost));
+        const gap = FIGHT.length(this.depth) * 0.3;
+        const out = [];
+        let side = this.rng.range(0, Math.PI * 2);
+        for (let v = 0; v < verses; v++)
+        {
+            const t = 1 + v * gap;
+            for (const from of v === verses - 1 ? [ side, side + Math.PI * 0.8 ] : [ side ])
+            {
+                out.push({ t, type: 'wraith', n: 1, from, far: true });
+                const half = Math.floor(crowd / 2);
+                out.push({ t, type: 'hollow', n: half, from: from - 0.2 }, { t, type: 'hollow', n: crowd - half, from: from + 0.2 });
+                if (v === 1) { out.push({ t: t + 2, type: 'effigy', n: 1, from }); }
+            }
+            side += Math.PI * this.rng.range(0.6, 1.4);
+        }
+        return out;
     }
 
     // ------------------------------------------------------------------ main step
@@ -288,7 +336,7 @@ export class Fight
         while (this.waveIdx < this.schedule.length && this.time >= this.schedule[this.waveIdx].t - FIGHT.spawnWarning)
         {
             const w = this.schedule[this.waveIdx++];
-            const spot = w.type === 'leadspout' ? null : w.x === undefined ? this.spawnSpot() : w;
+            const spot = w.type === 'leadspout' ? null : w.from !== undefined ? this.sideSpot(w.from, w.far) : w.x === undefined ? this.spawnSpot() : w;
             this.warnings.push({ ...w, x: spot ? spot.x : 0, y: spot ? spot.y : 0, t: FIGHT.spawnWarning, total: FIGHT.spawnWarning });
             if (w.type === 'shardling') { this.fx('chime'); }
         }
@@ -338,6 +386,27 @@ export class Fight
             }
         }
         return best ? { x: best.x, y: best.y } : { x: p.x, y: p.y };
+    }
+
+    // Open floor on one side of him: just out of reach, or far off for a singer. The room may not
+    // reach that way, so it takes the spot closest to that direction.
+    sideSpot (from, far)
+    {
+        const p = this.player;
+        const lo = far ? 460 : 320;
+        const hi = far ? 640 : 450;
+        let best = null;
+        for (let y = 70; y <= this.H - 70; y += 40)
+        {
+            for (let x = 70; x <= this.W - 70; x += 40)
+            {
+                const d = Math.hypot(x - p.x, y - p.y);
+                if (d < lo || d > hi || this.blocked(x, y, 30)) { continue; }
+                const off = Math.abs(Math.atan2(Math.sin(Math.atan2(y - p.y, x - p.x) - from), Math.cos(Math.atan2(y - p.y, x - p.x) - from)));
+                if (!best || off < best.off) { best = { x, y, off }; }
+            }
+        }
+        return best || this.spawnSpot();
     }
 
     // Leadspouts cling to the walls. Returns null when a painted room has nowhere to put one.
