@@ -162,11 +162,11 @@ describe('the set-up fights', () =>
 {
     it('put every enemy on open floor, away from him', () =>
     {
-        for (const id of [ 'lined', 'scattered', 'guarded', 'panes', 'evensong' ])
+        for (const id of [ 'lined', 'scattered', 'guarded', 'panes', 'evensong', 'gutters', 'procession' ])
         {
             const f = new Fight(fightOptions(practiceRun(id, 'shutter'), () => {}));
             expect(f.shutter).toBe(true);
-            for (const w of PRACTICE[id].waves)
+            for (const w of PRACTICE[id].waves.filter(q => q.type !== 'leadspout'))
             {
                 expect(f.blocked(w.x, w.y, 18), `${id} ${w.x}, ${w.y}`).toBe(false);
                 expect(Math.hypot(w.x - f.player.x, w.y - f.player.y)).toBeGreaterThan(200);

@@ -100,7 +100,7 @@ Glass bends the beam more the further from its center it is struck: not at all w
 `?lens=lighthouse` swaps the lens for the Lighthouse (`src/sim/lighthouse.js`) in new runs and practice fights. While he holds, a short beam swings across 120 degrees in front of him, then back, twice a second. It reaches 200, and each bend through glass adds 150, up to 500. A swing touches each enemy once for 24 (48 after a bend), pushes it back a little and costs 10 Ardor, so light runs out as fast as with the beam. The aim is fixed when a swing starts, and a swing is finished even if he dashes or lets go. With no light it reaches 140, deals 35% and doesn't bend. A practice fight ends with how many enemies each swing touched. Its picture is the Clear Lens's for now.
 
 Three set-up fights compare lenses: `?start=lined`, `scattered` and `guarded` (glass in front of stone).
-Two fights on the map have an idea of their own (`FIGHT_IDEAS` in `data.js`): Broken panes (Shardlings from every side) and Evensong (a Choir Wraith behind its crowd). The map names them, and `?start=panes` and `?start=evensong` play each with fixed waves.
+Two fights on the map have an idea of their own (`FIGHT_IDEAS` in `data.js`): Broken panes (Shardlings from every side) and Evensong (a Choir Wraith behind its crowd). The map names them, and `?start=panes` and `?start=evensong` play each with fixed waves. Two more ideas are only test fights so far: `?start=gutters` (Leadspouts on the walls) and `?start=procession` (Censer Bearers in a line).
 
 ## Tester page
 

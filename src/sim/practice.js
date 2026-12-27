@@ -44,6 +44,25 @@ const EVENSONG = [
     ...at(35, 'wraith', [ 760, 550 ], [ 1500, 720 ]), ...at(35, 'hollow', [ 700, 620 ], [ 770, 640 ], [ 830, 600 ], [ 1400, 680 ], [ 1390, 760 ], [ 1450, 820 ])
 ];
 
+// Two more ideas, not on the map yet. The gutters: Leadspouts wake in the Side Chapel's walls, a few of
+// the Lapsed keep Carre moving, and every wave wakes more spouts. Where a Leadspout wakes is the room's choice.
+const spouts = (t, n) => ({ t, type: 'leadspout', n });
+const GUTTERS = [
+    spouts(1, 3), ...at(3, 'hollow', [ 960, 480 ], [ 970, 560 ], [ 330, 330 ], [ 380, 380 ]),
+    spouts(12, 4), ...at(14, 'hollow', [ 700, 270 ], [ 1080, 650 ], [ 380, 330 ], [ 1150, 500 ]),
+    spouts(23, 4), ...at(25, 'hollow', [ 960, 400 ], [ 1150, 500 ], [ 330, 380 ], [ 700, 270 ]), ...group(26, 'shardling', 5, [ 1100, 400 ]),
+    spouts(34, 4), ...at(36, 'hollow', [ 1080, 650 ], [ 960, 480 ], [ 330, 330 ]), ...group(36, 'shardling', 5, [ 1100, 400 ], [ 330, 330 ])
+];
+// The procession: Censer Bearers one behind the other up the middle of the Nave, where Carre starts at
+// 1372, 960, with the Lapsed walking between them. Lined up, one bent beam can reach most of them.
+const line = (t, x, y, dx, dy, ...types) => types.map((type, i) => ({ t: t + i * 0.7, type, n: 1, x: x + dx * i, y: y + dy * i, exact: true }));
+const PROCESSION = [
+    ...line(1, 1760, 960, 90, 0, 'censer', 'hollow', 'censer', 'hollow', 'censer'),
+    ...line(13, 980, 1000, -70, 0, 'censer', 'hollow', 'censer', 'hollow', 'censer'),
+    ...line(25, 1760, 900, 90, 0, 'censer', 'hollow', 'censer', 'hollow', 'censer'), ...line(27, 980, 1000, -70, 0, 'hollow', 'censer', 'hollow', 'censer'),
+    ...line(39, 1760, 960, 90, 0, 'censer', 'censer', 'hollow', 'censer'), ...line(39, 980, 1000, -70, 0, 'censer', 'censer', 'hollow')
+];
+
 export const PRACTICE = {
     chapel: { arena: 'painted', type: 'fight', depth: 3, clock: 225, seed: 9 },
     nave: { arena: 'paintedNave', type: 'fight', depth: 3, clock: 225, seed: 9 },
@@ -55,6 +74,8 @@ export const PRACTICE = {
     // The two fight ideas, at about the stop and clock where each would first turn up.
     panes: { arena: 'paintedNave', type: 'fight', depth: 2, clock: 60, seed: 9, waves: PANES },
     evensong: { arena: 'chapterHouse', type: 'fight', depth: 6, clock: 300, seed: 9, waves: EVENSONG },
+    gutters: { arena: 'painted', type: 'fight', depth: 3, clock: 120, seed: 9, waves: GUTTERS },
+    procession: { arena: 'paintedNave', type: 'fight', depth: 4, clock: 180, seed: 9, waves: PROCESSION },
     // Phase 1 of the Carillon alone, with no upgrades, at the boss's usual depth and clock.
     ringers: { arena: 'bellGrey', type: 'boss', depth: 9, clock: 480, seed: 9 },
     // Phase 2 alone, the same way.
