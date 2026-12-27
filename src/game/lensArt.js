@@ -14,7 +14,8 @@ const ART = {
     burning: { dark: 2, lit: 3, hot: 4 },
     prism: { dark: 5, lit: 6 },
     shutter: { dark: 7, lit: 8, open: [ 9, 10, 11 ] },
-    standing: { key: STAND, dark: 0, lit: 1, foot: 2, stem: 3 }
+    standing: { key: STAND, dark: 0, lit: 1, foot: 2, stem: 3 },
+    lighthouse: { dark: 0, lit: 1 }      // the Clear Lens's picture stands in until this one is painted
 };
 
 export function preloadLenses (scene)
