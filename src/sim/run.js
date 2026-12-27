@@ -2,10 +2,11 @@
 // difficulty clock. Plain data in and out, so it saves to localStorage and the bots can play it.
 import { makeRng } from '../rng.js';
 import { ROUTES } from './routes.js';
+import { dealKinds, dealRooms } from './deal.js';
 import { ACT, PANES, ROUNDELS, TEMPERS, ECONOMY, FIGHT, PLAYER, SAINTS, LINES } from './data.js';
 
-// The painted rooms. Consecutive depths swap rooms so two fights in a row never share one.
-const FIGHT_ARENAS = [ 'painted', 'paintedNave' ];
+// The painted rooms the map leads to.
+export const FIGHT_ROOMS = [ 'painted', 'paintedNave', 'chapterHouse' ];
 const SAINT_IDS = Object.keys(SAINTS);
 
 export function rngFor (run, ...salt)
@@ -54,24 +55,20 @@ function makeMap (run)
     rows.push([ { type: 'boss', arena: 'tower' } ]);
     linkRows(rows);
 
-    const roomShift = rngFor(run, 'rooms').int(0, 1);
-    let eventsBefore = rows[0].map(() => 0);   // the most events any path to each node has met
+    const links = rows.slice(0, depths).map(row => row.map(nd => nd.links));
+    const kinds = dealKinds(links, rngFor(run, 'deal'), EVENTS.length);
+    const rooms = dealRooms(links, kinds, FIGHT_ROOMS, rngFor(run, 'rooms'));
     for (let r = 0; r < depths; r++)
     {
-        const rng = rngFor(run, 'map', r);
-        const row = rows[r];
-        const parents = row.map((_, i) => r ? rows[r - 1].filter(nd => nd.links.includes(i)) : []);
-        if (r > 0) { eventsBefore = row.map((_, i) => Math.max(...rows[r - 1].map((nd, j) => nd.links.includes(i) ? eventsBefore[j] + (nd.type === 'event' ? 1 : 0) : 0))); }
         // Spread the two saints across the first row so the first door is a real choice.
-        if (r === 0) { row.forEach((nd, i) => { nd.reward = SAINT_IDS[i % SAINT_IDS.length]; }); }
-        else if (r === depths - 1) { row.forEach(nd => { nd.reward = rollReward(rng); }); }
-        else if (r === depths - 2) { rollStop(row, rng, parents, eventsBefore); }
-        else { rollRow(row, r, rng, parents, eventsBefore, r === depths - 3); }
-        for (const nd of row)
+        const rewards = r ? dealRewards(rngFor(run, 'map', r)) : [ ...SAINT_IDS ];
+        rows[r].forEach((nd, i) =>
         {
+            nd.type = kinds[r][i];
+            if (nd.type === 'fight') { nd.reward = rewards.shift(); }
             if (nd.type === 'elite') { nd.reward = 'roundel'; }
-            if (nd.type === 'fight' || nd.type === 'elite') { nd.arena = FIGHT_ARENAS[(r + roomShift) % FIGHT_ARENAS.length]; }
-        }
+            if (rooms[r][i]) { nd.arena = rooms[r][i]; }
+        });
     }
     return rows;
 }
@@ -100,63 +97,18 @@ function linkRows (rows)
     }
 }
 
-function rollReward (rng) { return rng.next() < 0.75 ? rng.pick(SAINT_IDS) : 'roundel'; }
-
-function rollType (r, rng)
+// What a row's fights give, all different, so a split is a real choice. Each is a saint's Pane three times in four.
+function dealRewards (rng)
 {
-    const roll = rng.next();
-    if (r >= 3 && roll < 0.2) { return 'elite'; }
-    if (r >= 2 && roll < 0.33) { return 'shop'; }
-    if (r >= 3 && roll < 0.45) { return 'rest'; }
-    return roll < 0.55 ? 'event' : 'fight';
-}
-
-const NEVER_TWICE = [ 'elite', 'shop', 'rest' ];
-
-// Rolls a row until it keeps the rules:
-//   it has at least one fight, and no two nodes offer the same thing, so a split is a real choice
-//   an elite, shop or rest never follows one of its own kind (beforeStop: a shop or rest comes next)
-//   no path holds more events than there are to meet
-function rollRow (row, r, rng, parents, eventsBefore, beforeStop)
-{
-    const fits = (nd, i) => !(NEVER_TWICE.includes(nd.type) && parents[i].some(p => p.type === nd.type))
-        && !(beforeStop && (nd.type === 'shop' || nd.type === 'rest'))
-        && !(nd.type === 'event' && eventsBefore[i] >= EVENTS.length);
-    for (let tries = 0; tries < 200; tries++)
+    const left = [ ...SAINT_IDS, 'roundel' ];
+    const out = [];
+    while (left.length)
     {
-        const next = row.map(() =>
-        {
-            const type = rollType(r, rng);
-            return type === 'fight' ? { type, reward: rollReward(rng) } : { type };
-        });
-        const kinds = new Set(next.map(nd => nd.type + (nd.reward || '')));
-        if (kinds.size === next.length && next.some(nd => nd.type === 'fight') && next.every(fits))
-        {
-            next.forEach((nd, i) => Object.assign(row[i], nd));
-            return;
-        }
+        const saints = left.filter(id => id !== 'roundel');
+        const id = left.includes('roundel') && (!saints.length || rng.next() >= 0.75) ? 'roundel' : rng.pick(saints);
+        out.push(left.splice(left.indexOf(id), 1)[0]);
     }
-    // Fights always fit.
-    row.forEach((nd, i) => { nd.reward = [ ...SAINT_IDS, 'roundel' ][i % (SAINT_IDS.length + 1)]; });
-}
-
-// The stop before the last fight. The middle room, which every path can reach, is a rest or a
-// shop. The rooms beside it are rolled, and all of them differ, so safety is always there and
-// often costs a fight, an elite or an event. (rollRow keeps shops and rests out of the row before.)
-function rollStop (row, rng, parents, eventsBefore)
-{
-    const middle = Math.floor(row.length / 2);
-    row[middle].type = rng.pick([ 'rest', 'shop' ]);
-    const used = [ row[middle].type ];
-    row.forEach((nd, i) =>
-    {
-        if (i === middle) { return; }
-        nd.type = rng.pick([ 'fight', 'fight', 'elite', 'event', 'rest', 'shop' ].filter(t => !used.includes(t)
-            && !(t === 'elite' && parents[i].some(p => p.type === 'elite'))
-            && !(t === 'event' && eventsBefore[i] >= EVENTS.length)));
-        if (nd.type === 'fight') { nd.reward = rollReward(rng); }
-        used.push(nd.type);
-    });
+    return out;
 }
 
 export function reachable (run)

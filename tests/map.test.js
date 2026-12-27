@@ -2,6 +2,8 @@
 import { describe, it, expect } from 'vitest';
 import * as R from '../src/sim/run.js';
 import { LINES } from '../src/sim/data.js';
+import { DECKS, dealDeck } from '../src/sim/deal.js';
+import { makeRng } from '../src/rng.js';
 
 const maps = Array.from({ length: 2000 }, (_, i) => R.newRun(i * 7919 + 1, 'shardcast').map);
 const thing = nd => nd.type + (nd.reward || '');
@@ -29,7 +31,7 @@ describe('map rules', () =>
         }
         // It varies between runs, and most paths have to give something up for the rest or shop.
         expect(stops.size).toBeGreaterThan(10);
-        expect(weighed / paths).toBeGreaterThan(0.7);
+        expect(weighed / paths).toBeGreaterThan(0.65);
     });
 
     it('no elite, shop or rest follows one of its own kind', () =>
@@ -55,10 +57,73 @@ describe('map rules', () =>
         }
     });
 
-    it('still rolls every kind of room', () =>
+    it('is always one of the decks, and shops, rests and elites wait until the fourth stop', () =>
     {
-        const kinds = new Set(maps.flatMap(m => m.slice(0, -3).flat()).map(nd => nd.type));
-        expect([ ...kinds ].sort()).toEqual([ 'elite', 'event', 'fight', 'rest', 'shop' ]);
+        const kinds = [ 'elite', 'event', 'shop', 'rest' ];
+        const decks = new Set(DECKS.map(d => kinds.map(k => d[k]).join()));
+        const dealt = new Set();
+        for (const map of maps)
+        {
+            const count = kinds.map(k => map.flat().filter(nd => nd.type === k).length).join();
+            expect(decks.has(count)).toBe(true);
+            dealt.add(count);
+            for (const nd of map.slice(0, 3).flat()) { expect([ 'fight', 'event' ]).toContain(nd.type); }
+        }
+        expect(dealt.size).toBe(DECKS.length);
+    });
+
+    it('every deck fits the route', () =>
+    {
+        // The search tries every arrangement, so if a deck fits once it always fits.
+        const links = maps[0].slice(0, -1).map(row => row.map(nd => nd.links));
+        for (const deck of DECKS) { expect(dealDeck(links, deck, makeRng(1), 3)).not.toBe(null); }
+    });
+
+    it('from either first door you can reach a shop, a rest and an elite, or get past every elite', () =>
+    {
+        for (const map of maps)
+        {
+            map[0].forEach((_, start) =>
+            {
+                const met = new Set();
+                let at = [ start ];
+                let calm = [ start ];
+                for (const row of map.slice(0, -1))
+                {
+                    at.forEach(i => met.add(row[i].type));
+                    calm = calm.filter(i => row[i].type !== 'elite');
+                    at = [ ...new Set(at.flatMap(i => row[i].links)) ];
+                    calm = [ ...new Set(calm.flatMap(i => row[i].links)) ];
+                }
+                for (const k of [ 'shop', 'rest', 'elite' ]) { expect(met.has(k)).toBe(true); }
+                expect(calm.length).toBeGreaterThan(0);
+            });
+        }
+    });
+
+    it('two doors in a row never lead to the same room, and few fights repeat the room before', () =>
+    {
+        let steps = 0;
+        let again = 0;
+        for (const map of maps)
+        {
+            map.slice(0, -1).forEach((row, r) =>
+            {
+                const rooms = row.filter(nd => nd.type === 'fight' || nd.type === 'elite').map(nd => nd.arena);
+                expect(rooms.every(id => R.FIGHT_ROOMS.includes(id))).toBe(true);
+                expect(new Set(rooms).size).toBe(rooms.length);
+                for (const nd of row)
+                {
+                    for (const next of nd.links.map(j => map[r + 1][j]))
+                    {
+                        if (!nd.arena || !next.arena || next.type === 'boss') { continue; }
+                        steps++;
+                        if (nd.arena === next.arena) { again++; }
+                    }
+                }
+            });
+        }
+        expect(again / steps).toBeLessThan(0.1);
     });
 });
 
