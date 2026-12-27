@@ -118,6 +118,24 @@ export function dealRooms (rows, kinds, rooms, rng)
     return out;
 }
 
+// Which fights have an idea of their own (FIGHT_IDEAS): at most one of each kind in a row, and never one
+// that a path into it has just met. Elites keep their own fights.
+export function dealIdeas (rows, kinds, ideas, rng)
+{
+    const out = rows.map(row => row.map(() => null));
+    rows.forEach((row, r) =>
+    {
+        for (const id of shuffle(Object.keys(ideas), rng))
+        {
+            if (r + 1 < ideas[id].from || r + 1 > ideas[id].to || rng.next() * 10 >= ideas[id].often) { continue; }
+            const open = row.map((_, i) => i).filter(i => kinds[r][i] === 'fight' && !out[r][i]
+                && !(r && rows[r - 1].some((links, j) => links.includes(i) && out[r - 1][j] === id)));
+            if (open.length) { out[r][rng.pick(open)] = id; }
+        }
+    });
+    return out;
+}
+
 // Every way to give n fights rooms, all different while the rooms last.
 function orders (rooms, n)
 {

@@ -647,9 +647,9 @@
   "1000 shardcast random": {
    "won": true,
    "depth": 9,
-   "time": 430.133,
-   "kills": 467,
-   "taken": 56.967,
+   "time": 398.7,
+   "kills": 470,
+   "taken": 46.533,
    "held": "proclamation sunburst giltEdge heraldsGilt mirrorOfVanity gildedPride",
    "roundels": {
     "mason": 2,
@@ -659,10 +659,10 @@
   "8919 embers greedy": {
    "won": true,
    "depth": 9,
-   "time": 459.183,
-   "kills": 458,
-   "taken": 46.267,
-   "held": "heraldsGilt greatBell bellClapper t:stoked",
+   "time": 422.95,
+   "kills": 513,
+   "taken": 75.6,
+   "held": "heraldsGilt greatBell bellClapper",
    "roundels": {
     "candle": 2,
     "mason": 1
@@ -671,9 +671,9 @@
   "16838 shardcast aurel": {
    "won": true,
    "depth": 9,
-   "time": 491.867,
-   "kills": 517,
-   "taken": 93.3,
+   "time": 470.7,
+   "kills": 583,
+   "taken": 81.6,
    "held": "sunburst heraldsGilt bellRope prismPride giltEdge gildedPride mirrorOfVanity",
    "roundels": {
     "lantern": 1
@@ -682,9 +682,9 @@
   "24757 embers cendre": {
    "won": true,
    "depth": 9,
-   "time": 319.083,
-   "kills": 328,
-   "taken": 64,
+   "time": 284.917,
+   "kills": 413,
+   "taken": 30,
    "held": "greatBell heraldsGilt gildedPride t:stoked",
    "roundels": {
     "lantern": 2
@@ -693,8 +693,8 @@
   "32676 shardcast defensive": {
    "won": true,
    "depth": 9,
-   "time": 434.85,
-   "kills": 439,
+   "time": 415.083,
+   "kills": 510,
    "taken": 70,
    "held": "bronzePeal gildedPride deafEar bellRope bellClapper t:splinter",
    "roundels": {
@@ -704,9 +704,9 @@
   "40595 embers noUpgrade": {
    "won": true,
    "depth": 9,
-   "time": 490.95,
-   "kills": 490,
-   "taken": 100,
+   "time": 433.967,
+   "kills": 576,
+   "taken": 67,
    "held": "",
    "roundels": {}
   }

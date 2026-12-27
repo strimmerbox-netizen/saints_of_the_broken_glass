@@ -1,7 +1,8 @@
 // The map's rules, and nothing met twice in a run.
 import { describe, it, expect } from 'vitest';
 import * as R from '../src/sim/run.js';
-import { LINES } from '../src/sim/data.js';
+import { Fight } from '../src/sim/fight.js';
+import { FIGHT_IDEAS, LINES } from '../src/sim/data.js';
 import { DECKS, dealDeck } from '../src/sim/deal.js';
 import { makeRng } from '../src/rng.js';
 
@@ -124,6 +125,49 @@ describe('map rules', () =>
             });
         }
         expect(again / steps).toBeLessThan(0.1);
+    });
+});
+
+describe('fights with an idea of their own', () =>
+{
+    it('keep to their stops, one of a kind in a row, and never twice running', () =>
+    {
+        const seen = {};
+        for (const map of maps)
+        {
+            map.forEach((row, r) =>
+            {
+                const ideas = row.map(nd => nd.idea).filter(Boolean);
+                expect(new Set(ideas).size).toBe(ideas.length);
+                for (const nd of row.filter(q => q.idea))
+                {
+                    expect(nd.type).toBe('fight');
+                    expect(r + 1).toBeGreaterThanOrEqual(FIGHT_IDEAS[nd.idea].from);
+                    expect(r + 1).toBeLessThanOrEqual(FIGHT_IDEAS[nd.idea].to);
+                    for (const j of nd.links) { expect(map[r + 1][j].idea).not.toBe(nd.idea); }
+                    seen[nd.idea] = (seen[nd.idea] || 0) + 1;
+                }
+            });
+        }
+        for (const id of Object.keys(FIGHT_IDEAS)) { expect(seen[id] / maps.length).toBeGreaterThan(0.5); }
+    });
+
+    it('put every enemy on open floor, out of reach, with the singer behind its crowd', () =>
+    {
+        for (const arena of R.FIGHT_ROOMS)
+        {
+            for (const [ idea, depth ] of [ [ 'panes', 2 ], [ 'panes', 5 ], [ 'evensong', 6 ], [ 'evensong', 8 ] ])
+            {
+                const f = new Fight({ arena, depth, kind: 'fight', idea, build: R.buildOf(R.newRun(1, 'shardcast')), carry: { integrity: 100, maxIntegrity: 100, ardor: 30 }, clock: 200, seed: 5 });
+                const p = f.player;
+                for (const w of f.schedule)
+                {
+                    const s = f.sideSpot(w.from, w.far);
+                    expect(f.blocked(s.x, s.y, 30)).toBe(false);
+                    expect(Math.hypot(s.x - p.x, s.y - p.y)).toBeGreaterThanOrEqual(w.type === 'wraith' ? 460 : 320);
+                }
+            }
+        }
     });
 });
 
