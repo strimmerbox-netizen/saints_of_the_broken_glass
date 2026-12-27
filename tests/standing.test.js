@@ -1,7 +1,7 @@
 // The Standing Lens test: it plants itself when he fires and keeps firing while he walks away.
 import { describe, it, expect } from 'vitest';
 import { Fight } from '../src/sim/fight.js';
-import { heldAim, plantSummary } from '../src/sim/standing.js';
+import { gathered, plantSummary } from '../src/sim/standing.js';
 
 const idle = { mx: 0, my: 0, aim: 0, beam: false, dash: false, flare: false, tool: false };
 const hold = { ...idle, beam: true };
@@ -15,6 +15,8 @@ function stage (foes = [], ardor = 100, panes = [])
     const out = foes.map(([ type, dx, dy ]) => { const e = f.spawn(type, f.player.x + dx, f.player.y + dy); e.spawnT = 0; e.hp = e.maxHp = 1000; return e; });
     return { f, p: f.player, out };
 }
+// Keeps him in one place, whatever he presses.
+const still = (f, x, y, seconds, inp = hold) => { for (let i = 0; i < Math.round(seconds * 60); i++) { f.player.x = x; f.player.y = y; f.step(1 / 60, inp); } };
 const run = (f, inp, seconds) => { for (let i = 0; i < Math.round(seconds * 60); i++) { f.step(1 / 60, inp); } };
 
 describe('the Standing Lens', () =>
@@ -32,25 +34,67 @@ describe('the Standing Lens', () =>
         expect(f.beamTrace.points[0]).toEqual(at);
     });
 
-    it('is aimed from where it stands, and he keeps his own aim', () =>
+    it('is aimed by where he stands, whatever he points at', () =>
     {
         const { f, p } = stage();
         f.step(1 / 60, hold);
-        f.step(1 / 60, { ...hold, aim: 0.3, lensAim: 1 });
-        expect(f.planted.a).toBeCloseTo(1, 5);
-        expect(p.aim).toBe(0.3);
+        const q = f.planted;
+        still(f, q.x - 100, q.y + 100, 1, { ...hold, aim: 2 });
+        expect(q.a).toBeCloseTo(-Math.PI / 4, 2);
+        expect(p.aim).toBe(2);
         const b = f.beamTrace.points;
-        expect(Math.atan2(b[1].y - b[0].y, b[1].x - b[0].x)).toBeCloseTo(1, 5);
+        expect(Math.atan2(b[1].y - b[0].y, b[1].x - b[0].x)).toBeCloseTo(-Math.PI / 4, 2);
+        // The long way round, across the seam where angles jump from 180 to -180.
+        still(f, q.x + 100, q.y + 5, 1.5);
+        expect(Math.cos(q.a - Math.atan2(-5, -100))).toBeCloseTo(1, 4);
     });
 
-    it('turns at most 120 degrees to either side, and stops there', () =>
+    it('swings instead of jumping, and holds its line when he walks over it', () =>
     {
-        const deg = Math.PI / 180;
-        expect(heldAim({ a0: 0 }, 100 * deg)).toBeCloseTo(100 * deg, 5);
-        expect(heldAim({ a0: 0 }, 170 * deg)).toBeCloseTo(120 * deg, 5);
-        expect(heldAim({ a0: 0 }, -170 * deg)).toBeCloseTo(-120 * deg, 5);
-        // Across the seam where angles jump from 180 to -180.
-        expect(Math.cos(heldAim({ a0: 170 * deg }, -170 * deg) - 190 * deg)).toBeCloseTo(1, 5);
+        const { f } = stage();
+        f.step(1 / 60, hold);
+        const q = f.planted;
+        still(f, q.x + 100, q.y, 0.1);
+        expect(Math.abs(q.a)).toBeLessThan(21 * Math.PI / 180);
+        const a = q.a;
+        still(f, q.x + 3, q.y + 3, 0.5);
+        expect(q.a).toBe(a);
+    });
+
+    it('is drawn toward an enemy close to the line, and not to one farther off it', () =>
+    {
+        const near = stage([ [ 'hollow', 448, 40 ] ]), far = stage([ [ 'hollow', 448, 120 ] ]);
+        for (const s of [ near, far ]) { const { x, y } = s.p; for (let i = 0; i < 30; i++) { s.out[0].x = x + 448; s.out[0].cd = 9; still(s.f, x, y, 1 / 60); } }
+        expect(near.f.planted.a).toBeGreaterThan(0.04);
+        expect(far.f.planted.a).toBeCloseTo(0, 5);
+    });
+
+    it('is wider and stronger the farther back he stands', () =>
+    {
+        expect([ gathered(48), gathered(144), gathered(240), gathered(400) ]).toEqual([ 0, 0.5, 1, 1 ]);
+        const burn = (back) =>
+        {
+            const { f, p, out } = stage([ [ 'hollow', 300, 0 ], [ 'hollow', 200, 35 ] ], 80);
+            const { x, y } = p;
+            f.step(1 / 60, hold);
+            for (let i = 0; i < 60; i++) { out[0].x = x + 300; out[0].y = y; out[1].x = x + 200; out[1].y = y + 35; out[0].cd = out[1].cd = 9; f.planted.a = 0; still(f, x - back, y, 1 / 60); }
+            return out.map(e => 1000 - e.hp);
+        };
+        const by = burn(0), back = burn(200);
+        expect(by[1]).toBe(0);
+        expect(back[1]).toBeGreaterThan(30);
+        expect(back[0] / by[0]).toBeGreaterThan(1.6);
+    });
+
+    it('burns what stands between him and the lens at half strength, and goes on through', () =>
+    {
+        const { f, p, out } = stage([ [ 'hollow', -80, 0 ], [ 'hollow', 200, 0 ] ], 80);
+        const { x, y } = p;
+        f.step(1 / 60, hold);
+        for (let i = 0; i < 60; i++) { out[0].x = x - 80; out[1].x = x + 200; out[0].y = out[1].y = y; out[0].cd = out[1].cd = 9; still(f, x - 200, y, 1 / 60); }
+        const [ a, b ] = out.map(e => 1000 - e.hp);
+        expect(a).toBeGreaterThan(15);
+        expect(b).toBeGreaterThan(3 * a);
     });
 
     it('comes back when he lets go, and can be planted again a quarter second later', () =>
@@ -109,7 +153,7 @@ describe('the Standing Lens', () =>
         for (let i = 0; i < 20; i++) { f.step(1 / 60, away); expect(f.beamFiring).toBe(true); }
     });
 
-    it('costs and deals the same as the Clear Lens, and planting is not a bend', () =>
+    it('costs and deals the same as the Clear Lens beside it, and planting is not a bend', () =>
     {
         const { f, p, out } = stage([ [ 'hollow', 300, 0 ] ]);
         for (let i = 0; i < 60; i++) { out[0].x = p.x + 300; out[0].y = p.y; out[0].cd = 9; f.step(1 / 60, hold); }
