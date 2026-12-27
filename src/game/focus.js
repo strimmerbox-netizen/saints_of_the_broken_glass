@@ -31,9 +31,10 @@ export function along (a, b, d)
 // The lens stands upright and faces the way he aims. Aimed sideways it narrows to a little over
 // half its width, never to a bare edge, and its sides stay upright while its top and bottom slant.
 // Phaser can't slant a picture, but turning it, stretching it and turning it again comes to the same.
-export function turned (aim)
+// side: how much of its width is left when he aims sideways.
+export function turned (aim, side = 0.55)
 {
-    const ux = Math.hypot(Math.sin(aim), 0.55 * Math.cos(aim));
+    const ux = Math.hypot(Math.sin(aim), side * Math.cos(aim));
     const uy = -0.6 * Math.sin(aim) * Math.cos(aim);
     const E = (ux + 1) / 2, F = (ux - 1) / 2, G = uy / 2;
     const Q = Math.hypot(E, G), S = Math.hypot(F, G);

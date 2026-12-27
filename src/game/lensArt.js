@@ -6,6 +6,7 @@ import { turned } from './focus.js';
 
 const KEY = 'lenses';
 const STAND = 'lens_standing';       // the Standing Lens: dark, lit, its iron foot and its stem. Cut from a second Gemini painting, on the same scale
+const HOUSE = 'lens_lighthouse';     // the Lighthouse: dark and lit, cut from a third one
 const CELL = 256;
 const R = 21;                        // the lens's radius on screen, in game units
 const SCALE = (R / 100) * (300 / CELL);
@@ -15,12 +16,13 @@ const ART = {
     prism: { dark: 5, lit: 6 },
     shutter: { dark: 7, lit: 8, open: [ 9, 10, 11 ] },
     standing: { key: STAND, dark: 0, lit: 1, foot: 2, stem: 3 },
-    lighthouse: { dark: 0, lit: 1 }      // the Clear Lens's picture stands in until this one is painted
+    lighthouse: { key: HOUSE, dark: 0, lit: 1, side: 0.8 }      // turned less than the others, or its eye shape goes round
 };
 
 export function preloadLenses (scene)
 {
     if (!scene.textures.exists(KEY)) { scene.load.spritesheet(KEY, 'art/lenses.webp', { frameWidth: CELL, frameHeight: CELL }); }
+    if (!scene.textures.exists(HOUSE)) { scene.load.spritesheet(HOUSE, 'art/lens_lighthouse.webp', { frameWidth: CELL, frameHeight: CELL }); }
     if (!scene.textures.exists(STAND)) { scene.load.spritesheet(STAND, 'art/lens_standing.webp', { frameWidth: CELL, frameHeight: CELL }); }
 }
 
@@ -65,7 +67,7 @@ export class LensArt
     draw (c, aim, depth, { power = 0, heat = 0, fill = 0, open = 0 })
     {
         const A = this.art;
-        const m = turned(aim);
+        const m = turned(aim, A.side);
         this.layers.forEach((l, i) =>
         {
             const back = Math.max(0, 3 - i) * 1.6;
