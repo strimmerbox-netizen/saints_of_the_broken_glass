@@ -3,8 +3,8 @@
 import { makeRng } from '../rng.js';
 import { traceBeam } from '../beam.js';
 import { pushCircleFromCircle, pushCircleFromSegment, pointInPolygon, nearestOnPolygon, containCircleInPolygon, pushCircleFromPolygon, segmentHitsBox } from '../geom.js';
-import { updateShutter } from './shutter.js';
-import { recall, updateStanding } from './standing.js';
+import { updateShutter, widen } from './shutter.js';
+import { onThread, recall, updateStanding } from './standing.js';
 import { W, H, WALL, VIEW, PLAYER, LIGHT, STATUS, TOOLS, LENSES, ENEMIES, ARENAS, DEPTH_POOL, FIGHT, PANES, LINES, clockLevel } from './data.js';
 
 export const STEP = 1 / 60;
@@ -745,6 +745,7 @@ export class Fight
             const lens = this.build.lens || 'clear';
             const traces = this.beamShape(dim);
             const tr = traces[0];
+            if (this.planted && !dim) { widen(this, tr, LENSES.standing.wide * this.planted.k); }
             if (!dim) { this.tally.time += dt; }
             // Herald's Gilt: two short gold rays fan out from every bend.
             if (this.has('heraldsGilt') && !dim) { this.gildRays(traces); }
@@ -754,6 +755,12 @@ export class Fight
             let mul = dim ? LIGHT.dim.dpsMul : 1;
             if (this.beamBrim) { mul *= LIGHT.brim.dpsMul; }
             if (lens === 'prism') { mul *= LENSES.prism.dpsMul; }
+            if (this.planted)
+            {
+                const S = LENSES.standing;
+                for (const e of onThread(this)) { this.damage(e, LIGHT.beam.dps * dt * mul * S.thread, 'beam', Math.cos(this.planted.a), Math.sin(this.planted.a), 0.6); }
+                if (!dim) { mul *= 1 + (S.power - 1) * this.planted.k; }
+            }
             if (lens === 'burning')
             {
                 const B = LENSES.burning;

@@ -244,7 +244,7 @@ export class FightScene extends Phaser.Scene
         // The push to fire test says how it works until he has fired once.
         const how = (PUSH && this.isTouch() && !this.touch.pushed) || (this.f.shutter && !this.f.shotLog.length) || (this.f.standing && !this.f.plants.let && !this.f.plants.far);
         if (how) { text = this.f.shutter && !PUSH ? 'Hold to fill the lens. Let go to fire.' : this.f.shutter ? 'Drag a little to aim. Push past the ring to fill the lens, then let go.' : 'Drag a little to aim. Push past the ring to fire.'; }
-        if (how && this.f.standing) { text = PUSH ? 'Push past the ring to plant the lens. Then walk away: it keeps firing until you let go.' : 'Hold to plant the lens. Then walk away: it keeps firing until you let go.'; }
+        if (how && this.f.standing) { text = PUSH ? 'Push past the ring to plant the lens. Step sideways to swing the beam, back away to make it stronger.' : 'Hold to plant the lens. Step sideways to swing the beam, back away to make it stronger.'; }
         this.txtHelp.setPosition(how ? W / 2 : 16, how ? H - 30 : H - 10).setOrigin(how ? 0.5 : 0, 1).setFontSize(how ? 24 : 14).setColor(how ? '#f1dfb6' : '#9a9284');
         this.txtHelp.setText(text);
     }
@@ -264,9 +264,6 @@ export class FightScene extends Phaser.Scene
         let aim;
         let beam = false;
         let assist = 0;
-        // Once the Standing Lens is planted, it is aimed from where it stands. He still throws and dashes from where he is.
-        const stand = this.f.planted;
-        let lensAim;
         if (this.isTouch())
         {
             aim = T.lastAim;
@@ -297,7 +294,6 @@ export class FightScene extends Phaser.Scene
             // What the cursor is on (aim.js) decides the aim; what the beam then hits is the sim's business.
             this.aimAt = aimPoint(this.foes.bodies(this.f), wp.x, wp.y, this.beamLift(), this.aimAt && this.aimAt.id);
             aim = Math.atan2(this.aimAt.y - p.y, this.aimAt.x - p.x);
-            if (stand) { lensAim = Math.atan2(this.aimAt.y - stand.y, this.aimAt.x - stand.x); }
             beam = ptr.leftButtonDown();
         }
         const JD = Phaser.Input.Keyboard.JustDown;
@@ -330,14 +326,13 @@ export class FightScene extends Phaser.Scene
 
         // Aim assist for thumbs and sticks: nudge toward an enemy close to the aim line.
         const help = (from) => !assist || !this.settings.assist ? aim : this.ringers || FINER ? thumbAim(this.f.enemies, from, aim, assist) : aimHelp(this.f.enemies, from, aim, assist, STEADY);
-        if (stand) { lensAim = lensAim === undefined || assist ? help(stand) : lensAim; }
         aim = help(p);
 
         if (this.f.shutter && this.isTouch() && T.aim && beam) { T.log.push({ t: this.time.now, aim }); if (T.log.length > 30) { T.log.shift(); } }
 
         const len = Math.hypot(mx, my);
         if (len > 1) { mx /= len; my /= len; }
-        const inp = { mx, my, aim, lensAim, beam, dash: this.dashPress, flare: this.flarePress, tool: this.toolPress };
+        const inp = { mx, my, aim, beam, dash: this.dashPress, flare: this.flarePress, tool: this.toolPress };
         return inp;
     }
 
@@ -1123,12 +1118,13 @@ export class FightScene extends Phaser.Scene
         this.placeLens(lift);
         if (this.lens && f.planted)
         {
-            // The thread that feeds the planted lens. It thins and flickers when it is about to give out.
+            // His light on its way to the planted lens. It thins and flickers when it is about to give out.
             const S = LENSES.standing, q = f.planted;
             const strain = Math.max(q.cutT / S.grace, (Math.hypot(q.x - p.x, q.y - p.y) / S.leash - 0.8) / 0.2, 0);
             const a = (f.beamDim ? 0.5 : 1) * (strain > 0 ? 0.55 + 0.45 * Math.sin(t * 45) : 1);
-            beamLine(p, q, 7, strain > 0 ? 0xff8a5a : C.beamGlow, 0.16 * a);
-            beamLine(p, q, strain > 0 ? 1.2 : 2, strain > 0 ? 0xffc0a0 : C.beamCore, 0.7 * a);
+            beamLine(p, q, 12, strain > 0 ? 0xff8a5a : beamCol, 0.13 * a);
+            beamLine(p, q, 5, strain > 0 ? 0xff8a5a : beamCol, 0.35 * a);
+            beamLine(p, q, strain > 0 ? 1.2 : 2, strain > 0 ? 0xffc0a0 : C.beamCore, 0.9 * a);
         }
         // The stretch by the lens is drawn with the lens, in front of him or behind him.
         const beamPiece = (pts, i, w, c, alpha) =>
@@ -1189,6 +1185,9 @@ export class FightScene extends Phaser.Scene
             const hot = (i) => b0 >= 0 && i >= b0 ? 1.8 : 1;
             const line = (w, c, a) => { for (let i = 0; i < pts.length - 1; i++) { beamPiece(pts, i, w * hot(i), c, Math.min(1, a * hot(i))); } };
             if (f.shot && f.shot.wide && !tr.ray) { for (let i = 0; i < pts.length - 1; i++) { beamPiece(pts, i, 2 * f.shot.wide, beamCol, 0.4 * alpha); beamPiece(pts, i, 1.1 * f.shot.wide, C.beamCore, 0.45 * alpha); } }
+            // The Standing Lens gathers the light: as wide as it reaches, and brighter the farther back he is.
+            const k = f.planted && !f.beamDim && !tr.ray ? f.planted.k : 0;
+            if (k > 0) { const w = 2 * LENSES.standing.wide * k; for (let i = 0; i < pts.length - 1; i++) { beamPiece(pts, i, w, beamCol, 0.3 * k); beamPiece(pts, i, 0.5 * w, C.beamCore, 0.3 * k); } }
             line(12 * wide, beamCol, 0.13 * alpha * (0.85 + 0.15 * Math.sin(t * 50)));
             line(5 * wide, beamCol, 0.45 * alpha);
             line(Math.max(1, 2 * wide), C.beamCore, alpha);

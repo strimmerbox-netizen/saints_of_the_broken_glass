@@ -5,7 +5,6 @@ import * as R from './run.js';
 import { Fight } from './fight.js';
 import { traceBeam } from '../beam.js';
 import { planShot, shaky } from './planner.js';
-import { heldAim } from './standing.js';
 
 // How a bot fights, chosen separately from how it picks upgrades (STRATEGIES).
 // low, full: it goes to a shaft of light below `low` Ardor and leaves at `full`. space: how close,
@@ -209,18 +208,21 @@ export function botInput (f, mem, style = 'nearest')
     if (S.error) { aim = shaky(f, mem, aim, S); }
     if (f.planted)
     {
-        // The Standing Lens aims for itself, at the enemy nearest him that it can reach, and is called back when it can reach none.
+        // His beam runs through the Standing Lens, so he walks to the far side of it from the nearest enemy, and takes it back when nothing gets lit.
         const q = f.planted;
-        let lensAim = q.a, found = false;
-        for (const e of sorted.slice(0, 6))
+        const lit = (f.beamTrace ? f.beamTrace.hits.length : 0) > 0;
+        mem.lensLost = lit ? 0 : (mem.lensLost || 0) + 1 / 60;
+        const e = sorted[0];
+        if (e && !danger)
         {
-            const a = Math.atan2(e.y - q.y, e.x - q.x), h = heldAim(q, a);
-            if (Math.cos(h - a) > 0.9999 && traceBeam(world, q.x, q.y, a, f.beamRules).hits.some(k => k.id === e.id)) { lensAim = a; found = true; break; }
+            const d = Math.hypot(q.x - e.x, q.y - e.y) || 1;
+            const gx = q.x + (q.x - e.x) / d * 220 - p.x, gy = q.y + (q.y - e.y) / d * 220 - p.y;
+            const g = Math.max(20, Math.hypot(gx, gy));
+            [ mx, my ] = f.steer(p, gx / g, gy / g);
         }
-        mem.lensLost = found ? 0 : (mem.lensLost || 0) + 1 / 60;
-        if (S.error) { lensAim = shaky(f, mem, lensAim, S); }
-        return { mx, my, aim, lensAim, beam: mem.lensLost < 0.3 && !needLight, dash, flare, tool };
+        return { mx, my, aim, beam: mem.lensLost < 0.7 && !needLight, dash, flare, tool };
     }
+    mem.lensLost = 0;
     return { mx, my, aim, beam, dash, flare, tool };
 }
 
