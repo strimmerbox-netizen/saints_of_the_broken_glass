@@ -35,8 +35,8 @@ const UI_DEPTH = 9;        // objects at or above this depth are screen space (H
 // room shown on the map is the room you get. ?room=chapel, nave or chapter forces one,
 // ?room=old goes back to the grey-box arenas, and a run saved before rooms were on the
 // map gets a painted room from its seed.
-const PAINTED_ROOMS = [ 'painted', 'paintedNave' ];
-const OLD_ROOM = { painted: 'chapel', paintedNave: 'nave' };
+const PAINTED_ROOMS = R.FIGHT_ROOMS;
+const OLD_ROOM = { painted: 'chapel', paintedNave: 'nave', chapterHouse: 'cloister' };
 export function roomFor (run, arena)
 {
     const r = Q.get('room');
@@ -44,18 +44,17 @@ export function roomFor (run, arena)
     if (r === 'nave') { return 'paintedNave'; }
     if (r === 'chapter') { return 'chapterHouse'; }
     if (!PAINTED) { return OLD_ROOM[arena] || arena; }
-    if (PAINTED_ROOMS.includes(arena) || arena === 'chapterHouse') { return arena; }
+    if (PAINTED_ROOMS.includes(arena)) { return arena; }
     const nd = R.node(run);
     if (!nd.room) { nd.room = R.rngFor(run, 'room', run.row, run.col).pick(PAINTED_ROOMS); }
     return nd.room;
 }
 
-// The rooms a visit can lead to. The Chapter House isn't on the map yet, so only its own links load it.
+// The rooms a visit can lead to.
 export function preloadRooms (scene)
 {
     if (!PAINTED) { return; }
     for (const id of PAINTED_ROOMS) { preloadRoom(scene, ARENAS[id]); }
-    if (Q.get('room') === 'chapter' || START === 'chapter') { preloadRoom(scene, ARENAS.chapterHouse); }
     if (START === 'ringers' || START === 'ropes' || START === 'crack') { preloadRoom(scene, ARENAS.bellGrey); }   // all three use its picture
 }
 

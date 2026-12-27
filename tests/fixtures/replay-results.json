@@ -647,72 +647,68 @@
   "1000 shardcast random": {
    "won": true,
    "depth": 9,
-   "time": 456.35,
-   "kills": 404,
-   "taken": 43,
-   "held": "proclamation sunburst gildedPride mirrorOfVanity t:splinter",
+   "time": 430.133,
+   "kills": 467,
+   "taken": 56.967,
+   "held": "proclamation sunburst giltEdge heraldsGilt mirrorOfVanity gildedPride",
    "roundels": {
-    "pilgrim": 1,
-    "candle": 1,
-    "mason": 1
+    "mason": 2,
+    "candle": 1
    }
   },
   "8919 embers greedy": {
    "won": true,
    "depth": 9,
-   "time": 413.783,
-   "kills": 451,
-   "taken": 73.033,
-   "held": "greatBell bellRope heraldsGilt",
+   "time": 459.183,
+   "kills": 458,
+   "taken": 46.267,
+   "held": "heraldsGilt greatBell bellClapper t:stoked",
    "roundels": {
-    "pilgrim": 1,
-    "candle": 1,
-    "lantern": 2
+    "candle": 2,
+    "mason": 1
    }
   },
   "16838 shardcast aurel": {
    "won": true,
    "depth": 9,
-   "time": 540.6,
-   "kills": 541,
-   "taken": 65.067,
-   "held": "greatBell giltEdge heraldsGilt mirrorOfVanity prismPride",
+   "time": 491.867,
+   "kills": 517,
+   "taken": 93.3,
+   "held": "sunburst heraldsGilt bellRope prismPride giltEdge gildedPride mirrorOfVanity",
    "roundels": {
-    "lantern": 1,
-    "pilgrim": 1
+    "lantern": 1
    }
   },
   "24757 embers cendre": {
    "won": true,
    "depth": 9,
-   "time": 543.717,
-   "kills": 518,
-   "taken": 80.2,
-   "held": "greatBell heraldsGilt proclamation giltEdge",
+   "time": 319.083,
+   "kills": 328,
+   "taken": 64,
+   "held": "greatBell heraldsGilt gildedPride t:stoked",
    "roundels": {
-    "pilgrim": 1
+    "lantern": 2
    }
   },
   "32676 shardcast defensive": {
    "won": true,
    "depth": 9,
-   "time": 415.133,
-   "kills": 347,
-   "taken": 59.333,
-   "held": "bronzePeal deafEar bellClapper bellRope carillon t:splinter",
+   "time": 434.85,
+   "kills": 439,
+   "taken": 70,
+   "held": "bronzePeal gildedPride deafEar bellRope bellClapper t:splinter",
    "roundels": {
-    "pilgrim": 1
+    "candle": 1
    }
   },
   "40595 embers noUpgrade": {
-   "won": false,
+   "won": true,
    "depth": 9,
-   "time": 562.25,
-   "kills": 517,
-   "taken": 95,
+   "time": 490.95,
+   "kills": 490,
+   "taken": 100,
    "held": "",
-   "roundels": {},
-   "lastHitBy": "Burning bell rope"
+   "roundels": {}
   }
  }
 }

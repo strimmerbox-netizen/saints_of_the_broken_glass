@@ -22,7 +22,7 @@ On phones the game goes full screen on the first tap, and aim assist nudges the 
 
 - `src/sim/` has no Phaser in it, so the game and the balance bots run the same code.
   - `data.js`: every number and list (Panes, Roundels, tools, enemies, arenas, the clock).
-  - `fight.js`: one arena fight. `run.js`: the map, rewards, shop, rest, events and saves.
+  - `fight.js`: one arena fight. `deal.js`: what waits at each stop of the map, and in which room. `run.js`: the map, rewards, shop, rest, events and saves.
   - `bot.js`: fight bots and run strategies for balance testing. `planner.js`: how the planning bots pick a shot.
 - `src/game/`: Phaser scenes that draw the sim and read input.
 - `src/feel/`: the feel prototype, unchanged.
@@ -53,7 +53,7 @@ Plays the same seeds with mirrors on and off, and with glass bending the beam or
 
 ## The Chapter House
 
-`?start=chapter` plays one fight in the mirror room, and `?room=chapter` puts every fight of a run in it. Its seven mirrors are painted panels and always there (`?mirrors=off` takes them out to compare). The map doesn't lead to it yet.
+`?start=chapter` plays one fight in the mirror room, and `?room=chapter` puts every fight of a run in it. Its seven mirrors are painted panels and always there (`?mirrors=off` takes them out to compare). The map leads to it too.
 
 ## Grisaille's talks
 
