@@ -127,7 +127,7 @@ export class FightScene extends Phaser.Scene
         this.input.keyboard.addCapture('SPACE,UP,DOWN,LEFT,RIGHT,F1');
         this.input.mouse.disableContextMenu();
         this.input.addPointer(3);
-        this.touch = { stick: null, aim: null, lastAim: -Math.PI / 2, pushed: false, log: [] };
+        this.touch = { stick: null, aim: null, lastAim: -Math.PI / 2, pushed: false, fired: false, log: [] };
         this.input.on('pointerdown', (p) =>
         {
             this.sfx.unlock();
@@ -233,7 +233,8 @@ export class FightScene extends Phaser.Scene
 
     isTouch () { return !!this.registry.get('touch'); }
 
-    // The controls, once: only in a run's first fight, only for the input in use, and they fade.
+    // The controls, once: only in a run's first fight, only for the input in use, and they fade
+    // (on touch the one line stays until he has fired).
     updateHelp ()
     {
         const pad = this.input.gamepad && this.input.gamepad.total > 0;
@@ -244,13 +245,19 @@ export class FightScene extends Phaser.Scene
                 : 'WASD move · hold left mouse: beam · right mouse: tool · Space dash · E Flare · Esc pause';
         }
         // The push to fire test says how it works until he has fired once.
-        const how = (PUSH && this.isTouch() && !this.touch.pushed) || (this.f.shutter && !this.f.shotLog.length) || (this.f.standing && !this.f.plants.let && !this.f.plants.far) || (this.f.lighthouse && this.f.sweepLog.length < 4);
+        const drag = this.touchHint();
+        const how = drag || (PUSH && this.isTouch() && !this.touch.pushed) || (this.f.shutter && !this.f.shotLog.length) || (this.f.standing && !this.f.plants.let && !this.f.plants.far) || (this.f.lighthouse && this.f.sweepLog.length < 4);
         if (how) { text = this.f.shutter && !PUSH ? 'Hold to fill the lens. Let go to fire.' : this.f.shutter ? 'Drag a little to aim. Push past the ring to fill the lens, then let go.' : 'Drag a little to aim. Push past the ring to fire.'; }
+        if (drag) { text = `Drag on the ${this.settings.touchSide === 'left' ? 'left' : 'right'} side to aim and fire.`; }
         if (how && this.f.standing) { text = PUSH ? 'Push past the ring to plant the lens. Step sideways to swing the beam, back away to make it stronger.' : 'Hold to plant the lens. Step sideways to swing the beam, back away to make it stronger.'; }
         if (how && this.f.lighthouse) { text = PUSH ? 'Push past the ring to swing the light. It is short, so get in close.' : 'Hold to swing the light. It is short, so get in close.'; }
         this.txtHelp.setPosition(how ? W / 2 : 16, how ? H - 30 : H - 10).setOrigin(how ? 0.5 : 0, 1).setFontSize(how ? 24 : 14).setColor(how ? '#f1dfb6' : '#9a9284');
         this.txtHelp.setText(text);
     }
+
+    // On touch the first fight says how to fire, until he has fired once. The Shutter,
+    // Standing Lens, Lighthouse and push to fire tests have their own lines.
+    touchHint () { return this.isTouch() && !PUSH && this.f.depth <= 1 && !this.touch.fired && !this.f.over && !this.f.shutter && !this.f.standing && !this.f.lighthouse; }
 
     readInput ()
     {
@@ -287,7 +294,7 @@ export class FightScene extends Phaser.Scene
             {
                 const ax = T.aim.x - T.aim.ox;
                 const ay = T.aim.y - T.aim.oy;
-                if (Math.hypot(ax, ay) > 16) { aim = Math.atan2(ay, ax); T.lastAim = aim; beam = true; assist = 0.22; }
+                if (Math.hypot(ax, ay) > 16) { aim = Math.atan2(ay, ax); T.lastAim = aim; beam = true; assist = 0.22; if (!T.fired) { T.fired = true; this.updateHelp(); } }
             }
             else if (T.beamOn && this.settings.beamToggle) { beam = true; }
         }
@@ -475,7 +482,7 @@ export class FightScene extends Phaser.Scene
             if (this.endMenu) { this.endMenu.update(delta / 1000); }
         }
         if (!this.f.beamFiring || f.over) { this.sfx.setHum(false); }
-        this.txtHelp.setAlpha(Math.max(0, Math.min(1, (14 - f.time) / 2)));
+        this.txtHelp.setAlpha(this.touchHint() ? 1 : Math.max(0, Math.min(1, (14 - f.time) / 2)));
         this.updateParticles(delta / 1000);
         // A freeze-frame holds the pieces as well as the fight.
         if (this.deaths && (this.hitStop <= 0 || f.over)) { this.deaths.update(Math.min(delta / 1000, 0.05)); }
