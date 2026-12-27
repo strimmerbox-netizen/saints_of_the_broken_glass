@@ -1,5 +1,6 @@
 // Plays one fight from the run: reads input, steps the shared simulation and draws it.
 import { FLOAT_LENS, NEAR, along, leavesOpen, lensDepth, lensSpan, ringRound } from './focus.js';
+import { traceBeam } from '../beam.js';
 import { LensArt, preloadLenses } from './lensArt.js';
 import Phaser from 'phaser';
 import { Fight, STEP, shieldSeg } from '../sim/fight.js';
@@ -16,6 +17,7 @@ import { Deaths } from './shatter.js';
 import { aimHelp, thumbAim, aimPoint, raise, bandOf, splitByBand } from '../aim.js';
 import { liftAim, pushAim, ringAt } from '../thumb.js';
 import { plantSummary } from '../sim/standing.js';
+import { sweepSummary } from '../sim/lighthouse.js';
 import { shotSummary, shotWidth, widen } from '../sim/shutter.js';
 import { depthAt, mirrorLayers } from './depth.js';
 import { RingerTest } from './ringerTest.js';
@@ -242,9 +244,10 @@ export class FightScene extends Phaser.Scene
                 : 'WASD move · hold left mouse: beam · right mouse: tool · Space dash · E Flare · Esc pause';
         }
         // The push to fire test says how it works until he has fired once.
-        const how = (PUSH && this.isTouch() && !this.touch.pushed) || (this.f.shutter && !this.f.shotLog.length) || (this.f.standing && !this.f.plants.let && !this.f.plants.far);
+        const how = (PUSH && this.isTouch() && !this.touch.pushed) || (this.f.shutter && !this.f.shotLog.length) || (this.f.standing && !this.f.plants.let && !this.f.plants.far) || (this.f.lighthouse && this.f.sweepLog.length < 4);
         if (how) { text = this.f.shutter && !PUSH ? 'Hold to fill the lens. Let go to fire.' : this.f.shutter ? 'Drag a little to aim. Push past the ring to fill the lens, then let go.' : 'Drag a little to aim. Push past the ring to fire.'; }
         if (how && this.f.standing) { text = PUSH ? 'Push past the ring to plant the lens. Step sideways to swing the beam, back away to make it stronger.' : 'Hold to plant the lens. Step sideways to swing the beam, back away to make it stronger.'; }
+        if (how && this.f.lighthouse) { text = PUSH ? 'Push past the ring to swing the light. It is short, so get in close.' : 'Hold to swing the light. It is short, so get in close.'; }
         this.txtHelp.setPosition(how ? W / 2 : 16, how ? H - 30 : H - 10).setOrigin(how ? 0.5 : 0, 1).setFontSize(how ? 24 : 14).setColor(how ? '#f1dfb6' : '#9a9284');
         this.txtHelp.setText(text);
     }
@@ -544,6 +547,8 @@ export class FightScene extends Phaser.Scene
         if (s) { text = `${s.shots} shots, ${s.full_pct}% full, ${s.missed_pct}% missed, ${s.bent_pct}% bent. ${s.enemies} enemies hit per shot, ${s.kills} broken\nHeld ${s.held} s on average. Lost ${s.hurt} health while holding. Beam damage after a bend ${n(c.bent)}`; }
         const q = this.run.practice ? plantSummary(this.f.plants) : null;
         if (q) { text = `Planted ${q.plants} times, ${q.seconds} s each. Walked ${q.walked} away from it on average\nCame back by itself ${q.cut + q.too_far} times: ${q.cut} behind stone, ${q.too_far} too far. Beam damage after a bend ${n(c.bent)}`; }
+        const w = this.run.practice ? sweepSummary(this.f.sweepLog) : null;
+        if (w) { text = `${w.sweeps} swings, ${w.enemies} enemies touched by each, ${w.missed_pct}% missed, ${w.bent_pct}% bent. ${w.kills} broken\nBeam damage after a bend ${n(c.bent)}`; }
         if (this.ringers) { text = this.ringers.summary(); }
         this.txtTally = this.add.text(W / 2, H / 2 + 60, text, { fontFamily: UI_FONT, fontSize: '20px', color: '#d8cfbd', align: 'center' })
             .setOrigin(0.5).setShadow(0, 2, '#000000', 4, false, true).setDepth(21);
@@ -652,6 +657,7 @@ export class FightScene extends Phaser.Scene
             case 'dash': s.play('dash'); break;
             case 'shot': s.play('shot'); break;
             case 'lens-shot': this.onLensShot(d); break;
+            case 'sweep': s.play('dash', d.dim ? 0.4 : 0.8); this.updateHelp(); break;
             case 'lens-plant': this.sfx.play('step', 1.5); if (this.deaths) { this.deaths.puff(d.x, d.y, 40, 0.25, 0.4); } break;
             case 'lens-back': this.updateHelp(); if (d.why !== 'let') { this.sfx.play('mote'); } break;
             case 'shards': s.play('shards'); break;
@@ -951,13 +957,13 @@ export class FightScene extends Phaser.Scene
         const len = pts.length > 1 ? Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) : NEAR;
         const from = f.beamFrom();
         const stand = f.planted;
-        const at = stand ? 0 : lensSpan(len, p.aim).at;
-        const power = f.shutter && !f.shot ? 0.6 * p.fill : !f.beamFiring ? 0 : f.beamDim ? 0.4 : 1;
+        const at = stand ? 0 : lensSpan(len, from.a).at;
+        const power = f.lighthouse && !f.sweep ? (f.beamFiring ? 0.35 : 0) : f.shutter && !f.shot ? 0.6 * p.fill : !f.beamFiring ? 0 : f.beamDim ? 0.4 : 1;
         const floor = { x: from.x + Math.cos(from.a) * at, y: from.y + Math.sin(from.a) * at };
-        this.lens = { x: floor.x, y: floor.y - lift, at, power, aim: from.a, floorY: floor.y, near: stand ? Math.min(NEAR, len) : lensSpan(len, p.aim).near };
+        this.lens = { x: floor.x, y: floor.y - lift, at, power, aim: from.a, floorY: floor.y, near: stand ? Math.min(NEAR, len) : lensSpan(len, from.a).near };
         if (f.standing) { this.glideLens(lift); }
         // His sprite is only moved after this, so its own depth is still last frame's.
-        this.gLens.setDepth(stand ? depthAt(floor.y, f.H, floor.x, f.arena.layers) : lensDepth(depthAt(p.y, f.H, p.x, f.arena.layers), p.aim));
+        this.gLens.setDepth(stand ? depthAt(floor.y, f.H, floor.x, f.arena.layers) : lensDepth(depthAt(p.y, f.H, p.x, f.arena.layers), from.a));
         if (stand) { return; }     // its thread is drawn with the beam
         const c = this.lit.chest(p);
         const feed = 0.15 + 0.7 * power;
@@ -1156,6 +1162,16 @@ export class FightScene extends Phaser.Scene
                 }
             }
         }
+        else if (f.lighthouse && !f.sweep && !f.over)
+        {
+            // The edge of the next swing's arc, cut short where stone stands.
+            const S = LENSES.lighthouse, world = f.beamWorld(), dim = p.ardor <= 0, half = S.arcDeg * Math.PI / 360;
+            const rules = { ...LIGHT.beam, maxLen: S.reach * (dim ? S.dimReach : 1), maxGlassBends: 0, maxTotal: 0 };
+            world.enemies = [];
+            const rim = Array.from({ length: 21 }, (_, i) => traceBeam(world, p.x, p.y, p.aim + half * (i / 10 - 1), rules).points[1]);
+            for (let i = 0; i < 20; i++) { beamLine(rim[i], rim[i + 1], 2.5, beamCol, f.beamFiring ? 0.6 : 0.5); }
+            for (const q of [ rim[0], rim[20] ]) { beamLine(along(p, q, 60), q, 1.5, beamCol, 0.3); }
+        }
         else if (!f.beamFiring && !f.over)
         {
             // Aim preview up to the first bend, in the shape the beam will take (lens, dim or full).
@@ -1167,6 +1183,21 @@ export class FightScene extends Phaser.Scene
                 for (let i = 0; i < pts.length - 1; i++) { beamPiece(pts, i, w, beamCol, alpha); }
             }
         }
+        // The Lighthouse's light hangs in the air for a moment behind the swing.
+        f.sweepTrail.forEach((q, j) =>
+        {
+            const a = q.t / LENSES.lighthouse.glow * (q.dim ? 0.35 : 1);
+            const last = f.sweepTrail[j - 1];
+            if (last && last.n === q.n)
+            {
+                // One slice of the arc. Slices side by side don't pile up near the lens the way lines would.
+                const [ u0, u1 ] = last.pts, [ v0, v1 ] = q.pts;
+                const c = raise([ along(u0, u1, 44), u1, v1, along(v0, v1, 44) ], lift);
+                if (Math.min(Math.hypot(u1.x - u0.x, u1.y - u0.y), Math.hypot(v1.x - v0.x, v1.y - v0.y)) > 46) { beamG((u1.y + v1.y) / 2).fillStyle(beamCol, 0.6 * a).fillPoints(c, true); }
+            }
+            // What glass threw onward is thin, or a crowd turns into a tangle.
+            for (let i = 1; i < q.pts.length - 1; i++) { beamLine(q.pts[i], q.pts[i + 1], 2, beamCol, 0.1 * a); }
+        });
         for (const tr of (f.beamTraces || []))
         {
             const pts = tr.points;

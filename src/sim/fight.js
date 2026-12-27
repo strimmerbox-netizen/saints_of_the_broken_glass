@@ -4,6 +4,7 @@ import { makeRng } from '../rng.js';
 import { traceBeam } from '../beam.js';
 import { pushCircleFromCircle, pushCircleFromSegment, pointInPolygon, nearestOnPolygon, containCircleInPolygon, pushCircleFromPolygon, segmentHitsBox } from '../geom.js';
 import { updateShutter, widen } from './shutter.js';
+import { sweepRules, updateLighthouse } from './lighthouse.js';
 import { onThread, recall, updateStanding } from './standing.js';
 import { W, H, WALL, VIEW, PLAYER, LIGHT, STATUS, TOOLS, LENSES, ENEMIES, ARENAS, DEPTH_POOL, FIGHT, PANES, LINES, clockLevel } from './data.js';
 
@@ -84,6 +85,14 @@ export class Fight
         this.planted = null;   // the Standing Lens while it stands on the floor
         this.standT = 0;
         this.plants = { n: 0, time: 0, walked: 0, let: 0, cut: 0, far: 0 };
+        this.lighthouse = this.build.lens === 'lighthouse';
+        this.sweep = null;     // the Lighthouse's swing while it lasts
+        this.sweepTrail = [];  // where its light has just been, for drawing
+        this.sweepTurn = 0;    // how far to the side of his aim it points now
+        this.sweepSide = -1;
+        this.sweepWait = 0;
+        this.sweepEnd = null;
+        this.sweepLog = [];
         this.pealTrace = null;
         this.shotLog = [];
         this.lastToll = -99;
@@ -260,6 +269,9 @@ export class Fight
         this.beamBrim = false;
         this.shot = null;
         recall(this, 'let');
+        this.sweep = null;
+        this.sweepTrail = [];
+        this.sweepTurn = 0;
         this.pealTrace = null;
         this.player.filling = false;
         this.player.fill = 0;
@@ -703,7 +715,7 @@ export class Fight
     beamFrom ()
     {
         const p = this.player, q = this.planted;
-        return q ? { x: q.x, y: q.y, a: q.a } : { x: p.x, y: p.y, a: p.aim };
+        return q ? { x: q.x, y: q.y, a: q.a } : { x: p.x, y: p.y, a: (this.sweep ? this.sweep.a : p.aim) + this.sweepTurn };
     }
 
     // The beam traces this frame: one, or three for the Prism. Dim when the gauge is empty.
@@ -715,7 +727,8 @@ export class Fight
         let opts = this.beamRules;
         if (lens === 'burning') { opts = { ...opts, maxGlassBends: Math.min(L.bends, opts.maxGlassBends) }; }
         if (lens === 'prism') { opts = { ...opts, maxLen: opts.maxLen * L.lenMul }; }
-        if (dim) { opts = { ...opts, maxLen: opts.maxLen * LIGHT.dim.lenMul, maxGlassBends: 0, maxTotal: 0, stopAtFirst: true }; }
+        if (this.lighthouse) { opts = sweepRules(opts, dim); }
+        else if (dim) { opts = { ...opts, maxLen: opts.maxLen * LIGHT.dim.lenMul, maxGlassBends: 0, maxTotal: 0, stopAtFirst: true }; }
         const world = this.beamWorld();
         if (lens !== 'prism') { return [ traceBeam(world, from.x, from.y, from.a, opts) ]; }
         const out = [];
@@ -729,6 +742,7 @@ export class Fight
         const p = this.player;
         p.beamLocked = false;
         if (this.shutter) { updateShutter(this, dt); return; }
+        if (this.lighthouse) { updateLighthouse(this, dt); return; }
         const firing = this.standing ? updateStanding(this, dt) : this.inp.beam && p.dashT <= 0;
         const wasFiring = this.beamFiring;
         this.beamFiring = firing;

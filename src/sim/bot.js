@@ -108,7 +108,7 @@ export function botInput (f, mem, style = 'nearest')
     if (target && (target.elite || target.type === 'wraith' || target.boss)) { sorted.unshift(target); }
     const world = f.beamWorld();
     let seen = null;
-    const shot = S.plan ? planShot(f, mem, S) : null;
+    const shot = S.plan && !f.lighthouse ? planShot(f, mem, S) : null;
     if (shot) { seen = shot.first; aim = shot.aim; }
     else for (const e of sorted.slice(0, 6))
     {
@@ -126,6 +126,8 @@ export function botInput (f, mem, style = 'nearest')
     {
         const d = Math.hypot(seen.x - p.x, seen.y - p.y) || 1;
         beam = !needLight && d < 700;
+        // The Lighthouse only reaches a little way: close in, and swing when something is inside that.
+        if (f.lighthouse) { beam = !needLight && d < 215; if (d > 150 && !needLight) { mx += (seen.x - p.x) / d * 1.5; my += (seen.y - p.y) / d * 1.5; } }
         // In a big room the nearest enemy can be out of range: close in.
         if (d >= 700 && !needLight) { mx += (seen.x - p.x) / d; my += (seen.y - p.y) / d; }
     }

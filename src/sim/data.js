@@ -50,7 +50,11 @@ export const LENSES = {
     // stone in between. back: the rest before it can be planted again. full: how far back he stands for the widest, strongest beam:
     // `wide` to each side and `power` times the damage. thread: the damage of the light between him and the lens. swingDeg: how fast
     // the beam can swing in a second. pullDeg, pull: an enemy this close to the line draws the beam this much of the way to it.
-    standing: { name: 'Standing Lens', text: 'Plants itself when you fire, and your beam runs through it. Step sideways to swing the beam. Back away to make it wider and stronger.', leash: 450, grace: 0.35, back: 0.25, full: 240, wide: 26, power: 1.8, thread: 0.5, swingDeg: 200, pullDeg: 9, pull: 0.7 }
+    standing: { name: 'Standing Lens', text: 'Plants itself when you fire, and your beam runs through it. Step sideways to swing the beam. Back away to make it wider and stronger.', leash: 450, grace: 0.35, back: 0.25, full: 240, wide: 26, power: 1.8, thread: 0.5, swingDeg: 200, pullDeg: 9, pull: 0.7 },
+    // A test, only reached with ?lens=lighthouse (lighthouse.js). A swing takes `time` and a new one starts `every` half second or so. reach:
+    // how long the beam is, plus perBend for each bend, up to `most`. cost: Ardor for each swing. dimReach: the share of its reach left
+    // with no light. glow: how long the light hangs in the air behind it.
+    lighthouse: { name: 'Lighthouse', text: 'A short beam that swings wide in front of you, back and forth. Glass throws it farther. Best up close.', damage: 24, arcDeg: 120, time: 0.24, every: 0.5, reach: 200, perBend: 150, most: 500, cost: 10, dimReach: 0.7, knock: 90, glow: 0.16 }
 };
 
 export const STATUS = {

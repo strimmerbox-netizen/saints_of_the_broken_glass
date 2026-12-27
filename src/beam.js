@@ -7,7 +7,7 @@
 // - Lead walls and shard litter reflect it like a mirror.
 // - Stone (walls, pillars) stops it.
 // - Bends and reflections together are capped at maxTotal.
-// - The beam has a maximum total length.
+// - The beam has a maximum total length. With opts.bendLen each bend adds that much to it, up to opts.lenCap.
 import { raySegment, rayCircle, cross } from './geom.js';
 
 export function traceBeam (world, ox, oy, angle, opts)
@@ -23,6 +23,7 @@ export function traceBeam (world, ox, oy, angle, opts)
     let x = ox;
     let y = oy;
     let remaining = maxLen;
+    let reach = maxLen;       // grows with opts.bendLen
     let bends = 0;
     let reflections = 0;
     let mirrors = 0;          // reflections off a room's fixed mirrors, not litter or shields
@@ -144,6 +145,7 @@ export function traceBeam (world, ox, oy, angle, opts)
             bendPts.push({ x: px, y: py, a: Math.atan2(ndy, ndx) });
             dx = ndx; dy = ndy;
             bends++;
+            if (opts.bendLen) { const more = Math.min(opts.bendLen, opts.lenCap - reach); reach += more; remaining += more; }
         }
 
         x = px; y = py;
