@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { depthAt } from './depth.js';
 import { spoutWall } from './spoutWall.js';
+import { GRAB, grabPose } from './lapsedGrab.js';
 import { HAUL, ROPE_END, CHEST, TILT, swingTime, haul, haulFrame } from './ropePull.js';
 
 // Painted enemies: Gemini art cut into sprites (art/enemies/cut/cut_enemies.py in project
@@ -23,6 +24,7 @@ const ART = {
     fallen: { keys: [ 'fallen' ], h: 280 },
     carillon: { keys: [ 'carillon' ], h: 330, float: true }
 };
+const GRABBER = 'lapsed1';
 const BESIDE = 150;      // a ringer farther than this from the bell's middle stands beside it
 export const BELL_DROP = 248;   // from the top of the bell's picture down to where the ropes are tied
 const WEEPER_H = 124;      // shorter than Carre, tall enough for his beam to strike the hood
@@ -33,7 +35,7 @@ export function preloadFoes (scene)
 {
     if (!FOES) { return; }
     if (BELL_TEST && !scene.textures.exists(HAUL.key)) { scene.load.spritesheet(HAUL.key, `art/enemies/${HAUL.file}`, { frameWidth: HAUL.w, frameHeight: HAUL.h }); }
-    for (const a of Object.values(ART))
+    for (const a of [ ...Object.values(ART), GRAB ])
     {
         for (const k of a.keys) { if (!scene.textures.exists(`foe_${k}`)) { scene.load.image(`foe_${k}`, `art/enemies/${k}.png`); } }
     }
@@ -169,17 +171,35 @@ export class Foes
                     o.ropeOut = at(ROPE_END[0]);
                     o.chest = at(CHEST[k]);
                 }
+                else if (o.key === GRABBER)
+                {
+                    // The man in the cap has his own pictures for the grab.
+                    if (o.prev === 'windup' && e.state !== 'windup' && !(e.staggerT > 0)) { o.struck = 0; }
+                    o.struck = (o.struck ?? 9) + dt;
+                    const right = p.x > e.x ? 1 : -1;
+                    if (e.state === 'windup' || o.struck > 0.6 || !o.side) { o.side = o.side && Math.abs(p.x - e.x) < 8 ? o.side : right; }
+                    const w = e.state === 'windup' ? Math.min(1, Math.max(0, 1 - e.stateT / (o.wound = Math.max(o.wound || 0, e.stateT)))) : null;
+                    if (w === null) { o.wound = 0; }
+                    const g = grabPose(w, o.struck, t + o.t0);
+                    im.setTexture(`foe_${GRAB.keys[g.pose]}`);
+                    const z = GRAB.tall / im.height;
+                    const roll = moving && g.pose === 0 ? Math.sin(t * 5.5) * 0.045 : 0;
+                    im.setScale(z * g.sx, z * g.sy).setOrigin(o.side > 0 ? GRAB.ox : 1 - GRAB.ox, GRAB.oy).setFlipX(o.side < 0).setRotation(roll + g.lean * o.side);
+                    x += g.push * o.side;
+                    const c = GRAB.chest[g.pose];
+                    o.chest = c ? { x: x + o.side * (c[0] - GRAB.ox) * GRAB.tall, y: y + (c[1] - GRAB.oy) * GRAB.tall } : null;
+                }
                 else if (im.texture.key !== `foe_${o.key}`)
                 {
                     im.setTexture(`foe_${o.key}`); im.setScale(o.h / im.height);
                 }
-                if (e.state === 'windup') { im.setScale(im.scaleX * 1.04, im.scaleY * 0.98); }
+                if (e.state === 'windup' && o.key !== GRABBER) { im.setScale(im.scaleX * 1.04, im.scaleY * 0.98); }
                 if (o.glow)
                 {
                     // The chest hole: faint when empty, brighter while it soaks up a shaft.
                     const lit = f.inShaft && f.inShaft(e.x, e.y) ? 1 : 0;
                     o.lit = (o.lit || 0) + (lit - (o.lit || 0)) * Math.min(1, dt * 3);
-                    o.glow.setPosition(o.hauls ? o.chest.x : x + (e.vx > 0 ? 2 : -2), o.hauls ? o.chest.y : y - o.h * 0.63).setScale(0.18 + 0.12 * o.lit).setAlpha((0.25 + 0.55 * o.lit) * a0).setTint(0xe8f0ff).setDepth(im.depth + 0.001);
+                    o.glow.setVisible(o.chest !== null).setPosition(o.chest ? o.chest.x : x + (e.vx > 0 ? 2 : -2), o.chest ? o.chest.y : y - o.h * 0.63).setScale(0.18 + 0.12 * o.lit).setAlpha((0.25 + 0.55 * o.lit) * a0).setTint(0xe8f0ff).setDepth(im.depth + 0.001);
                 }
                 break;
             }
