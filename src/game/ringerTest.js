@@ -7,6 +7,8 @@ import { pointInPolygon } from '../geom.js';
 import { CAPS_FONT } from './ui.js';
 import { depthAt, FLOOR_HI } from './depth.js';
 import { beamResult } from './ringerResult.js';
+import { BELL_DROP } from './foes.js';
+import { TILT, sag } from './ropePull.js';
 
 // Where the tops of the three chains are across carillon.png, and where each hangs from above the room.
 const CHAINS = [ [ 28, -86 ], [ 120, -34 ], [ 363, 86 ] ];
@@ -119,22 +121,26 @@ export class RingerTest
             if (!m.ringer) { continue; }      // he has let go
             if (!e.dead)
             {
-                // A man at the side hauls it taut. The one in front lets it hang a little.
-                const hand = s.foes.ropeEnd(m.id);
-                const sag = hand ? 3 + 30 * hand.slack : 14 + 5 * Math.sin(t * 2 + m.x);
-                const a = hand || { x: m.x + Math.max(-1, Math.min(1, (e.x - m.x) / 30)) * 14, y: m.y - 78 }; 
-                // The far end is tied to the bell, so it goes along when the bell rocks.
-                const rock = o ? o.im.rotation : 0;
-                const b = { x: e.x + (m.x - e.x) * 0.16, y: e.y + 40 };
-                if (o) { const down = b.y - o.im.y; b.x -= Math.sin(rock) * down; b.y -= (1 - Math.cos(rock)) * down; }
-                const c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + sag };
-                const pts = [ a ];
-                for (let i = 1; i <= 8; i++) { const u = i / 8; pts.push({ x: (1 - u) * (1 - u) * a.x + 2 * u * (1 - u) * c.x + u * u * b.x, y: (1 - u) * (1 - u) * a.y + 2 * u * (1 - u) * c.y + u * u * b.y }); }
-                // A dark edge under the rope, to match the painted piece in his hands.
-                for (const [ w, color ] of [ [ 5, 0x2a1d12 ], [ 2.8, 0x8a6a45 ] ])
+                // Only the men at the sides have a rope. The one in front has no picture of himself pulling.
+                const a = s.foes.ropeEnd(m.id);
+                if (a && o)
                 {
-                    under.lineStyle(w, color, 1);
-                    for (let i = 1; i < pts.length; i++) { under.lineBetween(pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y); }
+                    const side = Math.sign(f.arena.boss.x - m.x);
+                    // The knot on the bell's near side, with the bell at x and leaning by r.
+                    const knot = (x, top, r) => ({ x: x - side * 62 * Math.cos(r) - BELL_DROP * Math.sin(r), y: top + BELL_DROP * Math.cos(r) - side * 62 * Math.sin(r) });
+                    const b = knot(e.x, o.im.y, o.im.rotation);
+                    // As long as it is with the bell at the far end and his arms out.
+                    const far = knot(f.arena.boss.x + side * f.arena.boss.swing, o.im.y, -side * TILT);
+                    const hang = 2 * sag(Math.hypot(far.x - a.out.x, far.y - a.out.y), Math.hypot(b.x - a.x, b.y - a.y));
+                    const c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + hang };
+                    const pts = [ a ];
+                    for (let i = 1; i <= 8; i++) { const u = i / 8; pts.push({ x: (1 - u) * (1 - u) * a.x + 2 * u * (1 - u) * c.x + u * u * b.x, y: (1 - u) * (1 - u) * a.y + 2 * u * (1 - u) * c.y + u * u * b.y }); }
+                    // A dark edge under the rope, to match the painted piece in his hands.
+                    for (const [ w, color ] of [ [ 5, 0x2a1d12 ], [ 2.8, 0x8a6a45 ] ])
+                    {
+                        under.lineStyle(w, color, 1);
+                        for (let i = 1; i < pts.length; i++) { under.lineBetween(pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y); }
+                    }
                 }
             }
             // Both edges of the glass catch the light. The struck one shines, so it is plain which

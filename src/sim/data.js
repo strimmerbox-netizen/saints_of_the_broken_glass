@@ -368,13 +368,13 @@ export const ARENAS = {
     // ?start=ringers stays in phase 1 until the bell breaks.
     bellGrey: paintedRoom({ ...BELL_ROOM, lastPhase: 1 }),
     // ?start=ropes begins just before phase 2 and stays there. The front ringer lets go. The two at the sides
-    // hold on (`holds`: where each braces, and how much of the bell's swing tugs him along), so there is glass
+    // hold on (`holds`: where each braces, and how much of the bell's swing tugs him along: none, his feet stay put), so there is glass
     // to bend through from inside both front pools of light. More of the Lapsed come up the stair at the back
     // left, and the burning rope goes all the way around the bell.
     // The Lapsed here are as wide a target as they are drawn, 28 instead of the usual 16.
-    bellRopes: paintedRoom({ ...BELL_ROOM, lastPhase: 2, startHp: 0.7, holds: { at: [ [ 542, 640 ], [ 1122, 640 ] ], tug: 0.3 }, stair: { x: 485, y: 300 }, lapsedR: 28, ropeReach: 760 }),
+    bellRopes: paintedRoom({ ...BELL_ROOM, lastPhase: 2, startHp: 0.7, holds: { at: [ [ 542, 640 ], [ 1122, 640 ] ], tug: 0 }, stair: { x: 485, y: 300 }, lapsedR: 28, ropeReach: 760 }),
     // ?start=crack begins just before phase 3: the same, and five pieces of floor fall for good.
-    bellCrack: paintedRoom({ ...BELL_ROOM, startHp: 0.37, holds: { at: [ [ 542, 640 ], [ 1122, 640 ] ], tug: 0.3 }, stair: { x: 485, y: 300 }, lapsedR: 28, ropeReach: 760,
+    bellCrack: paintedRoom({ ...BELL_ROOM, startHp: 0.37, holds: { at: [ [ 542, 640 ], [ 1122, 640 ] ], tug: 0 }, stair: { x: 485, y: 300 }, lapsedR: 28, ropeReach: 760,
         bays: BAYS, bayEvery: 6, bayWarn: 1.5, bayHurt: 10 }),
     tower: {
         name: 'The Bell Tower', hazard: 'none',
