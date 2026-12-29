@@ -1,11 +1,15 @@
 import Phaser from 'phaser';
 import { depthAt } from './depth.js';
 import { spoutWall } from './spoutWall.js';
+import { HAUL, ROPE_END, CHEST, swingTime, haulFrame, yank, slack } from './ropePull.js';
 
 // Painted enemies: Gemini art cut into sprites (art/enemies/cut/cut_enemies.py in project
 // files), moved in code. Stone, glass and metal move stiffly, so tilts, bobs and swings
 // fit them better than video frames would. ?foes=box shows the old grey-box shapes.
 export const FOES = new URLSearchParams(location.search).get('foes') !== 'box';
+
+// The rope pictures are only for the bell tower, which so far is only in these tests.
+const BELL_TEST = [ 'ringers', 'ropes', 'crack' ].includes(new URLSearchParams(location.search).get('start'));
 
 // h = height in game units (Carre is 150 in painted rooms). keys = art variants.
 const ART = {
@@ -19,6 +23,7 @@ const ART = {
     fallen: { keys: [ 'fallen' ], h: 280 },
     carillon: { keys: [ 'carillon' ], h: 330, float: true }
 };
+const BESIDE = 150;      // a ringer farther than this from the bell's middle stands beside it
 const WEEPER_H = 124;      // shorter than Carre, tall enough for his beam to strike the hood
 // These fly or hang on a wall, so their art sits at the height of the beam, above their floor spot.
 const RAISED = [ 'shardling', 'leadspout' ];
@@ -26,6 +31,7 @@ const RAISED = [ 'shardling', 'leadspout' ];
 export function preloadFoes (scene)
 {
     if (!FOES) { return; }
+    if (BELL_TEST && !scene.textures.exists(HAUL.key)) { scene.load.spritesheet(HAUL.key, `art/enemies/${HAUL.file}`, { frameWidth: HAUL.w, frameHeight: HAUL.h }); }
     for (const a of Object.values(ART))
     {
         for (const k of a.keys) { if (!scene.textures.exists(`foe_${k}`)) { scene.load.image(`foe_${k}`, `art/enemies/${k}.png`); } }
@@ -63,7 +69,8 @@ export class Foes
         {
             if (e.dead || e.spawnT > 0) { continue; }
             const o = this.list.get(e.id);
-            const b = o ? o.im.getBounds() : { centerX: e.x, centerY: e.y, width: e.r * 2, height: e.r * 2 };
+            // The rope picture is mostly rope and legs: only his body counts.
+            const b = o && o.hauls ? { centerX: e.x, centerY: e.y - 46, width: 62, height: HAUL.tall } : o ? o.im.getBounds() : { centerX: e.x, centerY: e.y, width: e.r * 2, height: e.r * 2 };
             out.push({ id: e.id, x: e.x, y: e.y, r: e.r, cx: b.centerX, cy: b.centerY, hw: b.width / 2, hh: b.height / 2 });
         }
         return out;
@@ -74,6 +81,8 @@ export class Foes
         const s = this.scene;
         const A = ART[e.type];
         let key = A.keys[e.id % A.keys.length];
+        // The rope pictures are of the man in the cap, so a ringer is always him.
+        if (e.ringer) { key = A.keys[1]; }
         if (e.type === 'effigy') { key = e.weeper ? 'weeper' : 'effigy'; }
         if (e.type === 'leadspout') { key = 'leadspout_side'; }
         const o = { im: s.add.image(0, 0, `foe_${key}`), key, prev: e.state, slamT: 0, t0: Math.random() * 10 };
@@ -81,6 +90,13 @@ export class Foes
         if (!A.float || e.type === 'shardling') { o.shadow = s.textures.exists('contact') ? s.add.image(0, 0, 'contact').setDepth(1.5).setAlpha(0.75) : null; }
         if ((e.type === 'hollow' || e.type === 'leadspout') && s.textures.exists('glow')) { o.glow = s.add.image(0, 0, 'glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(3.1); }
         return o;
+    }
+
+    // Where the rope leaves a hauling ringer's hands and how slack it is, or null.
+    ropeEnd (id)
+    {
+        const o = this.list.get(id);
+        return o && o.hauls ? { ...o.ropeEnd, slack: o.slack } : null;
     }
 
     // Hands over an enemy's picture, which then belongs to whoever asked.
@@ -136,21 +152,34 @@ export class Foes
                 const step = moving ? Math.abs(Math.sin(t * 5.5)) : 0;
                 y -= step * 4;
                 im.setRotation(moving ? Math.sin(t * 5.5) * 0.045 : 0).setFlipX(e.vx > 0);
-                if (e.ringer && e.post)
+                // A ringer beside the bell hauls when it swings his way and is dragged when it swings back.
+                const bell = e.ringer ? f.enemies.find(q => q.boss) : null;
+                o.hauls = !!bell && Math.abs(e.x - f.arena.boss.x) > BESIDE;
+                if (o.hauls)
                 {
-                    // Hauling on a bell rope: he faces the bell and leans back, farther when it swings away from him.
-                    const bell = f.enemies.find(q => q.boss);
-                    const side = Math.sign(bell.x - e.x) || 1;
-                    const pull = Math.max(0, Math.min(1, (Math.abs(bell.x - e.x) - 180) / 220));
-                    im.setRotation(-side * (0.03 + 0.15 * pull)).setFlipX(side > 0);
+                    const side = Math.sign(f.arena.boss.x - e.x);
+                    const w = swingTime(bell.t, side);
+                    const k = haulFrame(w);
+                    im.setTexture(HAUL.key, k);
+                    const z = HAUL.tall / HAUL.h;
+                    im.setScale(z).setOrigin(side > 0 ? HAUL.ox : 1 - HAUL.ox, HAUL.oy).setFlipX(side < 0).setRotation(0);
+                    y = e.y + e.r * 0.6;
+                    const at = ([ u, v ]) => ({ x: x + side * (u - HAUL.ox) * HAUL.w * z, y: y + (v - HAUL.oy) * HAUL.tall });
+                    o.ropeEnd = at(ROPE_END[k]);
+                    o.slack = slack(w);
+                    o.chest = at(CHEST[k]);
                 }
-                if (e.state === 'windup') { im.setScale(sc * 1.04, sc * 0.98); }
+                else if (im.texture.key !== `foe_${o.key}`)
+                {
+                    im.setTexture(`foe_${o.key}`); im.setScale(o.h / im.height);
+                }
+                if (e.state === 'windup') { im.setScale(im.scaleX * 1.04, im.scaleY * 0.98); }
                 if (o.glow)
                 {
                     // The chest hole: faint when empty, brighter while it soaks up a shaft.
                     const lit = f.inShaft && f.inShaft(e.x, e.y) ? 1 : 0;
                     o.lit = (o.lit || 0) + (lit - (o.lit || 0)) * Math.min(1, dt * 3);
-                    o.glow.setPosition(x + (e.vx > 0 ? 2 : -2), y - o.h * 0.63).setScale(0.18 + 0.12 * o.lit).setAlpha((0.25 + 0.55 * o.lit) * a0).setTint(0xe8f0ff).setDepth(im.depth + 0.001);
+                    o.glow.setPosition(o.hauls ? o.chest.x : x + (e.vx > 0 ? 2 : -2), o.hauls ? o.chest.y : y - o.h * 0.63).setScale(0.18 + 0.12 * o.lit).setAlpha((0.25 + 0.55 * o.lit) * a0).setTint(0xe8f0ff).setDepth(im.depth + 0.001);
                 }
                 break;
             }
@@ -262,7 +291,18 @@ export class Foes
                 const hung = f.arena.boss;      // a room built around the bell hangs it at the height of the beam
                 y = e.y - o.h * 0.5 - (hung ? hung.rise : 0);
                 const wind = e.state === 'windup' ? 1 - e.stateT / 0.7 : 0;
-                im.setRotation(Math.sin(t * 1.1) * (0.07 + 0.05 * wind));
+                // Men on its ropes rock it over toward them with every heave.
+                let tug = 0; let men = 0;
+                if (hung)
+                {
+                    for (const m of f.enemies)
+                    {
+                        if (!m.ringer || Math.abs(m.x - hung.x) <= BESIDE) { continue; }
+                        const side = Math.sign(hung.x - m.x); men++;
+                        tug += side * yank(swingTime(e.t, side));
+                    }
+                }
+                im.setRotation(Math.sin(t * 1.1) * ((men ? 0.02 : 0.07) + 0.05 * wind) + tug * 0.13);
                 if (!hung) { im.setDepth(3.4); break; }
                 // Here Carré can walk behind it, so it turns see-through while it covers him.
                 const covers = p.y < e.y && Math.abs(p.x - e.x) < 130;

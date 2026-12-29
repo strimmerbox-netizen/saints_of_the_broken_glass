@@ -119,13 +119,23 @@ export class RingerTest
             if (!m.ringer) { continue; }      // he has let go
             if (!e.dead)
             {
-                // Slack when the bell swings toward him, taut when it swings away.
-                const sag = m.post ? 44 * Math.max(0, Math.min(1, (400 - Math.abs(e.x - m.x)) / 220)) : 14 + 5 * Math.sin(t * 2 + m.x);
-                const a = { x: m.x + Math.max(-1, Math.min(1, (e.x - m.x) / 30)) * 14, y: m.y - 78 }; const b = { x: e.x + (m.x - e.x) * 0.16, y: e.y + 40 };
+                // A man at the side hauls it taut. The one in front lets it hang a little.
+                const hand = s.foes.ropeEnd(m.id);
+                const sag = hand ? 3 + 30 * hand.slack : 14 + 5 * Math.sin(t * 2 + m.x);
+                const a = hand || { x: m.x + Math.max(-1, Math.min(1, (e.x - m.x) / 30)) * 14, y: m.y - 78 }; 
+                // The far end is tied to the bell, so it goes along when the bell rocks.
+                const rock = o ? o.im.rotation : 0;
+                const b = { x: e.x + (m.x - e.x) * 0.16, y: e.y + 40 };
+                if (o) { const down = b.y - o.im.y; b.x -= Math.sin(rock) * down; b.y -= (1 - Math.cos(rock)) * down; }
                 const c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + sag };
-                under.lineStyle(4, 0x9a7a50, 1);
-                let q = a;
-                for (let i = 1; i <= 8; i++) { const u = i / 8; const n = { x: (1 - u) * (1 - u) * a.x + 2 * u * (1 - u) * c.x + u * u * b.x, y: (1 - u) * (1 - u) * a.y + 2 * u * (1 - u) * c.y + u * u * b.y }; under.lineBetween(q.x, q.y, n.x, n.y); q = n; }
+                const pts = [ a ];
+                for (let i = 1; i <= 8; i++) { const u = i / 8; pts.push({ x: (1 - u) * (1 - u) * a.x + 2 * u * (1 - u) * c.x + u * u * b.x, y: (1 - u) * (1 - u) * a.y + 2 * u * (1 - u) * c.y + u * u * b.y }); }
+                // A dark edge under the rope, to match the painted piece in his hands.
+                for (const [ w, color ] of [ [ 5, 0x2a1d12 ], [ 2.8, 0x8a6a45 ] ])
+                {
+                    under.lineStyle(w, color, 1);
+                    for (let i = 1; i < pts.length; i++) { under.lineBetween(pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y); }
+                }
             }
             // Both edges of the glass catch the light. The struck one shines, so it is plain which
             // side the beam is on, and that the two sides differ.
