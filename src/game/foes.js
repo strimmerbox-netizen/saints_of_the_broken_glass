@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { depthAt } from './depth.js';
 import { spoutWall } from './spoutWall.js';
-import { HAUL, ROPE_END, CHEST, swingTime, haulFrame, yank, slack } from './ropePull.js';
+import { HAUL, ROPE_END, CHEST, TILT, swingTime, haul, haulFrame } from './ropePull.js';
 
 // Painted enemies: Gemini art cut into sprites (art/enemies/cut/cut_enemies.py in project
 // files), moved in code. Stone, glass and metal move stiffly, so tilts, bobs and swings
@@ -24,6 +24,7 @@ const ART = {
     carillon: { keys: [ 'carillon' ], h: 330, float: true }
 };
 const BESIDE = 150;      // a ringer farther than this from the bell's middle stands beside it
+export const BELL_DROP = 248;   // from the top of the bell's picture down to where the ropes are tied
 const WEEPER_H = 124;      // shorter than Carre, tall enough for his beam to strike the hood
 // These fly or hang on a wall, so their art sits at the height of the beam, above their floor spot.
 const RAISED = [ 'shardling', 'leadspout' ];
@@ -92,11 +93,11 @@ export class Foes
         return o;
     }
 
-    // Where the rope leaves a hauling ringer's hands and how slack it is, or null.
+    // Where the rope leaves a hauling ringer's hands, and where it does with his arms out, or null.
     ropeEnd (id)
     {
         const o = this.list.get(id);
-        return o && o.hauls ? { ...o.ropeEnd, slack: o.slack } : null;
+        return o && o.hauls ? { ...o.ropeEnd, out: o.ropeOut } : null;
     }
 
     // Hands over an enemy's picture, which then belongs to whoever asked.
@@ -158,15 +159,14 @@ export class Foes
                 if (o.hauls)
                 {
                     const side = Math.sign(f.arena.boss.x - e.x);
-                    const w = swingTime(bell.t, side);
-                    const k = haulFrame(w);
+                    const k = haulFrame(haul(swingTime(bell.t, side), f.arena.boss.swing + Math.sin(TILT) * BELL_DROP));
                     im.setTexture(HAUL.key, k);
                     const z = HAUL.tall / HAUL.h;
                     im.setScale(z).setOrigin(side > 0 ? HAUL.ox : 1 - HAUL.ox, HAUL.oy).setFlipX(side < 0).setRotation(0);
                     y = e.y + e.r * 0.6;
                     const at = ([ u, v ]) => ({ x: x + side * (u - HAUL.ox) * HAUL.w * z, y: y + (v - HAUL.oy) * HAUL.tall });
                     o.ropeEnd = at(ROPE_END[k]);
-                    o.slack = slack(w);
+                    o.ropeOut = at(ROPE_END[0]);
                     o.chest = at(CHEST[k]);
                 }
                 else if (im.texture.key !== `foe_${o.key}`)
@@ -291,19 +291,12 @@ export class Foes
                 const hung = f.arena.boss;      // a room built around the bell hangs it at the height of the beam
                 y = e.y - o.h * 0.5 - (hung ? hung.rise : 0);
                 const wind = e.state === 'windup' ? 1 - e.stateT / 0.7 : 0;
-                // Men on its ropes rock it over toward them with every heave.
-                let tug = 0; let men = 0;
-                if (hung)
-                {
-                    for (const m of f.enemies)
-                    {
-                        if (!m.ringer || Math.abs(m.x - hung.x) <= BESIDE) { continue; }
-                        const side = Math.sign(hung.x - m.x); men++;
-                        tug += side * yank(swingTime(e.t, side));
-                    }
-                }
-                im.setRotation(Math.sin(t * 1.1) * ((men ? 0.02 : 0.07) + 0.05 * wind) + tug * 0.13);
-                if (!hung) { im.setDepth(3.4); break; }
+                if (!hung) { im.setRotation(Math.sin(t * 1.1) * (0.07 + 0.05 * wind)); im.setDepth(3.4); break; }
+                // On its chains it is one heavy pendulum: it leans only as far as it has swung, and it slows
+                // and turns at each end without a bump.
+                const c = Math.cos(e.t * 0.6);
+                y += (c * c - Math.abs(c)) * 20;
+                im.setRotation(-TILT * (e.x - hung.x) / hung.swing);
                 // Here Carré can walk behind it, so it turns see-through while it covers him.
                 const covers = p.y < e.y && Math.abs(p.x - e.x) < 130;
                 o.veil = (o.veil ?? 1) + ((covers ? 0.4 : 1) - (o.veil ?? 1)) * Math.min(1, dt * 8);

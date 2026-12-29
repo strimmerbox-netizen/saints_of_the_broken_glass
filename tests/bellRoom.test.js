@@ -211,11 +211,8 @@ describe('the phase 2 test', () =>
         expect(Math.hypot(men[2].x - was.x, men[2].y - was.y)).toBeGreaterThan(40);
         for (const e of men) { f.damage(e, 1e4, 'beam', 1, 0, 0); }
         expect(men.map(e => !!e.dead)).toEqual([ false, false, true ]);
-        // The swinging bell tugs both of them the same way, and never far.
-        const xs = [];
-        run(f, 11, () => { xs.push(men[0].x); expect(men[1].x - men[0].x).toBeCloseTo(580, 3); expect(men[0].y).toBeCloseTo(640, 3); });
-        expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(50);
-        expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(70);
+        // Both brace a step lower and keep their feet there while the bell swings.
+        run(f, 11, () => { expect([ men[0].x, men[0].y ]).toEqual([ 542, 640 ]); expect([ men[1].x, men[1].y ]).toEqual([ 1122, 640 ]); });
     });
 
     it('leaves a bent shot open from both front pools of light through the whole swing', () =>
