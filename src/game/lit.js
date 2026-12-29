@@ -20,16 +20,17 @@ const SHEET = { fw: 216, fh: 250, ground: 240 };
 const RUNS = {
     front: { key: 'carre_run_front', frames: 29, strikes: [ 0.28, 0.76 ] },
     side: { key: 'carre_run_side', frames: 16, strikes: [ 0.31, 0.75 ] },
-    up: { key: 'carre_run_up', frames: 24, strikes: [ 0.35, 0.88 ] }
+    up: { key: 'carre_run_up', frames: 24, strikes: [ 0.35, 0.88 ] },
+    back: { key: 'carre_run_back', frames: 12, strikes: [ 0.4, 0.9 ] }
 };
-// He stands five ways, one frame each. There are no clips yet for running straight down or up and
-// to the side, so those borrow the nearest one.
+// He stands five ways, one frame each. There is no clip yet for running straight down, so it
+// borrows the lower right one.
 const STAND = 'carre_stand';
 const FACINGS = {
     down: { stand: 0, run: RUNS.front },
     front: { stand: 1, run: RUNS.front },
     side: { stand: 2, run: RUNS.side },
-    back: { stand: 3, run: RUNS.up },
+    back: { stand: 3, run: RUNS.back },
     up: { stand: 4, run: RUNS.up }
 };
 const ORDER = [ 'up', 'back', 'side', 'front', 'down' ];
