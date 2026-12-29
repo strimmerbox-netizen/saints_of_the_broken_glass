@@ -121,8 +121,12 @@ export class RingerTest
             {
                 // A man at the side hauls it taut. The one in front lets it hang a little.
                 const hand = s.foes.ropeEnd(m.id);
-                const sag = hand ? 10 : 14 + 5 * Math.sin(t * 2 + m.x);
-                const a = hand || { x: m.x + Math.max(-1, Math.min(1, (e.x - m.x) / 30)) * 14, y: m.y - 78 }; const b = { x: e.x + (m.x - e.x) * 0.16, y: e.y + 40 };
+                const sag = hand ? 3 + 30 * hand.slack : 14 + 5 * Math.sin(t * 2 + m.x);
+                const a = hand || { x: m.x + Math.max(-1, Math.min(1, (e.x - m.x) / 30)) * 14, y: m.y - 78 }; 
+                // The far end is tied to the bell, so it goes along when the bell rocks.
+                const rock = o ? o.im.rotation : 0;
+                const b = { x: e.x + (m.x - e.x) * 0.16, y: e.y + 40 };
+                if (o) { const down = b.y - o.im.y; b.x -= Math.sin(rock) * down; b.y -= (1 - Math.cos(rock)) * down; }
                 const c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + sag };
                 const pts = [ a ];
                 for (let i = 1; i <= 8; i++) { const u = i / 8; pts.push({ x: (1 - u) * (1 - u) * a.x + 2 * u * (1 - u) * c.x + u * u * b.x, y: (1 - u) * (1 - u) * a.y + 2 * u * (1 - u) * c.y + u * u * b.y }); }

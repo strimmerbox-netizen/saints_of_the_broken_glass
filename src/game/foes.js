@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { depthAt } from './depth.js';
 import { spoutWall } from './spoutWall.js';
+import { HAUL, ROPE_END, CHEST, swingTime, haulFrame, yank, slack } from './ropePull.js';
 
 // Painted enemies: Gemini art cut into sprites (art/enemies/cut/cut_enemies.py in project
 // files), moved in code. Stone, glass and metal move stiffly, so tilts, bobs and swings
@@ -22,25 +23,7 @@ const ART = {
     fallen: { keys: [ 'fallen' ], h: 280 },
     carillon: { keys: [ 'carillon' ], h: 330, float: true }
 };
-// The Lapsed hauling on a bell rope, from arms out (0) to thrown back (4), facing right. Posed in
-// Blender and painted over in Gemini (art/enemies/blender in project files). rope and chest: where
-// the rope leaves the picture and where his chest light sits, across and down, 0 to 1.
-export const ROPE = {
-    h: 139.4, ox: 0.333, oy: 0.937,
-    keys: [ 'lapsed_rope0', 'lapsed_rope1', 'lapsed_rope2', 'lapsed_rope3', 'lapsed_rope4' ],
-    rope: [ [ 0.972, 0.535 ], [ 0.89, 0.524 ], [ 0.808, 0.513 ], [ 0.726, 0.503 ], [ 0.643, 0.492 ] ],
-    chest: [ [ 0.498, 0.413 ], [ 0.428, 0.379 ], [ 0.356, 0.356 ], [ 0.278, 0.342 ], [ 0.206, 0.342 ] ]
-};
-const HEAVE = [ 1, 2, 3, 4, 4, 4, 3, 2 ];      // while the bell comes his way, over and over
-const DRAGGED = [ 1, 1, 0 ];                   // while it swings away, then he hangs on at the last one
-const POSES_A_SECOND = 8.3;
-
-// Which pose he is in, t seconds into hauling or being dragged.
-export function ropePose (hauling, t)
-{
-    const i = Math.floor(t * POSES_A_SECOND);
-    return hauling ? HEAVE[i % HEAVE.length] : DRAGGED[Math.min(i, DRAGGED.length - 1)];
-}
+const BESIDE = 150;      // a ringer farther than this from the bell's middle stands beside it
 const WEEPER_H = 124;      // shorter than Carre, tall enough for his beam to strike the hood
 // These fly or hang on a wall, so their art sits at the height of the beam, above their floor spot.
 const RAISED = [ 'shardling', 'leadspout' ];
@@ -48,7 +31,8 @@ const RAISED = [ 'shardling', 'leadspout' ];
 export function preloadFoes (scene)
 {
     if (!FOES) { return; }
-    for (const a of [ ...Object.values(ART), ...(BELL_TEST ? [ ROPE ] : []) ])
+    if (BELL_TEST && !scene.textures.exists(HAUL.key)) { scene.load.spritesheet(HAUL.key, `art/enemies/${HAUL.file}`, { frameWidth: HAUL.w, frameHeight: HAUL.h }); }
+    for (const a of Object.values(ART))
     {
         for (const k of a.keys) { if (!scene.textures.exists(`foe_${k}`)) { scene.load.image(`foe_${k}`, `art/enemies/${k}.png`); } }
     }
@@ -86,7 +70,7 @@ export class Foes
             if (e.dead || e.spawnT > 0) { continue; }
             const o = this.list.get(e.id);
             // The rope picture is mostly rope and legs: only his body counts.
-            const b = o && o.hauls ? { centerX: e.x, centerY: e.y - 46, width: 62, height: ROPE.h } : o ? o.im.getBounds() : { centerX: e.x, centerY: e.y, width: e.r * 2, height: e.r * 2 };
+            const b = o && o.hauls ? { centerX: e.x, centerY: e.y - 46, width: 62, height: HAUL.tall } : o ? o.im.getBounds() : { centerX: e.x, centerY: e.y, width: e.r * 2, height: e.r * 2 };
             out.push({ id: e.id, x: e.x, y: e.y, r: e.r, cx: b.centerX, cy: b.centerY, hw: b.width / 2, hh: b.height / 2 });
         }
         return out;
@@ -108,11 +92,11 @@ export class Foes
         return o;
     }
 
-    // Where the rope leaves a hauling ringer's hands, or null.
+    // Where the rope leaves a hauling ringer's hands and how slack it is, or null.
     ropeEnd (id)
     {
         const o = this.list.get(id);
-        return o && o.hauls ? o.ropeEnd : null;
+        return o && o.hauls ? { ...o.ropeEnd, slack: o.slack } : null;
     }
 
     // Hands over an enemy's picture, which then belongs to whoever asked.
@@ -170,24 +154,20 @@ export class Foes
                 im.setRotation(moving ? Math.sin(t * 5.5) * 0.045 : 0).setFlipX(e.vx > 0);
                 // A ringer beside the bell hauls when it swings his way and is dragged when it swings back.
                 const bell = e.ringer ? f.enemies.find(q => q.boss) : null;
-                o.hauls = !!bell && Math.abs(e.x - f.arena.boss.x) > 150;
+                o.hauls = !!bell && Math.abs(e.x - f.arena.boss.x) > BESIDE;
                 if (o.hauls)
                 {
                     const side = Math.sign(f.arena.boss.x - e.x);
-                    const v = o.bellX === undefined ? 0 : (bell.x - o.bellX) * side;
-                    o.bellX = bell.x;
-                    const hauling = Math.abs(v) < 0.01 ? !!o.hauling : v < 0;
-                    if (hauling !== o.hauling) { o.hauling = hauling; o.haulT = 0; }
-                    o.haulT += dt;
-                    const k = ropePose(hauling, o.haulT);
-                    const key = `foe_${ROPE.keys[k]}`;
-                    if (im.texture.key !== key) { im.setTexture(key); }
-                    const z = ROPE.h / im.height;
-                    im.setScale(z).setOrigin(side > 0 ? ROPE.ox : 1 - ROPE.ox, ROPE.oy).setFlipX(side < 0).setRotation(0);
+                    const w = swingTime(bell.t, side);
+                    const k = haulFrame(w);
+                    im.setTexture(HAUL.key, k);
+                    const z = HAUL.tall / HAUL.h;
+                    im.setScale(z).setOrigin(side > 0 ? HAUL.ox : 1 - HAUL.ox, HAUL.oy).setFlipX(side < 0).setRotation(0);
                     y = e.y + e.r * 0.6;
-                    const at = ([ u, w ]) => ({ x: x + side * (u - ROPE.ox) * im.width * z, y: y + (w - ROPE.oy) * ROPE.h });
-                    o.ropeEnd = at(ROPE.rope[k]);
-                    o.chest = at(ROPE.chest[k]);
+                    const at = ([ u, v ]) => ({ x: x + side * (u - HAUL.ox) * HAUL.w * z, y: y + (v - HAUL.oy) * HAUL.tall });
+                    o.ropeEnd = at(ROPE_END[k]);
+                    o.slack = slack(w);
+                    o.chest = at(CHEST[k]);
                 }
                 else if (im.texture.key !== `foe_${o.key}`)
                 {
@@ -311,7 +291,18 @@ export class Foes
                 const hung = f.arena.boss;      // a room built around the bell hangs it at the height of the beam
                 y = e.y - o.h * 0.5 - (hung ? hung.rise : 0);
                 const wind = e.state === 'windup' ? 1 - e.stateT / 0.7 : 0;
-                im.setRotation(Math.sin(t * 1.1) * (0.07 + 0.05 * wind));
+                // Men on its ropes rock it over toward them with every heave.
+                let tug = 0; let men = 0;
+                if (hung)
+                {
+                    for (const m of f.enemies)
+                    {
+                        if (!m.ringer || Math.abs(m.x - hung.x) <= BESIDE) { continue; }
+                        const side = Math.sign(hung.x - m.x); men++;
+                        tug += side * yank(swingTime(e.t, side));
+                    }
+                }
+                im.setRotation(Math.sin(t * 1.1) * ((men ? 0.02 : 0.07) + 0.05 * wind) + tug * 0.13);
                 if (!hung) { im.setDepth(3.4); break; }
                 // Here Carré can walk behind it, so it turns see-through while it covers him.
                 const covers = p.y < e.y && Math.abs(p.x - e.x) < 130;
